@@ -1,0 +1,235 @@
+import dotenv from "dotenv";
+dotenv.config();
+
+import express from "express";
+import cors from "cors";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+import sequelize from "./config/database.js";
+import "./models/index.js";
+import configService from "./utils/configHelper.js";
+import authMiddleware from "./middleware/authMiddleware.js";
+
+// ======================================
+// IMPORT ROUTES
+// ======================================
+
+import authRoutes from "./routes/authRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
+import financeYearRoutes from "./routes/financeYearRoutes.js";
+import voucherHeadRoutes from "./routes/voucherHeadRoutes.js";
+import voucherRoutes from "./routes/voucherRoutes.js";
+import companyRoutes from "./routes/companyRoutes.js";
+import categoryRoutes from "./routes/categoryRoutes.js";
+import itemRoutes from "./routes/itemRoutes.js";
+import documentRoutes from "./routes/documentRoutes.js";
+import uploadRoutes from "./routes/uploadRoutes.js";
+import productImageRoutes from "./routes/productImageRoutes.js";
+import docRoutes from "./routes/docRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
+import emailRoutes from "./routes/emailRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
+import configRoutes from "./routes/configRoutes.js";
+import websiteRoutes from "./routes/websiteRoutes.js";
+import geoRoutes from "./routes/geoRoutes.js";
+
+// ======================================
+// INIT EXPRESS
+// ======================================
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const app = express();
+
+app.use(cors({
+    origin: true,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-Website-Access",
+        "X-Requested-With",
+        "Accept",
+        "Origin"
+    ]
+}));
+
+const uploadsDir = path.join(__dirname, "uploads");
+if (!fs.existsSync(uploadsDir)) {
+    try {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+    } catch (_) {}
+}
+app.use("/uploads", express.static(uploadsDir));
+
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+
+// Normalize duplicate /api prefixes (e.g. /api/api/... -> /api/...)
+app.use((req, res, next) => {
+    if (req.url.startsWith("/api/api/")) {
+        req.url = req.url.replace(/^\/api\/api\//, "/api/");
+    }
+    next();
+});
+
+// Trust reverse proxy in production
+if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+}
+
+// ======================================
+// API ROUTES
+// ======================================
+
+// Authentication & Users
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+
+// Financial Year & Vouchers
+app.use("/api/finance-years", financeYearRoutes);
+app.use("/api/voucher-heads", voucherHeadRoutes);
+app.use("/api/vouchers", voucherRoutes);
+
+// Companies
+app.use("/api/companies", companyRoutes);
+app.use("/api/company", companyRoutes);
+
+// Categories & Items / Products
+app.use("/api/categories", categoryRoutes);
+app.use("/api/items", itemRoutes);
+app.use("/api/products", itemRoutes);
+
+// Documents & Uploads
+app.use("/api/documents", documentRoutes);
+app.use("/api/upload", uploadRoutes);
+app.use("/api/product-images", productImageRoutes);
+
+// Secure Private Documents Streaming
+app.use("/api/docs", docRoutes);
+app.use("/docs", docRoutes);
+
+// Payments, Email & Notifications
+app.use("/api/payments", paymentRoutes);
+app.use("/api/email", emailRoutes);
+app.use("/api/notifications", notificationRoutes);
+
+// System Configuration, Websites & Geography
+app.use("/api/config", configRoutes);
+app.use("/api/websites", websiteRoutes);
+app.use("/api/geo", geoRoutes);
+app.use("/api/geography", geoRoutes);
+
+// ======================================
+// SYSTEM & HEALTH CHECK
+// ======================================
+
+app.get("/api/storage/status", authMiddleware, async (req, res) => {
+    const serviceUrl = (configService.get("R2_SERVICE_URL") || process.env.R2_SERVICE_URL || "http://127.0.0.1:5005").replace(/\/$/, "");
+    try {
+        const response = await fetch(`${serviceUrl}/health`, { signal: AbortSignal.timeout(3000) });
+        if (response.ok) {
+            const data = await response.json();
+            return res.json({ success: true, mode: "http_microservice", data });
+        }
+        return res.status(502).json({ success: false, mode: "http_microservice", status: response.status });
+    } catch (err) {
+        return res.json({
+            success: true,
+            mode: "direct_engine_fallback",
+            message: "R2 microservice HTTP daemon not reachable; gateway falling back to outside r2Engine seamlessly."
+        });
+    }
+});
+
+app.get("/api/current-ip", (req, res) => {
+    const rawIp =
+        req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
+        req.socket?.remoteAddress ||
+        req.ip ||
+        "127.0.0.1";
+    const ip = rawIp === "::1" || rawIp === "::ffff:127.0.0.1" ? "127.0.0.1" : rawIp;
+    res.json({ success: true, ip });
+});
+
+const healthHandler = async (req, res) => {
+    let dbStatus = "connected";
+    try {
+        const [rows] = await sequelize.query("SELECT 1 AS ok");
+        if (!rows || rows[0]?.ok !== 1) dbStatus = "degraded";
+    } catch (err) {
+        dbStatus = `disconnected (${err.message})`;
+    }
+
+    res.status(200).json({
+        success: true,
+        service: "Herbs Green Admin Panel Backend",
+        status: dbStatus === "connected" ? "healthy" : "degraded",
+        uptime: Math.round(process.uptime()),
+        timestamp: new Date().toISOString(),
+        database: dbStatus,
+        port: Number(process.env.PORT) || 5000
+    });
+};
+
+app.get("/", healthHandler);
+app.get("/health", healthHandler);
+app.get("/api/health", healthHandler);
+
+// ======================================
+// 404 & GLOBAL ERROR HANDLING
+// ======================================
+
+app.use((req, res) => {
+    res.status(404).json({
+        success: false,
+        message: `API endpoint not found: ${req.method} ${req.originalUrl}`
+    });
+});
+
+app.use((err, req, res, next) => {
+    console.error("[Express Server Error]", err.stack || err.message);
+    const status = err.status || err.statusCode || 500;
+    const isProd = process.env.NODE_ENV === "production";
+    res.status(status).json({
+        success: false,
+        message: isProd && status >= 500 ? "Internal Server Error" : (err.message || "Internal Server Error")
+    });
+});
+
+// ======================================
+// CONNECT MYSQL AND START SERVER
+// ======================================
+
+async function startServer() {
+    try {
+        await configService.init();
+    } catch (configError) {
+        console.error("Config service initialization error:", configError.message);
+    }
+
+    const PORT = configService.getNumber("PORT", Number(process.env.PORT) || 5000);
+
+    try {
+        await sequelize.authenticate();
+        console.log("MySQL Connected");
+
+        if (process.env.NODE_ENV !== "production") {
+            await sequelize.sync();
+            console.log("Database tables synced successfully");
+        }
+
+        app.listen(PORT, "0.0.0.0", () => {
+            console.log(`Server running on port ${PORT}`);
+            console.log(`- Local:   http://localhost:${PORT}`);
+            console.log(`- Health:  http://localhost:${PORT}/api/health`);
+        });
+    } catch (err) {
+        console.error("Database connection or sync error:", err);
+        process.exit(1);
+    }
+}
+
+startServer();

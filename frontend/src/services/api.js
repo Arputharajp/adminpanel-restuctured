@@ -1,0 +1,66 @@
+import axios from "axios";
+
+/**
+ * Dynamically resolves the API base URL.
+ * When accessed from another device on Wi-Fi/LAN (e.g. http://192.168.x.x:5173),
+ * using relative "/api" proxies requests through Vite to the backend, preventing
+ * "Network Error" caused by hardcoded "localhost" pointing to the client's own machine.
+ */
+export const getApiBaseUrl = () => {
+    const envUrl = import.meta.env.VITE_API_URL;
+    if (envUrl && envUrl !== "http://localhost:5000/api") {
+        return envUrl;
+    }
+    if (typeof window !== "undefined" && window.location) {
+        return "/api";
+    }
+    return "http://localhost:5000/api";
+};
+
+export const API_BASE_URL = getApiBaseUrl();
+
+// Create custom Axios instance
+const api = axios.create({
+    baseURL: API_BASE_URL,
+    headers: {
+        "Content-Type": "application/json"
+    },
+    timeout: 15000
+});
+
+// Request Interceptor: Attach Authorization Bearer token automatically
+api.interceptors.request.use(
+    (config) => {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+    },
+    (error) => {
+        return Promise.reject(error);
+    }
+);
+
+// Response Interceptor: Handle global errors / unauthorized responses
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response && error.response.status === 401) {
+            const currentPath = window.location.pathname;
+            if (currentPath !== "/login") {
+                const currentToken = sessionStorage.getItem("token");
+                sessionStorage.removeItem("token");
+                sessionStorage.removeItem("user");
+                if (!currentToken || localStorage.getItem("token") === currentToken) {
+                    localStorage.removeItem("token");
+                    localStorage.removeItem("user");
+                }
+            }
+        }
+        return Promise.reject(error);
+    }
+);
+
+export { api };
+export default api;

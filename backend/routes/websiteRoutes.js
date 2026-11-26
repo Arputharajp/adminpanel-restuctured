@@ -1,0 +1,243 @@
+/**
+ * ============================================================================
+ * WEBSITE ROUTES (backend/routes/websiteRoutes.js)
+ * ============================================================================
+ * 
+ * Endpoints:
+ *   - GET  /api/websites                      - List all websites with metrics & search
+ *   - GET  /api/websites/:id                  - Get single website details
+ *   - POST /api/websites                      - Register new website
+ *   - PUT  /api/websites/:id                  - Update website identity and status
+ *   - GET  /api/websites/:id/content          - Get sections & key-value pairs
+ *   - POST /api/websites/:id/content          - Save section & key-values
+ *   - PUT  /api/websites/:id/content/:configId - Update single key-value entry
+ * 
+ * NOTE: As required, delete endpoints for websites and sections are omitted.
+ * ============================================================================
+ */
+
+import express from "express";
+import { randomUUID } from "crypto";
+import authMiddleware, { adminOnly } from "../middleware/authMiddleware.js";
+import { Website } from "../models/Website.js";
+import configService from "../utils/configHelper.js";
+
+const router = express.Router();
+
+// Protected website routes
+router.get("/", authMiddleware, async (req, res) => {
+    try {
+        const { search, status, updated_date } = req.query;
+
+        const result = await Website.findWithMetrics({
+            search,
+            status,
+            updated_date
+        });
+
+        return res.json({
+            success: true,
+            metrics: result.metrics,
+            total: result.total,
+            data: result.data
+        });
+    } catch (error) {
+        console.error("[WebsiteRoutes] listWebsites error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to retrieve websites"
+        });
+    }
+});
+
+router.get("/:id", authMiddleware, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const website = await Website.findByPk(id, { raw: true });
+
+        if (!website) {
+            return res.status(404).json({
+                success: false,
+                message: "Website not found"
+            });
+        }
+
+        return res.json({
+            success: true,
+            data: website
+        });
+    } catch (error) {
+        console.error("[WebsiteRoutes] getWebsite error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to retrieve website"
+        });
+    }
+});
+
+// Protected routes (Admin)
+router.post("/", authMiddleware, adminOnly, async (req, res) => {
+    try {
+        const { website_name, domain, api_key, logo, description, status } = req.body;
+
+        if (!website_name || !website_name.trim()) {
+            return res.status(400).json({ success: false, message: "Website name is required." });
+        }
+
+        const normStatus = (status && String(status).toLowerCase() === "inactive") ? "inactive" : "active";
+        const effectiveApiKey = api_key && api_key.trim()
+            ? api_key.trim()
+            : `hg_live_${randomUUID().replace(/-/g, "").slice(0, 24)}`;
+
+        const now = new Date();
+        const userId = req.user?.id || null;
+
+        const created = await Website.create({
+            website_name: website_name.trim(),
+            domain: domain ? domain.trim() : null,
+            api_key: effectiveApiKey,
+            logo: logo ? logo.trim() : null,
+            description: description ? description.trim() : null,
+            status: normStatus,
+            created_date_time: now,
+            created_by: userId,
+            updated_date_time: now,
+            updated_by: userId
+        });
+
+        await configService.reload().catch(() => {});
+
+        return res.status(201).json({
+            success: true,
+            message: "Website registered successfully",
+            data: created
+        });
+    } catch (error) {
+        console.error("[WebsiteRoutes] createWebsite error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to create website"
+        });
+    }
+});
+
+router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { website_name, domain, api_key, logo, description, status } = req.body;
+
+        const existing = await Website.findByPk(id, { raw: true });
+        if (!existing) {
+            return res.status(404).json({ success: false, message: "Website not found" });
+        }
+
+        const normStatus = status !== undefined
+            ? (String(status).toLowerCase() === "inactive" ? "inactive" : "active")
+            : existing.status;
+
+        const now = new Date();
+        const userId = req.user?.id || null;
+
+        await Website.update({
+            website_name: website_name !== undefined ? (website_name ? website_name.trim() : null) : existing.website_name,
+            domain: domain !== undefined ? (domain ? domain.trim() : null) : existing.domain,
+            api_key: api_key !== undefined ? (api_key ? api_key.trim() : null) : existing.api_key,
+            logo: logo !== undefined ? (logo ? logo.trim() : null) : existing.logo,
+            description: description !== undefined ? (description ? description.trim() : null) : existing.description,
+            status: normStatus,
+            updated_date_time: now,
+            updated_by: userId
+        }, { where: { id } });
+
+        const updated = await Website.findByPk(id, { raw: true });
+
+        await configService.reload().catch(() => {});
+
+        return res.json({
+            success: true,
+            message: "Website updated successfully",
+            data: updated
+        });
+    } catch (error) {
+        console.error("[WebsiteRoutes] updateWebsite error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to update website"
+        });
+    }
+});
+
+router.get("/:id/content", authMiddleware, adminOnly, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const result = await Website.getContent(id);
+
+        if (!result) {
+            return res.status(404).json({ success: false, message: "Website not found" });
+        }
+
+        return res.json({
+            success: true,
+            website: result.website,
+            sections: result.sections,
+            entries: result.entries
+        });
+    } catch (error) {
+        console.error("[WebsiteRoutes] getWebsiteContent error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to retrieve website content"
+        });
+    }
+});
+
+router.post("/:id/content", authMiddleware, adminOnly, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { section_name, status, entries } = req.body;
+
+        const result = await Website.saveSection(id, section_name, entries, status, req.user?.id || null);
+
+        await configService.reload().catch(() => {});
+
+        return res.json({
+            success: true,
+            message: `Section '${result.section}' saved successfully.`
+        });
+    } catch (error) {
+        console.error("[WebsiteRoutes] saveWebsiteSection error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to save section content"
+        });
+    }
+});
+
+router.put("/:id/content/:configId", authMiddleware, adminOnly, async (req, res) => {
+    try {
+        const { id, configId } = req.params;
+        const { key, value, type, description, status } = req.body;
+
+        await Website.updateContentEntry(
+            id,
+            configId,
+            { key, value, type, description, status },
+            req.user?.id || null
+        );
+
+        await configService.reload().catch(() => {});
+
+        return res.json({
+            success: true,
+            message: "Content entry updated successfully."
+        });
+    } catch (error) {
+        console.error("[WebsiteRoutes] updateContentEntry error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to update content entry"
+        });
+    }
+});
+
+export default router;
