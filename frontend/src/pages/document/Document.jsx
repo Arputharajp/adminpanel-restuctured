@@ -1029,13 +1029,14 @@ export default function DocumentPage() {
                         <th className="py-2.5 px-3 text-right">Unit Price</th>
                         <th className="py-2.5 px-3 text-right">Discount</th>
                         <th className="py-2.5 px-3 text-right">Tax</th>
+                        <th className="py-2.5 px-3 text-right">GST Amount</th>
                         <th className="py-2.5 px-3 text-right">Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {viewLoading ? (
                         <tr>
-                          <td colSpan={8} className="py-8 text-center text-slate-400">
+                          <td colSpan={9} className="py-8 text-center text-slate-400">
                             <div className="flex items-center justify-center gap-2">
                               <RefreshCw size={16} className="animate-spin text-emerald-600" />
                               <span>Loading line items...</span>
@@ -1073,6 +1074,16 @@ export default function DocumentPage() {
                             <td className="py-2.5 px-3 text-right font-medium">{formatVoucherCurrency(item.price)}</td>
                             <td className="py-2.5 px-3 text-right text-slate-500">{Number(item.discountPercentage) || 0}%</td>
                             <td className="py-2.5 px-3 text-right text-slate-500">{Number(item.taxPercentage) || 0}%</td>
+                            <td className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300 font-medium">
+                              {formatVoucherCurrency(
+                                Math.max(
+                                  0,
+                                  (Math.max(0, Number(item.price) || 0) * Math.max(1, Number(item.quantity) || 1)) *
+                                    (1 - Math.max(0, Math.min(100, Number(item.discountPercentage) || 0)) / 100)
+                                ) *
+                                  (Math.max(0, Math.min(100, Number(item.taxPercentage) || 0)) / 100)
+                              )}
+                            </td>
                             <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">
                               {formatVoucherCurrency(item.total)}
                             </td>
@@ -1080,7 +1091,7 @@ export default function DocumentPage() {
                         ))
                       ) : (
                         <tr>
-                          <td colSpan={8} className="py-4 text-center text-slate-400">
+                          <td colSpan={9} className="py-4 text-center text-slate-400">
                             No line items recorded for this document
                           </td>
                         </tr>

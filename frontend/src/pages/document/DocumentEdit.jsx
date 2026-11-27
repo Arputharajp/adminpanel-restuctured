@@ -451,7 +451,7 @@ export default function DocumentEdit() {
   }
 
   return (
-    <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto">
+    <div className="space-y-6 w-full px-1 sm:px-2">
       {/* 1. Header with Breadcrumb & Action Buttons */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -745,6 +745,7 @@ export default function DocumentEdit() {
                   <th className="py-3 px-3 w-20">Qty</th>
                   <th className="py-3 px-3 w-24">Disc %</th>
                   <th className="py-3 px-3 w-24">Tax %</th>
+                  <th className="py-3 px-3 w-28 text-right">GST Amount (₹)</th>
                   <th className="py-3 px-3 w-32 text-right">Total (₹)</th>
                   <th className="py-3 px-2 w-10 text-center"></th>
                 </tr>
@@ -854,6 +855,11 @@ export default function DocumentEdit() {
                           onChange={(e) => handleItemRowChange(idx, "taxPercentage", e.target.value)}
                           className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 text-center"
                         />
+                      </td>
+
+                      {/* GST Amount (UI only) */}
+                      <td className="p-2.5 text-right font-medium text-slate-700 dark:text-slate-300">
+                        ₹{tax.toFixed(2)}
                       </td>
 
                       {/* Row Total */}

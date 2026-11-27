@@ -396,7 +396,7 @@ export default function ProductGallery() {
   }, [lightbox.isOpen]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+    <div className="w-full px-2 sm:px-3 py-4 space-y-6">
       {/* 1. Header & Quick Actions */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

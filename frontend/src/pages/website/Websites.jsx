@@ -73,8 +73,7 @@ export default function Websites() {
   };
 
   const handleOpenAddModal = () => {
-    setModalTargetWebsite(null);
-    setShowModal(true);
+    navigate("/websites/add");
   };
 
   const handleOpenEditModal = (site) => {

@@ -578,7 +578,7 @@ export default function VoucherEdit() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-12 animate-fadeIn">
+    <div className="w-full space-y-6 pb-12 animate-fadeIn">
       {/* Header Bar */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">

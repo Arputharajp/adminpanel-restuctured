@@ -1003,7 +1003,7 @@ export default function ProductForm() {
 
   return (
     <div className="space-y-4">
-      <div className="mx-auto max-w-6xl">
+      <div className="w-full">
         {/* Page Heading */}
         <div className="mb-6">
           <button

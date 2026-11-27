@@ -9,9 +9,9 @@ let imageBasePath = "http://localhost:5000/uploads";
 
 // server
 /*
-let apiUrl = "https://websitekadai.in/qmapi/api/";
-let logo = "https://qmmanager.websitekadai.in/images/logo.png";
-let imageBasePath = "https://websitekadai.in/qmapi/uploads";
+let apiUrl = "";
+let logo = "";
+let imageBasePath = "";
 */
 
 const pageSize = 10;

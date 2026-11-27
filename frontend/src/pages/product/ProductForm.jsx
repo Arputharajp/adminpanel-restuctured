@@ -842,7 +842,7 @@ export default function ProductForm() {
         <div className="min-h-screen bg-slate-50/60 pb-20">
             {/* TOP HEADER */}
             <div className="bg-white border-b border-gray-200">
-                <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+                <div className="w-full px-2 sm:px-3 py-4">
                     <button
                         type="button"
                         onClick={() => navigate("/products")}
@@ -924,7 +924,7 @@ export default function ProductForm() {
             </div>
 
             {/* MAIN FORM BODY */}
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+            <div className="w-full px-2 sm:px-3 pt-6">
                 <form onSubmit={handleSubmit} noValidate className="space-y-6">
                     {/* SECTION 1: BASIC INFORMATION */}
                     <Section

@@ -164,7 +164,7 @@ export default function WebsiteEdit() {
   const isActive = status === "active";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       {/* Toast Notification */}
       {notice && (
         <div className="fixed top-5 right-5 z-[9999] flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-medium text-white shadow-xl animate-fadeIn">
