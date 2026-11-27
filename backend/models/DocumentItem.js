@@ -26,6 +26,7 @@ const DocumentItem = sequelize.define(
         quantity: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 1 },
         discountPercentage: { type: DataTypes.DECIMAL(5, 2), allowNull: false, defaultValue: 0 },
         taxPercentage: { type: DataTypes.DECIMAL(5, 2), allowNull: false, defaultValue: 0 },
+        inclusive_tax: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
         total: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
         created_date_time: { type: DataTypes.DATE, allowNull: true },
         created_by: { type: DataTypes.BIGINT, allowNull: true },

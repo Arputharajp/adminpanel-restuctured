@@ -78,7 +78,8 @@ export default function DocumentAdd() {
         price: "",
         quantity: 1,
         discountPercentage: 0,
-        taxPercentage: 0
+        taxPercentage: 0,
+        inclusive_tax: false
       }
     ]
   };
@@ -174,7 +175,8 @@ export default function DocumentAdd() {
           price: "",
           quantity: 1,
           discountPercentage: 0,
-          taxPercentage: 0
+          taxPercentage: 0,
+          inclusive_tax: false
         }
       ]
     }));
@@ -227,12 +229,27 @@ export default function DocumentAdd() {
       const qty = Math.max(1, Number(item.quantity) || 1);
       const discPct = Math.max(0, Math.min(100, Number(item.discountPercentage) || 0));
       const taxPct = Math.max(0, Math.min(100, Number(item.taxPercentage) || 0));
+      const isInclusive = Boolean(item.inclusive_tax);
 
-      const lineSub = price * qty;
-      const lineDisc = lineSub * (discPct / 100);
-      const taxable = Math.max(0, lineSub - lineDisc);
-      const lineTax = taxable * (taxPct / 100);
-      const lineTotal = taxable + lineTax;
+      const gross = price * qty;
+      let lineSub;
+      let lineDisc;
+      let lineTax;
+      let lineTotal;
+      if (isInclusive) {
+        const divisor = 1 + taxPct / 100;
+        lineSub = taxPct > 0 ? gross / divisor : gross;
+        lineDisc = lineSub * (discPct / 100);
+        const taxable = Math.max(0, lineSub - lineDisc);
+        lineTotal = Math.max(0, gross * (1 - discPct / 100));
+        lineTax = Math.max(0, lineTotal - taxable);
+      } else {
+        lineSub = gross;
+        lineDisc = lineSub * (discPct / 100);
+        const taxable = Math.max(0, lineSub - lineDisc);
+        lineTax = taxable * (taxPct / 100);
+        lineTotal = taxable + lineTax;
+      }
 
       subtotal += lineSub;
       totalDiscount += lineDisc;
@@ -329,7 +346,8 @@ export default function DocumentAdd() {
           price: Number(item.price) || 0,
           quantity: Number(item.quantity) || 1,
           discountPercentage: Number(item.discountPercentage) || 0,
-          taxPercentage: Number(item.taxPercentage) || 0
+          taxPercentage: Number(item.taxPercentage) || 0,
+          inclusive_tax: Boolean(item.inclusive_tax)
         }))
       };
 
@@ -657,8 +675,9 @@ export default function DocumentAdd() {
                   <th className="py-3 px-3 w-20">Qty</th>
                   <th className="py-3 px-3 w-24">Disc %</th>
                   <th className="py-3 px-3 w-24">Tax %</th>
+                  <th className="py-3 px-2 w-20 text-center">Incl. Tax</th>
                   <th className="py-3 px-3 w-28 text-right">GST Amount (₹)</th>
-                  <th className="py-3 px-3 w-32 text-right">Total (₹)</th>
+                  <th className="py-3 px-3 w-32 text-right">Net Total (₹)</th>
                   <th className="py-3 px-2 w-10 text-center"></th>
                 </tr>
               </thead>
@@ -668,11 +687,21 @@ export default function DocumentAdd() {
                   const qty = Math.max(1, Number(row.quantity) || 1);
                   const discPct = Math.max(0, Math.min(100, Number(row.discountPercentage) || 0));
                   const taxPct = Math.max(0, Math.min(100, Number(row.taxPercentage) || 0));
-                  const sub = price * qty;
-                  const disc = sub * (discPct / 100);
-                  const taxable = Math.max(0, sub - disc);
-                  const tax = taxable * (taxPct / 100);
-                  const rowTotal = taxable + tax;
+                  const isInclusive = Boolean(row.inclusive_tax);
+                  const gross = price * qty;
+                  let tax;
+                  let rowTotal;
+                  if (isInclusive) {
+                    const base = taxPct > 0 ? gross / (1 + taxPct / 100) : gross;
+                    const taxable = Math.max(0, base * (1 - discPct / 100));
+                    rowTotal = Math.max(0, gross * (1 - discPct / 100));
+                    tax = Math.max(0, rowTotal - taxable);
+                  } else {
+                    const disc = gross * (discPct / 100);
+                    const taxable = Math.max(0, gross - disc);
+                    tax = taxable * (taxPct / 100);
+                    rowTotal = taxable + tax;
+                  }
 
                   return (
                     <tr key={idx} className="bg-white dark:bg-slate-900 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
@@ -766,6 +795,17 @@ export default function DocumentAdd() {
                           value={row.taxPercentage}
                           onChange={(e) => handleItemRowChange(idx, "taxPercentage", e.target.value)}
                           className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 text-center"
+                        />
+                      </td>
+
+                      {/* Inclusive Tax Checkbox */}
+                      <td className="p-2.5 text-center">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(row.inclusive_tax)}
+                          onChange={(e) => handleItemRowChange(idx, "inclusive_tax", e.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                          title="Inclusive Tax"
                         />
                       </td>
 

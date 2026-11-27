@@ -53,23 +53,41 @@ const Document = sequelize.define(
     }
 );
 
-Document.calculateLineTotal = (price = 0, discountPercentage = 0, taxPercentage = 0, quantity = 1) => {
+Document.calculateLineTotal = (price = 0, discountPercentage = 0, taxPercentage = 0, quantity = 1, inclusiveTax = false) => {
     const qty = Math.max(1, Number(quantity) || 1);
     const unitPrice = Math.max(0, Number(price) || 0);
     const discPct = Math.max(0, Math.min(100, Number(discountPercentage) || 0));
     const taxPct = Math.max(0, Math.min(100, Number(taxPercentage) || 0));
+    const isInclusive = Boolean(inclusiveTax);
 
-    const subtotal = unitPrice * qty;
-    const discountAmount = subtotal * (discPct / 100);
-    const taxableAmount = Math.max(0, subtotal - discountAmount);
-    const taxAmount = taxableAmount * (taxPct / 100);
-    const total = taxableAmount + taxAmount;
+    const gross = unitPrice * qty;
+    let subtotal;
+    let discountAmount;
+    let taxableAmount;
+    let taxAmount;
+    let total;
+
+    if (isInclusive) {
+        const divisor = 1 + taxPct / 100;
+        subtotal = taxPct > 0 ? gross / divisor : gross;
+        discountAmount = subtotal * (discPct / 100);
+        taxableAmount = Math.max(0, subtotal - discountAmount);
+        total = Math.max(0, gross * (1 - discPct / 100));
+        taxAmount = Math.max(0, total - taxableAmount);
+    } else {
+        subtotal = gross;
+        discountAmount = subtotal * (discPct / 100);
+        taxableAmount = Math.max(0, subtotal - discountAmount);
+        taxAmount = taxableAmount * (taxPct / 100);
+        total = taxableAmount + taxAmount;
+    }
 
     return {
         quantity: qty,
         price: Number(unitPrice.toFixed(2)),
         discountPercentage: Number(discPct.toFixed(2)),
         taxPercentage: Number(taxPct.toFixed(2)),
+        inclusive_tax: isInclusive,
         subtotal: Number(subtotal.toFixed(2)),
         discountAmount: Number(discountAmount.toFixed(2)),
         taxableAmount: Number(taxableAmount.toFixed(2)),
@@ -85,22 +103,20 @@ Document.calculateTotals = (items = []) => {
     let grandTotal = 0;
 
     for (const item of items) {
-        const qty = item.quantity !== undefined ? Math.max(1, Number(item.quantity) || 1) : 1;
-        const price = Math.max(0, Number(item.price) || 0);
-        const discPct = Math.max(0, Math.min(100, Number(item.discountPercentage) || 0));
-        const taxPct = Math.max(0, Math.min(100, Number(item.taxPercentage) || 0));
-
-        const lineSub = price * qty;
-        const discAmt = lineSub * (discPct / 100);
-        const taxable = Math.max(0, lineSub - discAmt);
-        const taxAmt = taxable * (taxPct / 100);
+        const line = Document.calculateLineTotal(
+            item.price,
+            item.discountPercentage,
+            item.taxPercentage,
+            item.quantity !== undefined ? item.quantity : 1,
+            Boolean(item.inclusive_tax)
+        );
         const itemTotal = item.total !== undefined && item.total !== null && !isNaN(Number(item.total))
             ? Number(item.total)
-            : (taxable + taxAmt);
+            : line.total;
 
-        totalSub += lineSub;
-        totalDiscount += discAmt;
-        totalTax += taxAmt;
+        totalSub += line.subtotal;
+        totalDiscount += line.discountAmount;
+        totalTax += line.taxAmount;
         grandTotal += itemTotal;
     }
 

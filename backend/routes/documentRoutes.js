@@ -54,7 +54,7 @@ async function getDocumentItems(documentId) {
 async function recalculateDocumentTotals(documentId, transaction = null) {
     const txOpt = transaction ? { transaction } : {};
     const [items] = await sequelize.query(
-        "SELECT price, quantity, discountPercentage, taxPercentage, total FROM `document_item` WHERE document_id = ? AND status = 'active'",
+        "SELECT price, quantity, discountPercentage, taxPercentage, inclusive_tax, total FROM `document_item` WHERE document_id = ? AND status = 'active'",
         { replacements: [documentId], ...txOpt }
     );
     const totals = Document.calculateTotals(items || []);
@@ -550,15 +550,16 @@ router.post("/", authMiddleware, async (req, res) => {
                     const qty = Math.max(1, Number(item.quantity) || 1);
                     const discPct = Math.max(0, Math.min(100, Number(item.discountPercentage) || 0));
                     const taxPct = Math.max(0, Math.min(100, Number(item.taxPercentage) || 0));
-                    const line = Document.calculateLineTotal(p, discPct, taxPct, qty);
+                    const inclusiveTax = Boolean(item.inclusive_tax);
+                    const line = Document.calculateLineTotal(p, discPct, taxPct, qty, inclusiveTax);
                     const lineTotal = line.total;
 
                     await sequelize.query(
                         `INSERT INTO \`document_item\` (
                             document_id, item_id, scale_id, description, price, quantity,
-                            discountPercentage, taxPercentage, total,
+                            discountPercentage, taxPercentage, inclusive_tax, total,
                             created_date_time, created_by, update_date_time, updated_by, status
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NOW(), ?, ?)`,
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NOW(), ?, ?)`,
                         {
                             replacements: [
                                 newDocId,
@@ -569,6 +570,7 @@ router.post("/", authMiddleware, async (req, res) => {
                                 qty,
                                 line.discountPercentage,
                                 line.taxPercentage,
+                                inclusiveTax ? 1 : 0,
                                 lineTotal,
                                 userId || null,
                                 userId || null,
@@ -732,15 +734,16 @@ const handleUpdateDocument = async (req, res) => {
                     const qty = Math.max(1, Number(item.quantity) || 1);
                     const discPct = Math.max(0, Math.min(100, Number(item.discountPercentage) || 0));
                     const taxPct = Math.max(0, Math.min(100, Number(item.taxPercentage) || 0));
-                    const line = Document.calculateLineTotal(p, discPct, taxPct, qty);
+                    const inclusiveTax = Boolean(item.inclusive_tax);
+                    const line = Document.calculateLineTotal(p, discPct, taxPct, qty, inclusiveTax);
                     const lineTotal = line.total;
 
                     await sequelize.query(
                         `INSERT INTO \`document_item\` (
                             document_id, item_id, scale_id, description, price, quantity,
-                            discountPercentage, taxPercentage, total,
+                            discountPercentage, taxPercentage, inclusive_tax, total,
                             created_date_time, created_by, update_date_time, updated_by, status
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NOW(), ?, ?)`,
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NOW(), ?, ?)`,
                         {
                             replacements: [
                                 doc_id,
@@ -751,6 +754,7 @@ const handleUpdateDocument = async (req, res) => {
                                 qty,
                                 line.discountPercentage,
                                 line.taxPercentage,
+                                inclusiveTax ? 1 : 0,
                                 lineTotal,
                                 userId,
                                 userId,

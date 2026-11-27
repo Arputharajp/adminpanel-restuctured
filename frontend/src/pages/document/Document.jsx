@@ -1030,7 +1030,7 @@ export default function DocumentPage() {
                         <th className="py-2.5 px-3 text-right">Discount</th>
                         <th className="py-2.5 px-3 text-right">Tax</th>
                         <th className="py-2.5 px-3 text-right">GST Amount</th>
-                        <th className="py-2.5 px-3 text-right">Total</th>
+                        <th className="py-2.5 px-3 text-right">Net Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1073,16 +1073,25 @@ export default function DocumentPage() {
                             </td>
                             <td className="py-2.5 px-3 text-right font-medium">{formatVoucherCurrency(item.price)}</td>
                             <td className="py-2.5 px-3 text-right text-slate-500">{Number(item.discountPercentage) || 0}%</td>
-                            <td className="py-2.5 px-3 text-right text-slate-500">{Number(item.taxPercentage) || 0}%</td>
-                            <td className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300 font-medium">
-                              {formatVoucherCurrency(
-                                Math.max(
-                                  0,
-                                  (Math.max(0, Number(item.price) || 0) * Math.max(1, Number(item.quantity) || 1)) *
-                                    (1 - Math.max(0, Math.min(100, Number(item.discountPercentage) || 0)) / 100)
-                                ) *
-                                  (Math.max(0, Math.min(100, Number(item.taxPercentage) || 0)) / 100)
+                            <td className="py-2.5 px-3 text-right text-slate-500">
+                              {Number(item.taxPercentage) || 0}%
+                              {Boolean(item.inclusive_tax) && (
+                                <span className="ml-1 text-[10px] font-semibold text-emerald-600">(Incl.)</span>
                               )}
+                            </td>
+                            <td className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300 font-medium">
+                              {formatVoucherCurrency((() => {
+                                const gross = Math.max(0, Number(item.price) || 0) * Math.max(1, Number(item.quantity) || 1);
+                                const discPct = Math.max(0, Math.min(100, Number(item.discountPercentage) || 0));
+                                const taxPct = Math.max(0, Math.min(100, Number(item.taxPercentage) || 0));
+                                if (Boolean(item.inclusive_tax)) {
+                                  const base = taxPct > 0 ? gross / (1 + taxPct / 100) : gross;
+                                  const taxable = Math.max(0, base * (1 - discPct / 100));
+                                  const netTotal = Math.max(0, gross * (1 - discPct / 100));
+                                  return Math.max(0, netTotal - taxable);
+                                }
+                                return Math.max(0, gross * (1 - discPct / 100)) * (taxPct / 100);
+                              })())}
                             </td>
                             <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">
                               {formatVoucherCurrency(item.total)}
