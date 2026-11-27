@@ -1,6 +1,5 @@
 import axios from "axios";
 import config from "../config";
-import api from "./api";
 import authService from "./authService";
 
 const getAuthHeaders = () => {
@@ -130,27 +129,27 @@ export const userService = {
         if (params.status && params.status !== "all") query.append("status", params.status);
         if (params.all) query.append("all", params.all);
 
-        const url = `/users${query.toString() ? `?${query.toString()}` : ""}`;
-        const res = await api.get(url);
+        const url = config.apiUrl + `users${query.toString() ? `?${query.toString()}` : ""}`;
+        const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
     addUser: async (userData) => {
-        const res = await api.post("/users", userData);
+        const res = await axios.post(config.apiUrl + "users", userData, { headers: getAuthHeaders() });
         return res.data;
     },
     editUser: async (id, userData) => {
-        const res = await api.put(`/users/${id}`, userData);
+        const res = await axios.put(config.apiUrl + `users/${id}`, userData, { headers: getAuthHeaders() });
         if (res.data?.success && res.data.user && authService.isSelf(id)) {
             authService.setCurrentUser(res.data.user);
         }
         return res.data;
     },
     resetUserPassword: async (id, newPassword) => {
-        const res = await api.put(`/users/${id}/reset-password`, { newPassword });
+        const res = await axios.put(config.apiUrl + `users/${id}/reset-password`, { newPassword }, { headers: getAuthHeaders() });
         return res.data;
     },
     toggleUserBlock: async (id) => {
-        const res = await api.put(`/users/${id}/toggle-block`, {});
+        const res = await axios.put(config.apiUrl + `users/${id}/toggle-block`, {}, { headers: getAuthHeaders() });
         return res.data;
     }
 };

@@ -1,6 +1,5 @@
 import axios from "axios";
 import config from "../config";
-import api from "./api";
 
 const getAuthHeaders = () => {
     const token = sessionStorage.getItem("token") || localStorage.getItem("token");
@@ -130,37 +129,37 @@ export const notificationService = {
         if (params.type && params.type !== "all") query.append("type", params.type);
         if (params.search) query.append("search", params.search.trim());
 
-        const url = `/notifications${query.toString() ? `?${query.toString()}` : ""}`;
-        const res = await api.get(url);
+        const url = config.apiUrl + `notifications${query.toString() ? `?${query.toString()}` : ""}`;
+        const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
     getUnreadCount: async () => {
-        const res = await api.get("/notifications/unread-count");
+        const res = await axios.get(config.apiUrl + "notifications/unread-count", { headers: getAuthHeaders() });
         return res.data;
     },
     markAsRead: async (id) => {
-        const res = await api.put(`/notifications/${id}/read`);
+        const res = await axios.put(config.apiUrl + `notifications/${id}/read`, {}, { headers: getAuthHeaders() });
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("notification-read", { detail: { id } }));
         }
         return res.data;
     },
     markAllAsRead: async () => {
-        const res = await api.put("/notifications/mark-all-read");
+        const res = await axios.put(config.apiUrl + "notifications/mark-all-read", {}, { headers: getAuthHeaders() });
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("notifications-cleared"));
         }
         return res.data;
     },
     deleteNotification: async (id) => {
-        const res = await api.delete(`/notifications/${id}`);
+        const res = await axios.delete(config.apiUrl + `notifications/${id}`, { headers: getAuthHeaders() });
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("notification-deleted", { detail: { id } }));
         }
         return res.data;
     },
     clearAllRead: async () => {
-        const res = await api.delete("/notifications/clear-read");
+        const res = await axios.delete(config.apiUrl + "notifications/clear-read", { headers: getAuthHeaders() });
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("notifications-cleared"));
         }

@@ -1,6 +1,5 @@
 import axios from "axios";
 import config from "../config";
-import api from "./api";
 
 const getAuthHeaders = () => {
   const token = sessionStorage.getItem("token") || localStorage.getItem("token");
@@ -256,44 +255,44 @@ export const voucherService = {
     if (params.startDate) query.append("startDate", params.startDate);
     if (params.endDate) query.append("endDate", params.endDate);
 
-    const url = `/vouchers${query.toString() ? `?${query.toString()}` : ""}`;
-    const res = await api.get(url);
+    const url = config.apiUrl + `vouchers${query.toString() ? `?${query.toString()}` : ""}`;
+    const res = await axios.get(url, { headers: getAuthHeaders() });
     return res.data;
   },
   getMetadata: async (params = {}) => {
-    const res = await api.get("/vouchers/metadata", { params });
+    const res = await axios.get(config.apiUrl + "vouchers/metadata", { params, headers: getAuthHeaders() });
     return res.data;
   },
   getBanks: async () => {
-    const res = await api.get("/vouchers/banks");
+    const res = await axios.get(config.apiUrl + "vouchers/banks", { headers: getAuthHeaders() });
     return res.data;
   },
   createBank: async (data) => {
-    const res = await api.post("/vouchers/banks", data);
+    const res = await axios.post(config.apiUrl + "vouchers/banks", data, { headers: getAuthHeaders() });
     return res.data;
   },
   getCurrencies: async () => {
-    const res = await api.get("/vouchers/currencies");
+    const res = await axios.get(config.apiUrl + "vouchers/currencies", { headers: getAuthHeaders() });
     return res.data;
   },
   createCurrency: async (data) => {
-    const res = await api.post("/vouchers/currencies", data);
+    const res = await axios.post(config.apiUrl + "vouchers/currencies", data, { headers: getAuthHeaders() });
     return res.data;
   },
   getVoucherById: async (id) => {
-    const res = await api.get(`/vouchers/${id}`);
+    const res = await axios.get(config.apiUrl + `vouchers/${id}`, { headers: getAuthHeaders() });
     return res.data;
   },
   createVoucher: async (data) => {
-    const res = await api.post("/vouchers", data);
+    const res = await axios.post(config.apiUrl + "vouchers", data, { headers: getAuthHeaders() });
     return res.data;
   },
   updateVoucher: async (id, data) => {
-    const res = await api.put(`/vouchers/${id}`, data);
+    const res = await axios.put(config.apiUrl + `vouchers/${id}`, data, { headers: getAuthHeaders() });
     return res.data;
   },
   deleteVoucher: async (id) => {
-    const res = await api.delete(`/vouchers/${id}`);
+    const res = await axios.delete(config.apiUrl + `vouchers/${id}`, { headers: getAuthHeaders() });
     return res.data;
   },
   getEntries: function (params) {

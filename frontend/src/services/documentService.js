@@ -1,6 +1,5 @@
 import axios from "axios";
 import config from "../config";
-import api from "./api";
 
 const getAuthHeaders = () => {
     const token = sessionStorage.getItem("token") || localStorage.getItem("token");
@@ -154,32 +153,35 @@ export const documentService = {
         if (params.all) query.append("all", "true");
         if (params.includeItems) query.append("includeItems", "true");
 
-        const url = `/documents${query.toString() ? `?${query.toString()}` : ""}`;
-        const res = await api.get(url);
+        const url = config.apiUrl + `documents${query.toString() ? `?${query.toString()}` : ""}`;
+        const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
     getDocumentById: async (id) => {
-        const res = await api.get(`/documents/${id}`);
+        const res = await axios.get(config.apiUrl + `documents/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     createDocument: async (data) => {
-        const res = await api.post("/documents", data);
+        const res = await axios.post(config.apiUrl + "documents", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateDocument: async (id, data) => {
-        const res = await api.put(`/documents/${id}`, data);
+        const res = await axios.put(config.apiUrl + `documents/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteDocument: async (id) => {
-        const res = await api.delete(`/documents/${id}`);
+        const res = await axios.delete(config.apiUrl + `documents/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     getMetadata: async () => {
-        const res = await api.get("/documents/meta");
+        const res = await axios.get(config.apiUrl + "documents/meta", { headers: getAuthHeaders() });
         return res.data;
     },
     calculateLineTotal: async (params) => {
-        const res = await api.get("/documents/items/calculate", { params });
+        const res = await axios.get(config.apiUrl + "documents/items/calculate", {
+            params,
+            headers: getAuthHeaders()
+        });
         return res.data;
     }
 };

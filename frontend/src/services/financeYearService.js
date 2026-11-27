@@ -1,6 +1,5 @@
 import axios from "axios";
 import config from "../config";
-import api from "./api";
 
 const getAuthHeaders = () => {
     const token = sessionStorage.getItem("token") || localStorage.getItem("token");
@@ -127,32 +126,32 @@ export const financeYearService = {
         if (params.closed && params.closed !== "all") query.append("closed", params.closed);
         if (params.all) query.append("all", params.all);
 
-        const url = `/finance-years${query.toString() ? `?${query.toString()}` : ""}`;
-        const res = await api.get(url);
+        const url = config.apiUrl + `finance-years${query.toString() ? `?${query.toString()}` : ""}`;
+        const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
     getFinanceYearById: async (id) => {
-        const res = await api.get(`/finance-years/${id}`);
+        const res = await axios.get(config.apiUrl + `finance-years/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     createFinanceYear: async (data) => {
-        const res = await api.post("/finance-years", data);
+        const res = await axios.post(config.apiUrl + "finance-years", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateFinanceYear: async (id, data) => {
-        const res = await api.put(`/finance-years/${id}`, data);
+        const res = await axios.put(config.apiUrl + `finance-years/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     setCurrentYear: async (id) => {
-        const res = await api.put(`/finance-years/${id}/current`);
+        const res = await axios.put(config.apiUrl + `finance-years/${id}/current`, {}, { headers: getAuthHeaders() });
         return res.data;
     },
     toggleClosed: async (id) => {
-        const res = await api.put(`/finance-years/${id}/toggle-closed`);
+        const res = await axios.put(config.apiUrl + `finance-years/${id}/toggle-closed`, {}, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteFinanceYear: async (id) => {
-        const res = await api.delete(`/finance-years/${id}`);
+        const res = await axios.delete(config.apiUrl + `finance-years/${id}`, { headers: getAuthHeaders() });
         return res.data;
     }
 };

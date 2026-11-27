@@ -25,25 +25,37 @@ import {
 } from 'recharts';
 import { Bar, CardHead, Delta } from '../components/ui';
 import authService from '../services/authService';
+import documentService from '../services/documentService';
+import voucherService from '../services/voucherService';
+import itemService from '../services/itemService';
+import categoryService from '../services/categoryService';
+import websiteService from '../services/websiteService';
+import companyService from '../services/companyService';
+import paymentService from '../services/paymentService';
+import notificationService from '../services/notificationService';
 
-import {
-  ads,
-  categories,
-  channelCols,
-  channels,
-  months,
-  orderSeries,
-  orderStatus,
-  payments,
-  products,
-  recommendations,
-  refundMonths,
-  refundSeries,
-  returns,
-  revenueSeries,
-  stock,
-  warehouses,
-} from '../data';
+const formatInrCompact = (num) => {
+  const n = Number(num) || 0;
+  if (n >= 100000) return `₹${(n / 100000).toFixed(2)}L`;
+  if (n >= 1000) return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  return `₹${n.toFixed(2)}`;
+};
+
+const getLast12Months = () => {
+  const list = [];
+  const now = new Date();
+  for (let i = 11; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleString('en-US', { month: 'short' });
+    list.push({ key, label });
+  }
+  return list;
+};
+
+const DEFAULT_MONTHS = getLast12Months().map((m) => m.label);
+const EMPTY_SERIES_12 = Array(12).fill(0);
+const channelCols = ['Domain', 'Status', 'Configs', 'API Key'];
 
 // ============================================================
 // CONSTANTS
@@ -98,17 +110,17 @@ function Kpi({ title, value, delta, rows }) {
 const CUSTOM_CHART_COLORS = ['#16a34a', '#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#14b8a6'];
 
 const CUSTOM_CHART_METRICS = {
-  revenue: { label: 'Sales revenue (₹ lakh)', format: (v) => `₹${Number(v).toFixed(2)}L`, data: (months, revenue) => months.map((label, i) => ({ label, value: revenue[i] })) },
-  orders: { label: 'Orders', format: (v) => Number(v).toLocaleString('en-US'), data: (months, _revenue, orders) => months.map((label, i) => ({ label, value: orders[i] })) },
-  refunds: { label: 'Refund rate', format: (v) => `${Number(v).toFixed(1)}%`, data: () => refundMonths.map((label, i) => ({ label, value: refundSeries[i] })) },
-  productSales: { label: 'Product units sold', format: (v) => Number(v).toLocaleString('en-US'), data: () => products.slice(0, 8).map((p) => ({ label: p.name, value: p.sales })) },
-  productGrowth: { label: 'Product growth', format: (v) => `${Number(v).toFixed(1)}%`, data: () => products.slice(0, 8).map((p) => ({ label: p.name, value: p.growth })) },
-  stock: { label: 'Inventory status', format: (v) => `${Number(v).toFixed(0)}%`, data: () => [{ label: 'Healthy', value: 72 }, { label: 'Low stock', value: 18 }, { label: 'Out of stock', value: 5 }, { label: 'Near expiry', value: 5 }] },
+  revenue: { label: 'Sales revenue (₹ lakh)', format: (v) => `₹${Number(v).toFixed(2)}L`, data: (months, revenue) => months.map((label, i) => ({ label, value: revenue[i] || 0 })) },
+  orders: { label: 'Documents & Vouchers', format: (v) => Number(v).toLocaleString('en-US'), data: (months, _revenue, orders) => months.map((label, i) => ({ label, value: orders[i] || 0 })) },
+  refunds: { label: 'Outflow / Expenses (₹K)', format: (v) => `₹${Number(v).toFixed(1)}K`, data: (months, _rev, _ord, extra) => (extra?.refundMonths || months).map((label, i) => ({ label, value: extra?.refundSeries?.[i] || 0 })) },
+  productSales: { label: 'Product units sold', format: (v) => Number(v).toLocaleString('en-US'), data: (_m, _r, _o, extra) => (extra?.products || []).slice(0, 8).map((p) => ({ label: p.name, value: p.sales })) },
+  productGrowth: { label: 'Product stock units', format: (v) => `${Number(v).toLocaleString('en-US')}`, data: (_m, _r, _o, extra) => (extra?.products || []).slice(0, 8).map((p) => ({ label: p.name, value: p.stockCount || 0 })) },
+  stock: { label: 'Inventory status', format: (v) => `${Number(v).toFixed(0)}%`, data: (_m, _r, _o, extra) => (extra?.stock || []).map((s) => ({ label: s.label, value: s.value })) },
 };
 
-function CustomDashboardChart({ chart, onRemove }) {
+function CustomDashboardChart({ chart, onRemove, liveData }) {
   const metric = CUSTOM_CHART_METRICS[chart.metric] || CUSTOM_CHART_METRICS.revenue;
-  const chartData = metric.data(months, revenueSeries, orderSeries);
+  const chartData = metric.data(liveData.months, liveData.revenueSeries, liveData.orderSeries, liveData);
   const common = {
     data: chartData,
     margin: { top: 12, right: 12, left: 0, bottom: 4 },
@@ -171,10 +183,353 @@ export default function Dashboard() {
   // STATE
   // ----------------------------------------------------------
 
-  const [visitors, setVisitors] = useState(1204);
+  const [liveLoading, setLiveLoading] = useState(true);
+  const [liveState, setLiveState] = useState({
+    documents: [],
+    vouchers: [],
+    items: [],
+    categoriesList: [],
+    websites: [],
+    websiteMetrics: { totalWebsites: 0, activeSites: 0, inactiveSites: 0, customDomains: 0 },
+    companies: [],
+    paymentsList: [],
+    unreadNotifications: 0,
+  });
+
+  const fetchDashboardData = async () => {
+    setLiveLoading(true);
+    try {
+      const [docsRes, vouchersRes, itemsRes, catsRes, webRes, compRes, payRes, notifRes] =
+        await Promise.allSettled([
+          documentService.getDocuments({ all: true, includeItems: true }),
+          voucherService.getVouchers({ pageSize: 5000 }),
+          itemService.list({ all: true }),
+          categoryService.list({ all: true }),
+          websiteService.getWebsites(),
+          companyService.getCompanies({ all: true }),
+          paymentService.getPayments(20),
+          notificationService.getUnreadCount(),
+        ]);
+
+      const extractList = (settled) => {
+        if (settled.status !== 'fulfilled' || !settled.value) return [];
+        const v = settled.value;
+        if (Array.isArray(v)) return v;
+        if (Array.isArray(v.data)) return v.data;
+        if (Array.isArray(v.items)) return v.items;
+        if (Array.isArray(v.categories)) return v.categories;
+        if (Array.isArray(v.documents)) return v.documents;
+        if (Array.isArray(v.vouchers)) return v.vouchers;
+        if (Array.isArray(v.companies)) return v.companies;
+        if (Array.isArray(v.payments)) return v.payments;
+        return [];
+      };
+
+      const webVal = webRes.status === 'fulfilled' ? webRes.value : {};
+      const notifVal = notifRes.status === 'fulfilled' ? notifRes.value : {};
+
+      setLiveState({
+        documents: extractList(docsRes),
+        vouchers: extractList(vouchersRes),
+        items: extractList(itemsRes),
+        categoriesList: extractList(catsRes),
+        websites: extractList(webRes),
+        websiteMetrics: webVal?.metrics || {
+          totalWebsites: extractList(webRes).length,
+          activeSites: extractList(webRes).filter((w) => w.status === 'active').length,
+          inactiveSites: extractList(webRes).filter((w) => w.status !== 'active').length,
+          customDomains: extractList(webRes).filter((w) => w.domain).length,
+        },
+        companies: extractList(compRes),
+        paymentsList: extractList(payRes),
+        unreadNotifications: Number(notifVal?.unreadCount || 0),
+      });
+      const ts = Date.now();
+      setLastRefreshed(ts);
+      setCurrentTime(ts);
+    } catch (err) {
+      console.error('Dashboard live data fetch error:', err);
+    } finally {
+      setLiveLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const liveMetrics = useMemo(() => {
+    const monthBuckets = getLast12Months();
+    const months = monthBuckets.map((m) => m.label);
+    const revByMonth = Object.fromEntries(monthBuckets.map((m) => [m.key, 0]));
+    const countByMonth = Object.fromEntries(monthBuckets.map((m) => [m.key, 0]));
+    const outByMonth = Object.fromEntries(monthBuckets.map((m) => [m.key, 0]));
+
+    const docs = liveState.documents || [];
+    const vouchers = liveState.vouchers || [];
+    const rawItems = liveState.items || [];
+    const rawCats = liveState.categoriesList || [];
+    const websites = liveState.websites || [];
+
+    let totalSaleRevenue = 0;
+    let totalPurchaseAmount = 0;
+    let saleDocsCount = 0;
+    let purchaseDocsCount = 0;
+    let dcDocsCount = 0;
+
+    const itemSalesMap = new Map();
+    for (const d of docs) {
+      const t = String(d.document_type || d.type || '').toLowerCase();
+      const grand = Number(d.grand_total) || 0;
+      const dateStr = String(d.document_date || d.date || d.created_date_time || '').slice(0, 7);
+      if (countByMonth[dateStr] !== undefined) countByMonth[dateStr] += 1;
+      if (t === 'sale') {
+        saleDocsCount += 1;
+        totalSaleRevenue += grand;
+        if (revByMonth[dateStr] !== undefined) revByMonth[dateStr] += grand;
+      } else if (t === 'purchase') {
+        purchaseDocsCount += 1;
+        totalPurchaseAmount += grand;
+        if (outByMonth[dateStr] !== undefined) outByMonth[dateStr] += grand;
+      } else {
+        dcDocsCount += 1;
+      }
+
+      if (Array.isArray(d.items)) {
+        for (const it of d.items) {
+          const prev = itemSalesMap.get(String(it.item_id)) || { qty: 0, revenue: 0 };
+          prev.qty += Number(it.quantity) || 0;
+          prev.revenue += Number(it.total) || 0;
+          itemSalesMap.set(String(it.item_id), prev);
+        }
+      }
+    }
+
+    let voucherInTotal = 0;
+    let voucherOutTotal = 0;
+    let voucherPendingBalance = 0;
+    for (const v of vouchers) {
+      const amt = Number(v.baseCurrencyTotal ?? v.total ?? 0) || 0;
+      const dateStr = String(v.date || v.createdAt || '').slice(0, 7);
+      if (countByMonth[dateStr] !== undefined) countByMonth[dateStr] += 1;
+      if (String(v.type).toUpperCase() === 'IN') {
+        voucherInTotal += amt;
+        if (revByMonth[dateStr] !== undefined && totalSaleRevenue === 0) revByMonth[dateStr] += amt;
+      } else {
+        voucherOutTotal += amt;
+        if (outByMonth[dateStr] !== undefined) outByMonth[dateStr] += amt;
+      }
+      voucherPendingBalance += Number(v.balance) || 0;
+    }
+
+    const effectiveRevenue = totalSaleRevenue > 0 ? totalSaleRevenue : voucherInTotal;
+    const revenueSeries = monthBuckets.map((m) => Number(((revByMonth[m.key] || 0) / 100000).toFixed(2)));
+    const orderSeries = monthBuckets.map((m) => countByMonth[m.key] || 0);
+    const refundMonths = months.slice(-8);
+    const refundSeries = monthBuckets.slice(-8).map((m) => Number(((outByMonth[m.key] || 0) / 1000).toFixed(1)));
+
+    const catNameById = new Map(rawCats.map((c) => [String(c.id), c.name]));
+    const products = rawItems.map((it) => {
+      const stockNum = Number(it.stockCount ?? it.stock ?? 0) || 0;
+      const stockLabel = stockNum <= 0 ? 'Out of Stock' : stockNum <= 10 ? 'Low Stock' : 'In Stock';
+      const agg = itemSalesMap.get(String(it.id)) || { qty: 0, revenue: 0 };
+      const catName = it.category_name || it.categoryName || catNameById.get(String(it.category_id)) || 'Uncategorized';
+      return {
+        id: it.id,
+        name: it.name || `Item #${it.id}`,
+        category: catName,
+        sales: agg.qty,
+        revenue: formatInrCompact(agg.revenue || Number(it.price) || 0),
+        revenueNum: agg.revenue || 0,
+        profit: formatInrCompact(Number(it.price) || 0),
+        growth: 0,
+        stockCount: stockNum,
+        stock: stockLabel,
+        rating: it.status === 'active' ? 'Active' : 'Inactive',
+        reviews: `${stockNum} units`,
+      };
+    });
+
+    const catCounts = new Map();
+    for (const p of products) {
+      catCounts.set(p.category, (catCounts.get(p.category) || 0) + 1);
+    }
+    const palette = ['#16a34a', '#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#14b8a6'];
+    const totalProd = Math.max(1, products.length);
+    const categories = Array.from(catCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([label, count], idx) => ({
+        label,
+        value: Math.round((count / totalProd) * 100),
+        color: palette[idx % palette.length],
+      }));
+
+    const inStockCount = products.filter((p) => p.stock === 'In Stock').length;
+    const lowStockCount = products.filter((p) => p.stock === 'Low Stock').length;
+    const outOfStockCount = products.filter((p) => p.stock === 'Out of Stock').length;
+    const stock = products.length
+      ? [
+          { label: 'In Stock', value: Math.round((inStockCount / products.length) * 100), color: '#16a34a' },
+          { label: 'Low Stock (<=10)', value: Math.round((lowStockCount / products.length) * 100), color: '#f59e0b' },
+          { label: 'Out of Stock', value: Math.round((outOfStockCount / products.length) * 100), color: '#ef4444' },
+        ]
+      : [];
+
+    const warehouses = rawCats.slice(0, 4).map((c) => {
+      const catItems = products.filter((p) => p.category === c.name);
+      const healthy = catItems.filter((p) => p.stock === 'In Stock').length;
+      const pct = catItems.length ? Math.round((healthy / catItems.length) * 100) : 100;
+      return [c.name, pct];
+    });
+
+    const totalDocs = Math.max(1, docs.length);
+    const orderStatus = [
+      { label: 'Sale Invoices', count: saleDocsCount, pct: Math.round((saleDocsCount / totalDocs) * 100), color: '#16a34a' },
+      { label: 'Purchase Orders', count: purchaseDocsCount, pct: Math.round((purchaseDocsCount / totalDocs) * 100), color: '#0ea5e9' },
+      { label: 'Delivery Challans', count: dcDocsCount, pct: Math.round((dcDocsCount / totalDocs) * 100), color: '#8b5cf6' },
+      { label: 'Total Vouchers', count: vouchers.length, pct: vouchers.length ? 100 : 0, color: '#f59e0b' },
+    ];
+
+    const channels = websites.map((w) => ({
+      id: w.id,
+      name: w.website_name || `Website #${w.id}`,
+      scores: [
+        w.domain || '-',
+        String(w.status || 'active').toUpperCase(),
+        Number(w.config_count || 0),
+        w.api_key ? `${String(w.api_key).slice(0, 10)}...` : '-',
+      ],
+    }));
+
+    const ads = [
+      {
+        name: 'Connected Websites',
+        roi: `${liveState.websiteMetrics.activeSites}/${liveState.websiteMetrics.totalWebsites}`,
+        revenue: `${liveState.websiteMetrics.activeSites} Active`,
+        budget: `${liveState.websiteMetrics.inactiveSites} Inactive`,
+        conv: `${liveState.websiteMetrics.customDomains} Domains`,
+        cac: `${websites.reduce((s, w) => s + (Number(w.config_count) || 0), 0)} Configs`,
+      },
+      {
+        name: 'Documents Ledger',
+        roi: `${docs.length} Docs`,
+        revenue: formatInrCompact(totalSaleRevenue),
+        budget: formatInrCompact(totalPurchaseAmount),
+        conv: `${saleDocsCount} Sales`,
+        cac: `${purchaseDocsCount} Purchases`,
+      },
+      {
+        name: 'Vouchers Ledger',
+        roi: `${vouchers.length} Entries`,
+        revenue: formatInrCompact(voucherInTotal),
+        budget: formatInrCompact(voucherOutTotal),
+        conv: formatInrCompact(voucherInTotal - voucherOutTotal),
+        cac: `${formatInrCompact(voucherPendingBalance)} Bal`,
+      },
+      {
+        name: 'Catalog & Companies',
+        roi: `${products.length} Items`,
+        revenue: `${inStockCount} Healthy`,
+        budget: `${lowStockCount} Low`,
+        conv: `${outOfStockCount} Out`,
+        cac: `${liveState.companies.length} Companies`,
+      },
+    ];
+
+    const payments = (liveState.paymentsList || []).slice(0, 5).map((p, i) => [
+      p.customerName || p.description || p.id || `Payment #${i + 1}`,
+      `${(p.currency || 'MYR').toUpperCase()} ${Number(p.amount || 0).toFixed(2)}`,
+      String(p.status || 'succeeded').toUpperCase() === 'SUCCEEDED' ? 'Live' : String(p.status || 'Pending'),
+    ]);
+
+    const returns = [
+      { label: 'Voucher IN Share', pct: (voucherInTotal + voucherOutTotal) > 0 ? Math.round((voucherInTotal / (voucherInTotal + voucherOutTotal)) * 100) : 0 },
+      { label: 'Voucher OUT Share', pct: (voucherInTotal + voucherOutTotal) > 0 ? Math.round((voucherOutTotal / (voucherInTotal + voucherOutTotal)) * 100) : 0 },
+      { label: 'Healthy Stock Rate', pct: products.length ? Math.round((inStockCount / products.length) * 100) : 0 },
+    ];
+
+    const recommendations = [
+      {
+        tag: lowStockCount + outOfStockCount > 0 ? 'Inventory Alert' : 'Inventory Healthy',
+        tone: lowStockCount + outOfStockCount > 0 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700',
+        title: `${lowStockCount} low-stock & ${outOfStockCount} out-of-stock products`,
+        body: `Out of ${products.length} catalog items across ${rawCats.length} categories, ${inStockCount} items have healthy stock (>10 units).`,
+        to: '/products',
+        cta: 'Manage Products',
+      },
+      {
+        tag: 'Websites',
+        tone: 'bg-sky-100 text-sky-700',
+        title: `${liveState.websiteMetrics.activeSites} active connected websites`,
+        body: `${liveState.websiteMetrics.totalWebsites} total websites registered with ${liveState.websiteMetrics.customDomains} configured domains.`,
+        to: '/websites',
+        cta: 'Manage Websites',
+      },
+      {
+        tag: 'Finance & Docs',
+        tone: 'bg-purple-100 text-purple-700',
+        title: `${docs.length} documents & ${vouchers.length} vouchers recorded`,
+        body: `Total sales documents: ${formatInrCompact(totalSaleRevenue)}. Unread notifications: ${liveState.unreadNotifications}.`,
+        to: '/documents',
+        cta: 'View Documents',
+      },
+    ];
+
+    return {
+      months,
+      revenueSeries,
+      orderSeries,
+      refundMonths,
+      refundSeries,
+      products,
+      categories,
+      stock,
+      warehouses,
+      orderStatus,
+      channels,
+      ads,
+      payments,
+      returns,
+      recommendations,
+      effectiveRevenue,
+      totalSaleRevenue,
+      totalPurchaseAmount,
+      voucherInTotal,
+      voucherOutTotal,
+      voucherPendingBalance,
+      saleDocsCount,
+      purchaseDocsCount,
+      dcDocsCount,
+      inStockCount,
+      lowStockCount,
+      outOfStockCount,
+      stockHealthPct: products.length ? Math.round((inStockCount / products.length) * 100) : 100,
+      avgDocValue: saleDocsCount > 0 ? totalSaleRevenue / saleDocsCount : 0,
+      totalRecords: docs.length + vouchers.length,
+    };
+  }, [liveState]);
+
+  const {
+    months,
+    revenueSeries,
+    orderSeries,
+    refundMonths,
+    refundSeries,
+    products,
+    categories,
+    stock,
+    warehouses,
+    orderStatus,
+    channels,
+    ads,
+    payments,
+    returns,
+    recommendations,
+  } = liveMetrics;
 
   const [lastRefreshed, setLastRefreshed] = useState(
-    () => Date.now() - 6 * 60 * 1000
+    () => Date.now()
   );
 
   const [currentTime, setCurrentTime] = useState(() => Date.now());
@@ -299,7 +654,7 @@ export default function Dashboard() {
 
       return matchesCategory && matchesSearch;
     });
-  }, [searchQuery, selectedCategory]);
+  }, [products, searchQuery, selectedCategory]);
 
   // ----------------------------------------------------------
   // PRODUCT TABLE PAGINATION
@@ -323,18 +678,7 @@ export default function Dashboard() {
   // ----------------------------------------------------------
 
   const handleRefresh = () => {
-    setVisitors((currentVisitors) =>
-      Math.max(
-        900,
-        currentVisitors +
-          Math.round((Math.random() - 0.5) * 80)
-      )
-    );
-
-    const timestamp = Date.now();
-
-    setLastRefreshed(timestamp);
-    setCurrentTime(timestamp);
+    fetchDashboardData();
   };
 
   // ----------------------------------------------------------
@@ -495,9 +839,9 @@ export default function Dashboard() {
 
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
           {[
-            ["Today's Revenue", '$48,290'],
-            ['New Orders', '312'],
-            ['Active Visitors', visitors.toLocaleString('en-US')],
+            ['Sales Revenue', formatInrCompact(liveMetrics.effectiveRevenue)],
+            ['Total Documents', `${liveState.documents.length} Docs / ${liveState.vouchers.length} Vouchers`],
+            ['Connected Websites', `${liveState.websiteMetrics.activeSites} Active / ${liveState.websiteMetrics.totalWebsites} Total`],
             ['Date', formattedDate],
           ].map(([label, value]) => (
             <div
@@ -534,11 +878,11 @@ export default function Dashboard() {
         <div className="card min-w-0">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold">Revenue</h2>
-            <Delta v={18.6} />
+            <Delta v={liveMetrics.effectiveRevenue > 0 ? 100 : 0} />
           </div>
 
           <p className="my-1 break-words text-3xl font-semibold">
-            ₹6.80L
+            {formatInrCompact(liveMetrics.effectiveRevenue)}
           </p>
 
           <div className="w-full min-w-0 overflow-hidden">
@@ -551,30 +895,30 @@ export default function Dashboard() {
 
           <div className="mt-3 space-y-2 text-sm">
             <div className="flex justify-between gap-3">
-              <span className="muted">Monthly sales target</span>
+              <span className="muted">Voucher IN vs OUT</span>
               <span className="text-right font-medium">
-                85% of ₹8.0L
+                {formatInrCompact(liveMetrics.voucherInTotal)} / {formatInrCompact(liveMetrics.voucherOutTotal)}
               </span>
             </div>
 
-            <Bar pct={82} />
+            <Bar pct={liveMetrics.voucherInTotal + liveMetrics.voucherOutTotal > 0 ? Math.round((liveMetrics.voucherInTotal / (liveMetrics.voucherInTotal + liveMetrics.voucherOutTotal)) * 100) : 0} />
 
             <div className="flex justify-between gap-3">
-              <span className="muted">Gross margin</span>
-              <span className="font-medium">34.8%</span>
+              <span className="muted">Pending Voucher Balance</span>
+              <span className="font-medium">{formatInrCompact(liveMetrics.voucherPendingBalance)}</span>
             </div>
           </div>
         </div>
 
-        {/* Orders */}
+        {/* Documents & Vouchers */}
         <div className="card min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">Orders</h2>
-            <Delta v={9.4} />
+            <h2 className="text-base font-semibold">Documents & Vouchers</h2>
+            <Delta v={liveMetrics.totalRecords > 0 ? 100 : 0} />
           </div>
 
           <p className="my-1 break-words text-3xl font-semibold">
-            1,420
+            {liveMetrics.totalRecords.toLocaleString('en-US')}
           </p>
 
           <div className="w-full min-w-0 overflow-hidden">
@@ -588,41 +932,39 @@ export default function Dashboard() {
 
           <div className="mt-3 space-y-2 text-sm">
             <div className="flex justify-between gap-3">
-              <span className="muted">Daily average</span>
+              <span className="muted">Sale / Purchase / DC</span>
               <span className="text-right font-medium">
-                47 orders
+                {liveMetrics.saleDocsCount} / {liveMetrics.purchaseDocsCount} / {liveMetrics.dcDocsCount}
               </span>
             </div>
 
             <div className="flex justify-between gap-3">
-              <span className="muted">Peak sales period</span>
-              <span className="font-medium">11 AM–1 PM</span>
+              <span className="muted">Total Vouchers</span>
+              <span className="font-medium">{liveState.vouchers.length}</span>
             </div>
           </div>
         </div>
 
-        {/* Customer and inventory health */}
+        {/* Website & Inventory Health */}
         <div className="card min-w-0 lg:col-span-2 2xl:col-span-1">
-          <CardHead title="Customer & Inventory Health" />
+          <CardHead title="Website & Inventory Health" />
 
           <p className="muted text-sm leading-relaxed">
-            Your store has served{' '}
-            <b className="text-slate-900 dark:text-white">6,840</b>{' '}
-            shoppers, with a{' '}
-            <b className="text-slate-900 dark:text-white">32%</b>{' '}
-            repeat purchase rate. Store conversion sits at{' '}
-            <b className="text-slate-900 dark:text-white">3.8%</b>,
-            with{' '}
-            
-            of carts completing checkout. Inventory availability and stock levels are tracked in real time.
+            Managing{' '}
+            <b className="text-slate-900 dark:text-white">{liveState.websiteMetrics.totalWebsites}</b>{' '}
+            websites ({liveState.websiteMetrics.activeSites} active) and{' '}
+            <b className="text-slate-900 dark:text-white">{products.length}</b>{' '}
+            catalog products across{' '}
+            <b className="text-slate-900 dark:text-white">{liveState.companies.length}</b>{' '}
+            companies in real time.
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             {[
-              ['Customers', '6,840'],
-              ['Conversion', '3.8%'],
-              ['Stock Health', '91%'],
-              ['Repeat Orders', '32%'],
+              ['Active Websites', `${liveState.websiteMetrics.activeSites} / ${liveState.websiteMetrics.totalWebsites}`],
+              ['Companies', liveState.companies.length.toLocaleString('en-US')],
+              ['Stock Health', `${liveMetrics.stockHealthPct}%`],
+              ['Low / Out Stock', `${liveMetrics.lowStockCount} / ${liveMetrics.outOfStockCount}`],
             ].map(([label, value]) => (
               <div
                 key={label}
@@ -648,42 +990,42 @@ export default function Dashboard() {
 
       <section className={`grid min-w-0 grid-cols-1 gap-4 ${dashboardColumns === "single" ? "lg:grid-cols-2" : dashboardColumns === "wide" ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-2 2xl:grid-cols-4"}`}>
         <Kpi
-          title="Average Order Value"
-          value="₹485"
-          delta={6.1}
+          title="Average Sale Value"
+          value={formatInrCompact(liveMetrics.avgDocValue)}
+          delta={liveMetrics.saleDocsCount > 0 ? 100 : 0}
           rows={[
-            ['Per customer', '₹1,260'],
-            ['Items per order', '2.4'],
+            ['Total Sales Docs', String(liveMetrics.saleDocsCount)],
+            ['Purchase Amount', formatInrCompact(liveMetrics.totalPurchaseAmount)],
           ]}
         />
 
         <Kpi
-          title="Product Profit"
-          value="38.6%"
-          delta={2.4}
+          title="Vouchers IN Total"
+          value={formatInrCompact(liveMetrics.voucherInTotal)}
+          delta={liveMetrics.voucherInTotal >= liveMetrics.voucherOutTotal ? 100 : -10}
           rows={[
-            ['Gross margin', '38.6%'],
-            ['Best category', 'Herbal powders'],
+            ['Vouchers OUT', formatInrCompact(liveMetrics.voucherOutTotal)],
+            ['Net Balance', formatInrCompact(liveMetrics.voucherInTotal - liveMetrics.voucherOutTotal)],
           ]}
         />
 
         <Kpi
-          title="Fulfillment Speed"
-          value="1.8 days"
-          delta={-0.4}
+          title="Catalog & Categories"
+          value={`${products.length} Items`}
+          delta={liveMetrics.stockHealthPct}
           rows={[
-            ['On-time delivery', '93.5%'],
-            ['Orders packed in 24h', '81%'],
+            ['Categories', String(liveState.categoriesList.length)],
+            ['In Stock Items', String(liveMetrics.inStockCount)],
           ]}
         />
 
         <Kpi
-          title="Customer Satisfaction"
-          value="4.6 / 5"
-          delta={0.2}
+          title="Connected Websites"
+          value={`${liveState.websiteMetrics.activeSites} Active`}
+          delta={liveState.websiteMetrics.totalWebsites > 0 ? 100 : 0}
           rows={[
-            ['Product rating', '4.6 / 5'],
-            ['Support response', '12 min'],
+            ['Total Websites', String(liveState.websiteMetrics.totalWebsites)],
+            ['Custom Domains', String(liveState.websiteMetrics.customDomains)],
           ]}
         />
       </section>
@@ -713,15 +1055,15 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <div className="min-w-0">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <div><p className="muted text-xs">Sales revenue trend</p><p className="mt-1 text-xl font-semibold">₹6.80L <span className="text-xs font-medium text-emerald-600">+18.6%</span></p></div>
+              <div><p className="muted text-xs">Sales revenue trend</p><p className="mt-1 text-xl font-semibold">{formatInrCompact(liveMetrics.effectiveRevenue)}</p></div>
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">Monthly</span>
             </div>
             <LineChart data={chartRevenue} labels={chartMonths} height={180} color="#16a34a" fmt={(value) => `₹${value.toFixed(2)}L`} showAxis />
           </div>
           <div className="min-w-0 border-t border-slate-100 pt-5 dark:border-slate-800 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <div><p className="muted text-xs">Order volume</p><p className="mt-1 text-xl font-semibold">1,420 <span className="text-xs font-medium text-emerald-600">+9.4%</span></p></div>
-              <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 dark:bg-sky-500/10 dark:text-sky-400">Orders</span>
+              <div><p className="muted text-xs">Documents & Vouchers Volume</p><p className="mt-1 text-xl font-semibold">{liveMetrics.totalRecords.toLocaleString('en-US')}</p></div>
+              <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 dark:bg-sky-500/10 dark:text-sky-400">Records</span>
             </div>
             <BarChart data={chartPeriod === '6' ? orderSeries.slice(-6) : orderSeries} labels={chartMonths} height={180} color="#0ea5e9" fmt={(value) => value.toLocaleString('en-US')} />
           </div>
@@ -738,7 +1080,7 @@ export default function Dashboard() {
             <button type="button" className="btn" onClick={() => setIsChartBuilderOpen(true)}><Plus size={15} /> Add chart</button>
           </div>
           <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
-            {customCharts.map((chart) => <CustomDashboardChart key={chart.id} chart={chart} onRemove={(id) => setCustomCharts((current) => current.filter((item) => item.id !== id))} />)}
+            {customCharts.map((chart) => <CustomDashboardChart key={chart.id} chart={chart} liveData={liveMetrics} onRemove={(id) => setCustomCharts((current) => current.filter((item) => item.id !== id))} />)}
           </div>
         </section>
       )}
@@ -1073,8 +1415,8 @@ export default function Dashboard() {
       <section className="grid min-w-0 grid-cols-1 gap-4 2xl:grid-cols-3">
         <div className="card min-w-0 overflow-hidden 2xl:col-span-2">
           <CardHead
-            title="Channel Performance Comparison"
-            sub="Reach, engagement, conversion, ROI & retention across channels"
+            title="Connected Websites"
+            sub="Live storefront domains, status & configuration counts"
           />
 
           <div className="mt-3 w-full min-w-0 overflow-x-auto">
@@ -1082,7 +1424,7 @@ export default function Dashboard() {
               <thead>
                 <tr>
                   <th scope="col" className="th w-14">S.No</th>
-                  <th scope="col" className="th">Channel</th>
+                  <th scope="col" className="th">Website</th>
 
                   {channelCols.map((column) => (
                     <th key={column} scope="col" className="th">
@@ -1093,8 +1435,14 @@ export default function Dashboard() {
               </thead>
 
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {channels.map((channel, index) => (
-                  <tr key={channel.name}>
+                {channels.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="muted p-6 text-center text-sm">
+                      No websites connected yet
+                    </td>
+                  </tr>
+                ) : channels.map((channel, index) => (
+                  <tr key={channel.id || channel.name}>
                     <td className="td font-medium text-slate-500 dark:text-slate-400">
                       {index + 1}
                     </td>
@@ -1105,26 +1453,18 @@ export default function Dashboard() {
                       {channel.name}
                     </th>
 
-                    {channel.scores.map((score, metricIndex) => {
-                      const highestScore = Math.max(
-                        ...channels.map(
-                          (item) => item.scores[metricIndex]
-                        )
-                      );
-
-                      return (
-                        <td
-                          key={metricIndex}
-                          className={`td ${
-                            score === highestScore
-                              ? 'font-semibold text-brand-600'
-                              : ''
-                          }`}
-                        >
-                          {score}
-                        </td>
-                      );
-                    })}
+                    {channel.scores.map((score, metricIndex) => (
+                      <td
+                        key={metricIndex}
+                        className={`td ${
+                          metricIndex === 1 && score === 'ACTIVE'
+                            ? 'font-semibold text-brand-600'
+                            : ''
+                        }`}
+                      >
+                        {score}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -1133,10 +1473,10 @@ export default function Dashboard() {
 
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              ['Best Reach', getBestChannel(0)],
-              ['Best Conversion', getBestChannel(2)],
-              ['Best ROI', getBestChannel(3)],
-              ['Best Retention', getBestChannel(4)],
+              ['Total Websites', liveState.websiteMetrics.totalWebsites],
+              ['Active Sites', liveState.websiteMetrics.activeSites],
+              ['Inactive Sites', liveState.websiteMetrics.inactiveSites],
+              ['Custom Domains', liveState.websiteMetrics.customDomains],
             ].map(([label, value]) => (
               <div
                 key={label}
@@ -1186,46 +1526,50 @@ export default function Dashboard() {
         {/* Payment analytics */}
         <div className="card min-w-0">
           <CardHead
-            title="Payment Method Overview"
-            sub="1,420 orders this month"
+            title="Recent Payment Transactions"
+            sub={`${payments.length} recent Stripe transactions`}
           />
 
-          <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
-            {payments.map(([paymentType, description, status]) => (
-              <li
-                key={paymentType}
-                className="flex items-start justify-between gap-3 py-3 text-sm"
-              >
-                <div className="min-w-0">
-                  <p className="break-words font-medium">
-                    {paymentType}
-                  </p>
-                  <p className="muted mt-1 text-xs">
-                    {description}
-                  </p>
-                </div>
-
-                <span
-                  className={`shrink-0 text-xs ${
-                    status === 'Live'
-                      ? 'font-semibold text-brand-600'
-                      : 'muted'
-                  }`}
+          {payments.length === 0 ? (
+            <p className="muted mt-6 text-center text-sm">No payment transactions recorded yet</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
+              {payments.map(([paymentType, description, status], idx) => (
+                <li
+                  key={`${paymentType}-${idx}`}
+                  className="flex items-start justify-between gap-3 py-3 text-sm"
                 >
-                  {status}
-                </span>
-              </li>
-            ))}
-          </ul>
+                  <div className="min-w-0">
+                    <p className="break-words font-medium">
+                      {paymentType}
+                    </p>
+                    <p className="muted mt-1 text-xs">
+                      {description}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`shrink-0 text-xs ${
+                      status === 'Live'
+                        ? 'font-semibold text-brand-600'
+                        : 'muted'
+                    }`}
+                  >
+                    {status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
-        {/* Refund trend */}
+        {/* Outflow trend */}
         <div className="card min-w-0">
           <CardHead
-            title="Refund Trend"
-            sub="Monthly refund value over the last 8 months"
+            title="Outflow & Purchase Trend"
+            sub="Monthly purchases & voucher OUT over the last 8 months"
             right={
-              <span className="text-sm font-semibold">3.7%</span>
+              <span className="text-sm font-semibold">{formatInrCompact(liveMetrics.voucherOutTotal + liveMetrics.totalPurchaseAmount)}</span>
             }
           />
 
@@ -1241,13 +1585,13 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Return reasons */}
+        {/* Ledger & Stock Breakdown */}
         <div className="card min-w-0">
           <CardHead
-            title="Returns & Quality Reasons"
-            sub="Share of total returns by cause"
+            title="Ledger & Stock Breakdown"
+            sub="Live voucher & inventory ratios"
             right={
-              <span className="text-sm font-semibold">42 returns</span>
+              <span className="text-sm font-semibold">{liveState.vouchers.length} vouchers</span>
             }
           />
 

@@ -1,6 +1,5 @@
 import axios from "axios";
 import config from "../config";
-import api from "./api";
 
 const getAuthHeaders = () => {
     const token = sessionStorage.getItem("token") || localStorage.getItem("token");
@@ -118,23 +117,23 @@ const RefundPayment = async (payload) => {
 
 export const paymentService = {
     getPayments: async (limit = 50) => {
-        const response = await api.get(`/payments?limit=${limit}`);
+        const response = await axios.get(config.apiUrl + `payments?limit=${limit}`, { headers: getAuthHeaders() });
         return response.data;
     },
     getConfig: async () => {
-        const response = await api.get("/payments/config");
+        const response = await axios.get(config.apiUrl + "payments/config", { headers: getAuthHeaders() });
         return response.data;
     },
     createCheckoutSession: async (payload) => {
-        const response = await api.post("/payments/checkout", payload);
+        const response = await axios.post(config.apiUrl + "payments/checkout", payload, { headers: getAuthHeaders() });
         return response.data;
     },
     createPaymentIntent: async (payload) => {
-        const response = await api.post("/payments/create-intent", payload);
+        const response = await axios.post(config.apiUrl + "payments/create-intent", payload, { headers: getAuthHeaders() });
         return response.data;
     },
     refundPayment: async (payload) => {
-        const response = await api.post("/payments/refund", payload);
+        const response = await axios.post(config.apiUrl + "payments/refund", payload, { headers: getAuthHeaders() });
         return response.data;
     }
 };

@@ -1,6 +1,5 @@
 import axios from "axios";
 import config from "../config";
-import api from "./api";
 
 const getAuthHeaders = () => {
     const token = sessionStorage.getItem("token") || localStorage.getItem("token");
@@ -125,32 +124,32 @@ export const websiteService = {
         if (params.updated_date) query.append("updated_date", params.updated_date);
 
         const queryString = query.toString();
-        const url = queryString ? `/websites?${queryString}` : "/websites";
-        const response = await api.get(url);
+        const url = config.apiUrl + (queryString ? `websites?${queryString}` : "websites");
+        const response = await axios.get(url, { headers: getAuthHeaders() });
         return response.data;
     },
     getWebsite: async (id) => {
-        const response = await api.get(`/websites/${id}`);
+        const response = await axios.get(config.apiUrl + `websites/${id}`, { headers: getAuthHeaders() });
         return response.data;
     },
     createWebsite: async (payload) => {
-        const response = await api.post("/websites", payload);
+        const response = await axios.post(config.apiUrl + "websites", payload, { headers: getAuthHeaders() });
         return response.data;
     },
     updateWebsite: async (id, payload) => {
-        const response = await api.put(`/websites/${id}`, payload);
+        const response = await axios.put(config.apiUrl + `websites/${id}`, payload, { headers: getAuthHeaders() });
         return response.data;
     },
     getWebsiteContent: async (id) => {
-        const response = await api.get(`/websites/${id}/content`);
+        const response = await axios.get(config.apiUrl + `websites/${id}/content`, { headers: getAuthHeaders() });
         return response.data;
     },
     saveWebsiteSection: async (id, payload) => {
-        const response = await api.post(`/websites/${id}/content`, payload);
+        const response = await axios.post(config.apiUrl + `websites/${id}/content`, payload, { headers: getAuthHeaders() });
         return response.data;
     },
     updateContentEntry: async (id, configId, payload) => {
-        const response = await api.put(`/websites/${id}/content/${configId}`, payload);
+        const response = await axios.put(config.apiUrl + `websites/${id}/content/${configId}`, payload, { headers: getAuthHeaders() });
         return response.data;
     },
     uploadLogo: async (file) => {
@@ -159,8 +158,9 @@ export const websiteService = {
         formData.append("location", "Logo");
         formData.append("compress", "true");
 
-        const response = await api.post("/upload", formData, {
+        const response = await axios.post(config.apiUrl + "upload", formData, {
             headers: {
+                ...getAuthHeaders(),
                 "Content-Type": "multipart/form-data"
             }
         });

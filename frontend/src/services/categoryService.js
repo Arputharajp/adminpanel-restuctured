@@ -1,6 +1,5 @@
 import axios from "axios";
 import config from "../config";
-import api from "./api";
 
 const getAuthHeaders = () => {
     const token = sessionStorage.getItem("token") || localStorage.getItem("token");
@@ -119,23 +118,34 @@ const DeleteCategory = async (id) => {
 
 export const categoryService = {
     list: async (params = {}) => {
-        const response = await api.get("/categories", { params });
+        const response = await axios.get(config.apiUrl + "categories", {
+            params,
+            headers: getAuthHeaders()
+        });
         return response.data;
     },
     get: async (id) => {
-        const response = await api.get(`/categories/${id}`);
+        const response = await axios.get(config.apiUrl + `categories/${id}`, {
+            headers: getAuthHeaders()
+        });
         return response.data;
     },
     create: async (data) => {
-        const response = await api.post("/categories", data);
+        const response = await axios.post(config.apiUrl + "categories", data, {
+            headers: getAuthHeaders()
+        });
         return response.data;
     },
     update: async (id, data) => {
-        const response = await api.put(`/categories/${id}`, data);
+        const response = await axios.put(config.apiUrl + `categories/${id}`, data, {
+            headers: getAuthHeaders()
+        });
         return response.data;
     },
     delete: async (id) => {
-        const response = await api.delete(`/categories/${id}`);
+        const response = await axios.delete(config.apiUrl + `categories/${id}`, {
+            headers: getAuthHeaders()
+        });
         return response.data;
     }
 };

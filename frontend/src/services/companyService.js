@@ -1,6 +1,5 @@
 import axios from "axios";
 import config from "../config";
-import api from "./api";
 
 const getAuthHeaders = () => {
     const token = sessionStorage.getItem("token") || localStorage.getItem("token");
@@ -176,36 +175,36 @@ export const companyService = {
         if (params.status && params.status !== "all") query.append("status", params.status);
         if (params.all) query.append("all", params.all);
 
-        const url = `/companies${query.toString() ? `?${query.toString()}` : ""}`;
-        const res = await api.get(url);
+        const url = config.apiUrl + `companies${query.toString() ? `?${query.toString()}` : ""}`;
+        const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
     getCompanyById: async (id) => {
-        const res = await api.get(`/companies/${id}`);
+        const res = await axios.get(config.apiUrl + `companies/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     createCompany: async (data) => {
-        const res = await api.post("/companies", data);
+        const res = await axios.post(config.apiUrl + "companies", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateCompany: async (id, data) => {
-        const res = await api.put(`/companies/${id}`, data);
+        const res = await axios.put(config.apiUrl + `companies/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteCompany: async (id) => {
-        const res = await api.delete(`/companies/${id}`);
+        const res = await axios.delete(config.apiUrl + `companies/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     getAdminUsers: async () => {
-        const res = await api.get("/companies/admin-users");
+        const res = await axios.get(config.apiUrl + "companies/admin-users", { headers: getAuthHeaders() });
         return res.data;
     },
     uploadLogo: async (file, compress = true) => {
         const body = new FormData();
         body.append("logo", file);
         body.append("compress", String(compress !== false));
-        const res = await api.post(`/companies/upload-logo?compress=${compress !== false}`, body, {
-            headers: { "Content-Type": "multipart/form-data" },
+        const res = await axios.post(config.apiUrl + `companies/upload-logo?compress=${compress !== false}`, body, {
+            headers: { ...getAuthHeaders(), "Content-Type": "multipart/form-data" },
             timeout: 60000
         });
         return res.data;
