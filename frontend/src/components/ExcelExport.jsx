@@ -7,6 +7,7 @@ const ExcelExport = ({
     columns = [],
     type = "Export",
     fileName: customFileName,
+    filterSummary,
     className,
     style,
 }) => {
@@ -131,11 +132,109 @@ const ExcelExport = ({
                 })
             );
 
-            // 3. Create worksheet directly from arrays
-            const worksheet = XLSX.utils.aoa_to_sheet([
+            // 3. Build Overall Total row for numeric total/amount/qty columns
+            const shouldSumColumn = (headerText) => {
+                const h = String(headerText || "").toLowerCase();
+                if (
+                    h === "s.no" ||
+                    h === "sno" ||
+                    h.includes("percent") ||
+                    h.includes("%") ||
+                    h.includes("rate") ||
+                    h.includes("date") ||
+                    h.includes("id") ||
+                    h.includes("no") ||
+                    h.includes("phone") ||
+                    h.includes("mobile") ||
+                    h.includes("code") ||
+                    h.includes("status") ||
+                    h.includes("year")
+                ) {
+                    return false;
+                }
+                return (
+                    h.includes("total") ||
+                    h.includes("amount") ||
+                    h.includes("subtotal") ||
+                    h.includes("tax") ||
+                    h.includes("gst") ||
+                    h.includes("discount") ||
+                    h.includes("qty") ||
+                    h.includes("quantity") ||
+                    h.includes("paid") ||
+                    h.includes("balance") ||
+                    h.includes("price") ||
+                    h.includes("count")
+                );
+            };
+
+            let hasAnyTotal = false;
+            const totalRow = headers.map((header, colIndex) => {
+                if (colIndex === 0) return "OVERALL TOTAL";
+                if (!shouldSumColumn(header)) return "";
+                let sum = 0;
+                let foundNumeric = false;
+                for (const r of rows) {
+                    const cell = r[colIndex];
+                    const num = typeof cell === "number" ? cell : (typeof cell === "string" && /^-?\d+(\.\d+)?$/.test(cell.trim()) ? Number(cell.trim()) : NaN);
+                    if (Number.isFinite(num)) {
+                        sum += num;
+                        foundNumeric = true;
+                    }
+                }
+                if (!foundNumeric) return "";
+                hasAnyTotal = true;
+                return Number(sum.toFixed(2));
+            });
+
+            // 4. Build optional bottom filter summary rows
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, "0");
+            const dd = String(now.getDate()).padStart(2, "0");
+            const hh = String(now.getHours()).padStart(2, "0");
+            const min = String(now.getMinutes()).padStart(2, "0");
+            const ss = String(now.getSeconds()).padStart(2, "0");
+            const currentDate = `${yyyy}-${mm}-${dd}`;
+            const currentTimestamp = `${hh}-${min}-${ss}`;
+
+            const resolvedSummary = typeof filterSummary === "function" ? filterSummary(data) : filterSummary;
+            const summaryBlock = [];
+            if (resolvedSummary && typeof resolvedSummary === "object") {
+                summaryBlock.push([]);
+                summaryBlock.push(["FILTER SUMMARY"]);
+                if (resolvedSummary.fromDate !== undefined) {
+                    summaryBlock.push(["From Date", resolvedSummary.fromDate || "All"]);
+                }
+                if (resolvedSummary.toDate !== undefined) {
+                    summaryBlock.push(["To Date", resolvedSummary.toDate || "All"]);
+                }
+                if (resolvedSummary.status !== undefined) {
+                    summaryBlock.push(["Status", resolvedSummary.status || "All"]);
+                }
+                if (resolvedSummary.financialYear !== undefined) {
+                    summaryBlock.push(["Financial Year", resolvedSummary.financialYear || "All"]);
+                }
+                summaryBlock.push([
+                    resolvedSummary.totalLabel || "Total Number of Documents",
+                    resolvedSummary.totalCount !== undefined ? resolvedSummary.totalCount : rows.length
+                ]);
+            } else {
+                summaryBlock.push([]);
+                summaryBlock.push(["SUMMARY"]);
+                summaryBlock.push(["Exported Date", `${currentDate} ${hh}:${min}:${ss}`]);
+                summaryBlock.push(["Total Records", rows.length]);
+            }
+
+            const allSheetRows = [
                 headers,
                 ...rows,
-            ]);
+                ...(hasAnyTotal ? [[], totalRow] : []),
+                ...summaryBlock,
+            ];
+
+            // 5. Create worksheet directly from arrays
+            const worksheet = XLSX.utils.aoa_to_sheet(allSheetRows);
 
             // Apply bold styling and formatting to row 0 (headers)
             headers.forEach((_, colIndex) => {
@@ -156,12 +255,34 @@ const ExcelExport = ({
                 }
             });
 
+            // Style Overall Total row if present
+            if (hasAnyTotal) {
+                const totalRowIndex = rows.length + 2;
+                headers.forEach((_, colIndex) => {
+                    const totalCellRef = XLSX.utils.encode_cell({ c: colIndex, r: totalRowIndex });
+                    if (worksheet[totalCellRef]) {
+                        worksheet[totalCellRef].s = {
+                            font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "000000" } },
+                        };
+                    }
+                });
+            }
+
+            // Style summary title row
+            const summaryTitleRowIndex = rows.length + (hasAnyTotal ? 4 : 2);
+            const summaryTitleRef = XLSX.utils.encode_cell({ c: 0, r: summaryTitleRowIndex });
+            if (worksheet[summaryTitleRef]) {
+                worksheet[summaryTitleRef].s = {
+                    font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "000000" } },
+                };
+            }
+
             // Set header row height
             worksheet["!rows"] = [{ hpt: 24 }];
 
             // Auto-calculate column widths
             worksheet["!cols"] = headers.map((header, index) => {
-                const maxContentLength = rows.reduce(
+                const maxContentLength = allSheetRows.reduce(
                     (max, row) =>
                         Math.max(
                             max,
@@ -178,7 +299,7 @@ const ExcelExport = ({
                 };
             });
 
-            // 4. Create workbook
+            // 5. Create workbook
             const workbook = XLSX.utils.book_new();
 
             const sheetName = String(type || "Data")
@@ -191,15 +312,14 @@ const ExcelExport = ({
                 sheetName
             );
 
-            // 5. Filename: DD-MM-YYYY
-            const currentDate = new Date()
-                .toLocaleDateString("en-GB")
-                .replace(/\//g, "-");
-
-            let fileName = customFileName || `${type}-${currentDate}.xlsx`;
-            if (!fileName.toLowerCase().endsWith(".xlsx")) {
-                fileName += ".xlsx";
-            }
+            // 6. Filename: <TYPE>_REPORT_<YYYY-MM-DD>_<HH-MM-SS>.xlsx
+            const rawBase = (customFileName ? String(customFileName).replace(/\.xlsx$/i, "") : String(type || "DATA"))
+                .trim()
+                .replace(/[^a-zA-Z0-9]+/g, "_")
+                .replace(/^_+|_+$/g, "")
+                .toUpperCase();
+            const reportBase = rawBase.endsWith("_REPORT") ? rawBase : `${rawBase}_REPORT`;
+            const fileName = `${reportBase}_${currentDate}_${currentTimestamp}.xlsx`;
 
             // 6. Download as a real XLSX workbook
             XLSX.writeFile(workbook, fileName, {

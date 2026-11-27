@@ -152,6 +152,7 @@ export const documentService = {
         if (params.from_date) query.append("from_date", params.from_date);
         if (params.to_date) query.append("to_date", params.to_date);
         if (params.all) query.append("all", "true");
+        if (params.includeItems) query.append("includeItems", "true");
 
         const url = `/documents${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await api.get(url);

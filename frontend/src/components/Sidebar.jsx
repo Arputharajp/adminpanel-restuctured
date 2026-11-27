@@ -18,7 +18,7 @@ import {
     Globe,
 } from "lucide-react";
 
-import logo from "../assets/HG_logo.png";
+import logo from "../assets/img/herbs-green-logo.jpg";
 import authService from "../services/authService";
 
 const Sidebar = ({ open, onClose }) => {
@@ -57,15 +57,15 @@ const Sidebar = ({ open, onClose }) => {
                     ${open ? "translate-x-0" : "-translate-x-full"}`}
             >
                 {/* Logo */}
-                <div className="flex h-24 shrink-0 items-center justify-center border-b border-slate-200 dark:border-slate-800 px-4">
-                    <div className="flex items-center gap-3">
+                <div className="flex h-36 shrink-0 items-center justify-center border-b border-slate-200 dark:border-slate-800 px-2.5">
+                    <div className="flex items-center gap-2.5">
                         <img
                             src={logo}
                             alt="Herbs Green Logo"
-                            className="h-16 w-16 object-contain rounded-full shadow-sm bg-white dark:bg-slate-800 p-0.5 border border-slate-200/80 dark:border-slate-700"
+                            className="h-28 w-28 shrink-0 object-cover scale-105 rounded-full shadow-md bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700"
                         />
                         <div className="flex flex-col">
-                            <span className="font-bold text-base tracking-tight text-slate-800 dark:text-slate-100 leading-tight">Herbs Green</span>
+                            <span className="font-bold text-lg tracking-tight text-slate-800 dark:text-slate-100 leading-tight">Herbs Green</span>
                             <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Admin Panel</span>
                         </div>
                     </div>

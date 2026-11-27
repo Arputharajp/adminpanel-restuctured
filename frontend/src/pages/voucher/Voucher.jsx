@@ -349,8 +349,23 @@ export default function Voucher() {
         {/* Action Buttons: Export Excel & New Voucher */}
         <div className="flex items-center gap-2.5">
           <ExcelExport
-            type="Vouchers"
+            type="Voucher"
+            fileName="VOUCHER_REPORT"
             data={entries}
+            filterSummary={() => {
+              const active = appliedFilters || getFilterSnapshot();
+              const fyObj = (metadata?.financeYears || []).find(
+                (fy) => String(fy.id) === String(active.fyFilter)
+              );
+              return {
+                fromDate: active.startDate || "All",
+                toDate: active.endDate || "All",
+                status: active.statusFilter && active.statusFilter !== "all" ? String(active.statusFilter).toUpperCase() : "All",
+                financialYear: fyObj ? (fyObj.name || fyObj.code) : "All",
+                totalLabel: "Total Number of Vouchers",
+                totalCount: totalItems || entries.length
+              };
+            }}
             columns={[
               { header: "Voucher No", key: "name" },
               { header: "Type", key: "type" },

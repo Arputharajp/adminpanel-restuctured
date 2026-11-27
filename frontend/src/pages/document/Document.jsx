@@ -393,56 +393,97 @@ export default function DocumentPage() {
 
           <ExcelExport
             type="Documents"
-            fileName="Documents_Report.xlsx"
+            fileName="DOCUMENT_REPORT"
             data={documents}
+            filterSummary={() => {
+              const active = appliedFilters || getFilterSnapshot();
+              const fyObj = (metadata?.financeYears || []).find(
+                (fy) => String(fy.id) === String(active.finance_year_id)
+              );
+              return {
+                fromDate: active.from_date || "All",
+                toDate: active.to_date || "All",
+                status: active.status && active.status !== "all" ? String(active.status).toUpperCase() : "All",
+                financialYear: fyObj ? (fyObj.name || fyObj.code) : "All",
+                totalLabel: "Total Number of Documents",
+                totalCount: totalItems || documents.length
+              };
+            }}
             columns={[
               { header: "S.No", key: "sno" },
-              { header: "Reference No", key: "document_reference_number" },
-              {
-                header: "Type",
-                accessor: (r) => (r.type ? String(r.type).toUpperCase() : "-")
-              },
-              { header: "Document Type", key: "document_type" },
-              {
-                header: "Document Date",
-                accessor: (r) => {
-                  const d = r.document_date || r.date;
-                  return d ? formatVoucherDisplayDate(d) || "-" : "-";
-                }
-              },
-              { header: "Company", accessor: (r) => r.company_name || "-" },
-              {
-                header: "Financial Year",
-                accessor: (r) => r.finance_year_name || r.finance_year_code || "-"
-              },
-              { header: "Total Items", accessor: (r) => Number(r.total_item) || 0 },
-              { header: "Subtotal (INR)", accessor: (r) => Number(r.total_sub) || 0 },
-              { header: "Discount (INR)", accessor: (r) => Number(r.total_discount) || 0 },
-              { header: "Tax (INR)", accessor: (r) => Number(r.total_tax) || 0 },
-              { header: "Grand Total (INR)", accessor: (r) => Number(r.grand_total) || 0 },
-              {
-                header: "Status",
-                accessor: (r) => (r.status ? String(r.status).toUpperCase() : "-")
-              },
-              {
-                header: "Created By",
-                accessor: (r) => r.creator_name || r.creator_username || "-"
-              },
-              {
-                header: "Created Date",
-                accessor: (r) =>
-                  r.created_date_time ? formatVoucherDisplayDate(r.created_date_time) : "-"
-              },
-              { header: "Private Note", accessor: (r) => r.private_note || "-" },
-              { header: "Public Note", accessor: (r) => r.public_note || "-" }
+              { header: "Date", accessor: (r) => r.date || "-" },
+              { header: "Company Name", accessor: (r) => r.company_name || "-" },
+              { header: "Document ID", accessor: (r) => r.document_id || "-" },
+              { header: "Item", accessor: (r) => r.item_name || "-" },
+              { header: "Qty", accessor: (r) => (r.qty !== undefined && r.qty !== null ? Number(r.qty) : 0) },
+              { header: "Total", accessor: (r) => Number(r.total) || 0 },
+              { header: "Tax Percent", accessor: (r) => Number(r.tax_percent) || 0 },
+              { header: "Tax Amount", accessor: (r) => Number(r.tax_amount) || 0 },
+              { header: "Subtotal", accessor: (r) => Number(r.subtotal) || 0 }
             ]}
             fetchData={async () => {
               const active = appliedFilters || getFilterSnapshot();
               const res = await documentService.getDocuments({
                 ...active,
-                all: true
+                all: true,
+                includeItems: true
               });
-              return res?.data || documents;
+              const docs = res?.data || documents || [];
+              const rows = [];
+              for (const doc of docs) {
+                const rawDate = doc.document_date || doc.date;
+                const formattedDate = rawDate ? formatVoucherDisplayDate(rawDate) || "-" : "-";
+                const docIdLabel = doc.document_reference_number || doc.id || "-";
+                const items = Array.isArray(doc.items) ? doc.items : [];
+
+                if (items.length === 0) {
+                  rows.push({
+                    date: formattedDate,
+                    company_name: doc.company_name || "-",
+                    document_id: docIdLabel,
+                    item_name: "-",
+                    qty: 0,
+                    total: Number(doc.grand_total) || 0,
+                    tax_percent: 0,
+                    tax_amount: Number(doc.total_tax) || 0,
+                    subtotal: Number(doc.total_sub) || 0
+                  });
+                } else {
+                  for (const item of items) {
+                    const price = Math.max(0, Number(item.price) || 0);
+                    const qty = Math.max(0, Number(item.quantity) || 0);
+                    const discPct = Math.max(0, Math.min(100, Number(item.discountPercentage) || 0));
+                    const taxPct = Math.max(0, Math.min(100, Number(item.taxPercentage) || 0));
+                    const gross = price * qty;
+                    const isInclusive = Boolean(item.inclusive_tax);
+                    let subtotal;
+                    let taxAmount;
+                    let lineTotal;
+                    if (isInclusive) {
+                      const netAfterDisc = Math.max(0, gross * (1 - discPct / 100));
+                      subtotal = taxPct > 0 ? netAfterDisc / (1 + taxPct / 100) : netAfterDisc;
+                      taxAmount = Math.max(0, netAfterDisc - subtotal);
+                      lineTotal = item.total !== undefined && item.total !== null ? Number(item.total) : netAfterDisc;
+                    } else {
+                      subtotal = Math.max(0, gross * (1 - discPct / 100));
+                      taxAmount = subtotal * (taxPct / 100);
+                      lineTotal = item.total !== undefined && item.total !== null ? Number(item.total) : (subtotal + taxAmount);
+                    }
+                    rows.push({
+                      date: formattedDate,
+                      company_name: doc.company_name || "-",
+                      document_id: docIdLabel,
+                      item_name: item.item_name || `Item #${item.item_id}`,
+                      qty,
+                      total: Number(lineTotal.toFixed(2)),
+                      tax_percent: taxPct,
+                      tax_amount: Number(taxAmount.toFixed(2)),
+                      subtotal: Number(subtotal.toFixed(2))
+                    });
+                  }
+                }
+              }
+              return rows;
             }}
           />
 

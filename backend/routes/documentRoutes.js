@@ -328,6 +328,27 @@ router.get("/", authMiddleware, async (req, res) => {
         };
 
         if (params.all === true || params.all === "true" || params.pagination === "false" || params.pagination === false) {
+            if (params.includeItems === true || params.includeItems === "true") {
+                const docIds = allRows.map((r) => r.id).filter(Boolean);
+                if (docIds.length > 0) {
+                    const [itemRows] = await sequelize.query(
+                        `SELECT di.*, i.name AS item_name
+                         FROM \`document_item\` di
+                         LEFT JOIN \`item\` i ON i.id = di.item_id
+                         WHERE di.document_id IN (?) AND di.status = 'active'
+                         ORDER BY di.document_id ASC, di.id ASC`,
+                        { replacements: [docIds] }
+                    );
+                    const itemsByDoc = new Map();
+                    for (const it of itemRows || []) {
+                        if (!itemsByDoc.has(it.document_id)) itemsByDoc.set(it.document_id, []);
+                        itemsByDoc.get(it.document_id).push(it);
+                    }
+                    for (const r of allRows) {
+                        r.items = itemsByDoc.get(r.id) || [];
+                    }
+                }
+            }
             return res.json({
                 success: true,
                 total,
