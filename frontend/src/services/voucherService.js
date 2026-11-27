@@ -1,16 +1,227 @@
-/**
- * ============================================================================
- * VOUCHER API SERVICE (frontend/src/services/voucherService.js)
- * ============================================================================
- * 
- * Direct API client for vouchers connected to the MySQL `voucher` table.
- * ============================================================================
- */
-
+import axios from "axios";
+import config from "../config";
 import api from "./api";
 
+const getAuthHeaders = () => {
+  const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
+// List vouchers with search, filters, pagination, and role scope
+const GetVouchers = async (params = {}) => {
+  try {
+    const response = await axios.get(config.apiUrl + "vouchers", {
+      params,
+      headers: getAuthHeaders()
+    });
+
+    if (response.status === 200) {
+      return {
+        status: 200,
+        message: response.data.message || "Vouchers retrieved successfully",
+        ...response.data
+      };
+    }
+  } catch (error) {
+    console.error("GetVouchers Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to fetch vouchers. Please try again."
+    };
+  }
+};
+
+// Fetch dropdown metadata options
+const GetVoucherMetadata = async (params = {}) => {
+  try {
+    const response = await axios.get(config.apiUrl + "vouchers/metadata", {
+      params,
+      headers: getAuthHeaders()
+    });
+
+    return {
+      status: response.status,
+      message: response.data.message || "Metadata retrieved successfully",
+      ...response.data
+    };
+  } catch (error) {
+    console.error("GetVoucherMetadata Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to fetch voucher metadata."
+    };
+  }
+};
+
+// Fetch company bank/cash accounts
+const GetBanks = async () => {
+  try {
+    const response = await axios.get(config.apiUrl + "vouchers/banks", {
+      headers: getAuthHeaders()
+    });
+
+    return {
+      status: response.status,
+      message: response.data.message || "Banks retrieved successfully",
+      ...response.data
+    };
+  } catch (error) {
+    console.error("GetBanks Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to fetch banks."
+    };
+  }
+};
+
+// Create new company bank/cash account
+const CreateBank = async (data) => {
+  try {
+    const response = await axios.post(config.apiUrl + "vouchers/banks", data, {
+      headers: getAuthHeaders()
+    });
+
+    return {
+      status: response.status,
+      message: response.data.message || "Bank created successfully",
+      ...response.data
+    };
+  } catch (error) {
+    console.error("CreateBank Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to create bank."
+    };
+  }
+};
+
+// Fetch all active currencies
+const GetCurrencies = async () => {
+  try {
+    const response = await axios.get(config.apiUrl + "vouchers/currencies", {
+      headers: getAuthHeaders()
+    });
+
+    return {
+      status: response.status,
+      message: response.data.message || "Currencies retrieved successfully",
+      ...response.data
+    };
+  } catch (error) {
+    console.error("GetCurrencies Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to fetch currencies."
+    };
+  }
+};
+
+// Create new currency
+const CreateCurrency = async (data) => {
+  try {
+    const response = await axios.post(config.apiUrl + "vouchers/currencies", data, {
+      headers: getAuthHeaders()
+    });
+
+    return {
+      status: response.status,
+      message: response.data.message || "Currency created successfully",
+      ...response.data
+    };
+  } catch (error) {
+    console.error("CreateCurrency Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to create currency."
+    };
+  }
+};
+
+// Get single voucher
+const GetVoucherById = async (id) => {
+  try {
+    const response = await axios.get(config.apiUrl + `vouchers/${id}`, {
+      headers: getAuthHeaders()
+    });
+
+    return {
+      status: response.status,
+      message: response.data.message || "Voucher retrieved successfully",
+      ...response.data
+    };
+  } catch (error) {
+    console.error("GetVoucherById Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to fetch voucher."
+    };
+  }
+};
+
+// Create new voucher
+const CreateVoucher = async (data) => {
+  try {
+    const response = await axios.post(config.apiUrl + "vouchers", data, {
+      headers: getAuthHeaders()
+    });
+
+    return {
+      status: response.status,
+      message: response.data.message || "Voucher created successfully",
+      ...response.data
+    };
+  } catch (error) {
+    console.error("CreateVoucher Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to create voucher."
+    };
+  }
+};
+
+// Update voucher
+const UpdateVoucher = async (id, data) => {
+  try {
+    const response = await axios.put(config.apiUrl + `vouchers/${id}`, data, {
+      headers: getAuthHeaders()
+    });
+
+    return {
+      status: response.status,
+      message: response.data.message || "Voucher updated successfully",
+      ...response.data
+    };
+  } catch (error) {
+    console.error("UpdateVoucher Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to update voucher."
+    };
+  }
+};
+
+// Delete voucher
+const DeleteVoucher = async (id) => {
+  try {
+    const response = await axios.delete(config.apiUrl + `vouchers/${id}`, {
+      headers: getAuthHeaders()
+    });
+
+    return {
+      status: response.status,
+      message: response.data.message || "Voucher deleted successfully",
+      ...response.data
+    };
+  } catch (error) {
+    console.error("DeleteVoucher Error:", error.response?.data || error.message);
+    return {
+      status: error.response?.status || 500,
+      message: error.response?.data?.message || "Unable to delete voucher."
+    };
+  }
+};
+
 export const voucherService = {
-  // 1. List vouchers with search, filters, pagination, and role scope
   getVouchers: async (params = {}) => {
     const query = new URLSearchParams();
     if (params.page !== undefined) query.append("page", params.page);
@@ -49,62 +260,42 @@ export const voucherService = {
     const res = await api.get(url);
     return res.data;
   },
-
-  // 2. Fetch dropdown metadata options
   getMetadata: async (params = {}) => {
     const res = await api.get("/vouchers/metadata", { params });
     return res.data;
   },
-
-  // 2b. Fetch company bank/cash accounts
   getBanks: async () => {
     const res = await api.get("/vouchers/banks");
     return res.data;
   },
-
-  // 2c. Create new company bank/cash account
   createBank: async (data) => {
     const res = await api.post("/vouchers/banks", data);
     return res.data;
   },
-
-  // 2d. Fetch all active currencies from database currency table
   getCurrencies: async () => {
     const res = await api.get("/vouchers/currencies");
     return res.data;
   },
-
-  // 2e. Create new currency in database currency table
   createCurrency: async (data) => {
     const res = await api.post("/vouchers/currencies", data);
     return res.data;
   },
-
-  // 3. Get single voucher
   getVoucherById: async (id) => {
     const res = await api.get(`/vouchers/${id}`);
     return res.data;
   },
-
-  // 4. Create new voucher
   createVoucher: async (data) => {
     const res = await api.post("/vouchers", data);
     return res.data;
   },
-
-  // 5. Update voucher
   updateVoucher: async (id, data) => {
     const res = await api.put(`/vouchers/${id}`, data);
     return res.data;
   },
-
-  // 6. Delete voucher
   deleteVoucher: async (id) => {
     const res = await api.delete(`/vouchers/${id}`);
     return res.data;
   },
-
-  // Aliases for backward compatibility
   getEntries: function (params) {
     return this.getVouchers(params);
   },
@@ -122,5 +313,17 @@ export const voucherService = {
   }
 };
 
-export default voucherService;
+export {
+  GetVouchers,
+  GetVoucherMetadata,
+  GetBanks,
+  CreateBank,
+  GetCurrencies,
+  CreateCurrency,
+  GetVoucherById,
+  CreateVoucher,
+  UpdateVoucher,
+  DeleteVoucher
+};
 
+export default voucherService;

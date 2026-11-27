@@ -1,22 +1,173 @@
-/**
- * ============================================================================
- * COMPANY API SERVICE (frontend/src/services/companyService.js)
- * ============================================================================
- * 
- * Client service interacting with /api/companies backend endpoints:
- *   - getCompanies(params)
- *   - getCompanyById(id)
- *   - createCompany(data)
- *   - updateCompany(id, data)
- *   - deleteCompany(id)
- *   - getAdminUsers()
- * ============================================================================
- */
-
+import axios from "axios";
+import config from "../config";
 import api from "./api";
 
+const getAuthHeaders = () => {
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
+// Fetch companies with search, status filter, and pagination
+const GetCompanies = async (params = {}) => {
+    try {
+        const response = await axios.get(config.apiUrl + "companies", {
+            params,
+            headers: getAuthHeaders()
+        });
+
+        if (response.status === 200) {
+            return {
+                status: 200,
+                message: response.data.message || "Companies retrieved successfully",
+                ...response.data
+            };
+        }
+    } catch (error) {
+        console.error("GetCompanies Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to fetch companies. Please try again."
+        };
+    }
+};
+
+// Get single company details
+const GetCompanyById = async (id) => {
+    try {
+        const response = await axios.get(config.apiUrl + `companies/${id}`, {
+            headers: getAuthHeaders()
+        });
+
+        if (response.status === 200) {
+            return {
+                status: 200,
+                message: response.data.message || "Company retrieved successfully",
+                ...response.data
+            };
+        }
+    } catch (error) {
+        console.error("GetCompanyById Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to fetch company. Please try again."
+        };
+    }
+};
+
+// Create a new company
+const CreateCompany = async (data) => {
+    try {
+        const response = await axios.post(config.apiUrl + "companies", data, {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Company created successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("CreateCompany Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to create company. Please try again."
+        };
+    }
+};
+
+// Update an existing company
+const UpdateCompany = async (id, data) => {
+    try {
+        const response = await axios.put(config.apiUrl + `companies/${id}`, data, {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Company updated successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("UpdateCompany Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to update company. Please try again."
+        };
+    }
+};
+
+// Delete a company
+const DeleteCompany = async (id) => {
+    try {
+        const response = await axios.delete(config.apiUrl + `companies/${id}`, {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Company deleted successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("DeleteCompany Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to delete company. Please try again."
+        };
+    }
+};
+
+// Get list of admin users for dropdown
+const GetAdminUsers = async () => {
+    try {
+        const response = await axios.get(config.apiUrl + "companies/admin-users", {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Admin users retrieved successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("GetAdminUsers Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to fetch admin users. Please try again."
+        };
+    }
+};
+
+// Upload company logo to Cloudflare R2
+const UploadCompanyLogo = async (file, compress = true) => {
+    try {
+        const body = new FormData();
+        body.append("logo", file);
+        body.append("compress", String(compress !== false));
+        const response = await axios.post(
+            config.apiUrl + `companies/upload-logo?compress=${compress !== false}`,
+            body,
+            {
+                headers: { ...getAuthHeaders(), "Content-Type": "multipart/form-data" },
+                timeout: 60000
+            }
+        );
+
+        return {
+            status: response.status,
+            message: response.data.message || "Logo uploaded successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("UploadCompanyLogo Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to upload company logo. Please try again."
+        };
+    }
+};
+
 export const companyService = {
-    // 1. Fetch companies with search, status filter, and pagination
     getCompanies: async (params = {}) => {
         const query = new URLSearchParams();
         if (params.page !== undefined) query.append("page", params.page);
@@ -29,49 +180,46 @@ export const companyService = {
         const res = await api.get(url);
         return res.data;
     },
-
-    // 2. Get single company details
     getCompanyById: async (id) => {
         const res = await api.get(`/companies/${id}`);
         return res.data;
     },
-
-    // 3. Create a new company
     createCompany: async (data) => {
         const res = await api.post("/companies", data);
         return res.data;
     },
-
-    // 4. Update an existing company
     updateCompany: async (id, data) => {
         const res = await api.put(`/companies/${id}`, data);
         return res.data;
     },
-
-    // 5. Delete a company
     deleteCompany: async (id) => {
         const res = await api.delete(`/companies/${id}`);
         return res.data;
     },
-
-    // 6. Get list of admin users for dropdown
     getAdminUsers: async () => {
         const res = await api.get("/companies/admin-users");
         return res.data;
     },
-
-    // 7. Upload company logo to Cloudflare R2
     uploadLogo: async (file, compress = true) => {
         const body = new FormData();
         body.append("logo", file);
         body.append("compress", String(compress !== false));
         const res = await api.post(`/companies/upload-logo?compress=${compress !== false}`, body, {
             headers: { "Content-Type": "multipart/form-data" },
-            timeout: 60000,
+            timeout: 60000
         });
         return res.data;
     }
 };
 
-export default companyService;
+export {
+    GetCompanies,
+    GetCompanyById,
+    CreateCompany,
+    UpdateCompany,
+    DeleteCompany,
+    GetAdminUsers,
+    UploadCompanyLogo
+};
 
+export default companyService;

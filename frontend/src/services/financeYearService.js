@@ -1,23 +1,123 @@
-/**
- * ============================================================================
- * FINANCE YEAR API SERVICE (frontend/src/services/financeYearService.js)
- * ============================================================================
- * 
- * Client service interacting with /api/finance-years backend endpoints:
- *   - getFinanceYears(params)
- *   - getFinanceYearById(id)
- *   - createFinanceYear(data)
- *   - updateFinanceYear(id, data)
- *   - setCurrentYear(id)
- *   - toggleClosed(id)
- *   - deleteFinanceYear(id)
- * ============================================================================
- */
-
+import axios from "axios";
+import config from "../config";
 import api from "./api";
 
+const getAuthHeaders = () => {
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
+// Fetch financial years with search, filters, pagination
+const GetFinanceYears = async (params = {}) => {
+    try {
+        const response = await axios.get(config.apiUrl + "finance-years", {
+            params,
+            headers: getAuthHeaders()
+        });
+
+        if (response.status === 200) {
+            return {
+                status: 200,
+                message: response.data.message || "Financial years retrieved successfully",
+                ...response.data
+            };
+        }
+    } catch (error) {
+        console.error("GetFinanceYears Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to fetch financial years. Please try again."
+        };
+    }
+};
+
+// Get single financial year
+const GetFinanceYearById = async (id) => {
+    try {
+        const response = await axios.get(config.apiUrl + `finance-years/${id}`, {
+            headers: getAuthHeaders()
+        });
+
+        if (response.status === 200) {
+            return {
+                status: 200,
+                message: response.data.message || "Financial year retrieved successfully",
+                ...response.data
+            };
+        }
+    } catch (error) {
+        console.error("GetFinanceYearById Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to fetch financial year. Please try again."
+        };
+    }
+};
+
+// Create a new financial year
+const CreateFinanceYear = async (data) => {
+    try {
+        const response = await axios.post(config.apiUrl + "finance-years", data, {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Financial year created successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("CreateFinanceYear Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to create financial year. Please try again."
+        };
+    }
+};
+
+// Update an existing financial year
+const UpdateFinanceYear = async (id, data) => {
+    try {
+        const response = await axios.put(config.apiUrl + `finance-years/${id}`, data, {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Financial year updated successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("UpdateFinanceYear Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to update financial year. Please try again."
+        };
+    }
+};
+
+// Delete financial year
+const DeleteFinanceYear = async (id) => {
+    try {
+        const response = await axios.delete(config.apiUrl + `finance-years/${id}`, {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Financial year deleted successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("DeleteFinanceYear Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to delete financial year. Please try again."
+        };
+    }
+};
+
 export const financeYearService = {
-    // 1. Fetch financial years with search, filters, pagination
     getFinanceYears: async (params = {}) => {
         const query = new URLSearchParams();
         if (params.page !== undefined) query.append("page", params.page);
@@ -31,43 +131,38 @@ export const financeYearService = {
         const res = await api.get(url);
         return res.data;
     },
-
-    // 2. Get single financial year
     getFinanceYearById: async (id) => {
         const res = await api.get(`/finance-years/${id}`);
         return res.data;
     },
-
-    // 3. Create a new financial year
     createFinanceYear: async (data) => {
         const res = await api.post("/finance-years", data);
         return res.data;
     },
-
-    // 4. Update an existing financial year
     updateFinanceYear: async (id, data) => {
         const res = await api.put(`/finance-years/${id}`, data);
         return res.data;
     },
-
-    // 5. Set financial year as current active fiscal year
     setCurrentYear: async (id) => {
         const res = await api.put(`/finance-years/${id}/current`);
         return res.data;
     },
-
-    // 6. Toggle closed/locked status
     toggleClosed: async (id) => {
         const res = await api.put(`/finance-years/${id}/toggle-closed`);
         return res.data;
     },
-
-    // 7. Delete financial year
     deleteFinanceYear: async (id) => {
         const res = await api.delete(`/finance-years/${id}`);
         return res.data;
-    },
+    }
+};
+
+export {
+    GetFinanceYears,
+    GetFinanceYearById,
+    CreateFinanceYear,
+    UpdateFinanceYear,
+    DeleteFinanceYear
 };
 
 export default financeYearService;
-

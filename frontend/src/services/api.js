@@ -1,4 +1,5 @@
 import axios from "axios";
+import config from "../config";
 
 /**
  * Dynamically resolves the API base URL.
@@ -14,7 +15,7 @@ export const getApiBaseUrl = () => {
     if (typeof window !== "undefined" && window.location) {
         return "/api";
     }
-    return "http://localhost:5000/api";
+    return (config.apiUrl || "http://localhost:5000/api/").replace(/\/$/, "");
 };
 
 export const API_BASE_URL = getApiBaseUrl();

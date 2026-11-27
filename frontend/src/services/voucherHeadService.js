@@ -1,13 +1,123 @@
-/**
- * ============================================================================
- * VOUCHER HEAD API SERVICE (frontend/src/services/voucherHeadService.js)
- * ============================================================================
- */
-
+import axios from "axios";
+import config from "../config";
 import api from "./api";
 
+const getAuthHeaders = () => {
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
+// List voucher heads with search, status, and pagination
+const GetVoucherHeads = async (params = {}) => {
+    try {
+        const response = await axios.get(config.apiUrl + "voucher-heads", {
+            params,
+            headers: getAuthHeaders()
+        });
+
+        if (response.status === 200) {
+            return {
+                status: 200,
+                message: response.data.message || "Voucher heads retrieved successfully",
+                ...response.data
+            };
+        }
+    } catch (error) {
+        console.error("GetVoucherHeads Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to fetch voucher heads. Please try again."
+        };
+    }
+};
+
+// Get single voucher head
+const GetVoucherHeadById = async (id) => {
+    try {
+        const response = await axios.get(config.apiUrl + `voucher-heads/${id}`, {
+            headers: getAuthHeaders()
+        });
+
+        if (response.status === 200) {
+            return {
+                status: 200,
+                message: response.data.message || "Voucher head retrieved successfully",
+                ...response.data
+            };
+        }
+    } catch (error) {
+        console.error("GetVoucherHeadById Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to fetch voucher head. Please try again."
+        };
+    }
+};
+
+// Create a new voucher head
+const CreateVoucherHead = async (data) => {
+    try {
+        const response = await axios.post(config.apiUrl + "voucher-heads", data, {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Voucher head created successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("CreateVoucherHead Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to create voucher head. Please try again."
+        };
+    }
+};
+
+// Update an existing voucher head
+const UpdateVoucherHead = async (id, data) => {
+    try {
+        const response = await axios.put(config.apiUrl + `voucher-heads/${id}`, data, {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Voucher head updated successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("UpdateVoucherHead Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to update voucher head. Please try again."
+        };
+    }
+};
+
+// Delete a voucher head
+const DeleteVoucherHead = async (id) => {
+    try {
+        const response = await axios.delete(config.apiUrl + `voucher-heads/${id}`, {
+            headers: getAuthHeaders()
+        });
+
+        return {
+            status: response.status,
+            message: response.data.message || "Voucher head deleted successfully",
+            ...response.data
+        };
+    } catch (error) {
+        console.error("DeleteVoucherHead Error:", error.response?.data || error.message);
+        return {
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || "Unable to delete voucher head. Please try again."
+        };
+    }
+};
+
 export const voucherHeadService = {
-    // 1. List voucher heads with search, status, and pagination
     getVoucherHeads: async (params = {}) => {
         const query = new URLSearchParams();
         if (params.page !== undefined) query.append("page", params.page);
@@ -20,31 +130,30 @@ export const voucherHeadService = {
         const res = await api.get(url);
         return res.data;
     },
-
-    // 2. Get single voucher head
     getVoucherHeadById: async (id) => {
         const res = await api.get(`/voucher-heads/${id}`);
         return res.data;
     },
-
-    // 3. Create a new voucher head
     createVoucherHead: async (data) => {
         const res = await api.post("/voucher-heads", data);
         return res.data;
     },
-
-    // 4. Update an existing voucher head
     updateVoucherHead: async (id, data) => {
         const res = await api.put(`/voucher-heads/${id}`, data);
         return res.data;
     },
-
-    // 5. Delete a voucher head
     deleteVoucherHead: async (id) => {
         const res = await api.delete(`/voucher-heads/${id}`);
         return res.data;
     }
 };
 
-export default voucherHeadService;
+export {
+    GetVoucherHeads,
+    GetVoucherHeadById,
+    CreateVoucherHead,
+    UpdateVoucherHead,
+    DeleteVoucherHead
+};
 
+export default voucherHeadService;
