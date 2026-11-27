@@ -1,5 +1,5 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
 const Currency = sequelize.define(
     "currency",
@@ -27,5 +27,4 @@ const Currency = sequelize.define(
     }
 );
 
-export { Currency };
-export default Currency;
+module.exports = Currency;

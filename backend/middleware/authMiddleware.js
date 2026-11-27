@@ -11,8 +11,8 @@
  * ============================================================================
  */
 
-import jwt from "jsonwebtoken";
-import { User } from "../models/User.js";
+const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
 const authMiddleware = async (req, res, next) => {
     try {
@@ -87,7 +87,7 @@ const authMiddleware = async (req, res, next) => {
  * Enforces admin-only access control.
  * Must be mounted AFTER authMiddleware.
  */
-export const adminOnly = (req, res, next) => {
+const adminOnly = (req, res, next) => {
     const role = (req.user?.role || "").toLowerCase();
     if (role !== "admin") {
         return res.status(403).json({
@@ -98,5 +98,6 @@ export const adminOnly = (req, res, next) => {
     next();
 };
 
-export { authMiddleware };
-export default authMiddleware;
+authMiddleware.authMiddleware = authMiddleware;
+authMiddleware.adminOnly = adminOnly;
+module.exports = authMiddleware;

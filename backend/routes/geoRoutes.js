@@ -12,10 +12,10 @@
  * ============================================================================
  */
 
-import express from "express";
-import sequelize from "../config/database.js";
-import { Country, State, City } from "../models/index.js";
-import authMiddleware from "../middleware/authMiddleware.js";
+const express = require("express");
+const sequelize = require("../config/database");
+const { Country, State, City } = require("../models/index");
+const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -846,4 +846,4 @@ router.delete("/cities/:id", authMiddleware, async (req, res) => {
     }
 });
 
-export default router;
+module.exports = router;

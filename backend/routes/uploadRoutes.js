@@ -11,10 +11,10 @@
  * ============================================================================
  */
 
-import express from "express";
-import authMiddleware from "../middleware/authMiddleware.js";
-import { r2UploadMiddleware } from "../middleware/uploadMiddleware.js";
-import { uploadToR2 } from "../utils/r2Helper.js";
+const express = require("express");
+const authMiddleware = require("../middleware/authMiddleware");
+const { r2UploadMiddleware } = require("../middleware/uploadMiddleware");
+const { uploadToR2 } = require("../utils/r2Helper");
 
 const router = express.Router();
 
@@ -43,4 +43,4 @@ router.post("/", authMiddleware, r2UploadMiddleware, async (req, res) => {
     }
 });
 
-export default router;
+module.exports = router;

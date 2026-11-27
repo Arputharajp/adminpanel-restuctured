@@ -16,11 +16,12 @@
  * ============================================================================
  */
 
-import express from "express";
-import { randomUUID } from "crypto";
-import authMiddleware, { adminOnly } from "../middleware/authMiddleware.js";
-import { Website } from "../models/Website.js";
-import configService from "../utils/configHelper.js";
+const express = require("express");
+const { randomUUID } = require("crypto");
+const authMiddleware = require("../middleware/authMiddleware");
+const { adminOnly } = authMiddleware;
+const Website = require("../models/Website");
+const configService = require("../utils/configHelper");
 
 const router = express.Router();
 
@@ -240,4 +241,4 @@ router.put("/:id/content/:configId", authMiddleware, adminOnly, async (req, res)
     }
 });
 
-export default router;
+module.exports = router;

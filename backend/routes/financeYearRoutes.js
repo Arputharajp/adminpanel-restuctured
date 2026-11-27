@@ -14,11 +14,12 @@
  * ============================================================================
  */
 
-import express from "express";
-import { Op } from "sequelize";
-import { FinanceYear } from "../models/FinanceYear.js";
-import sequelize from "../config/database.js";
-import authMiddleware, { adminOnly } from "../middleware/authMiddleware.js";
+const express = require("express");
+const { Op } = require("sequelize");
+const FinanceYear = require("../models/FinanceYear");
+const sequelize = require("../config/database");
+const authMiddleware = require("../middleware/authMiddleware");
+const { adminOnly } = authMiddleware;
 
 const router = express.Router();
 
@@ -414,4 +415,4 @@ router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-export default router;
+module.exports = router;

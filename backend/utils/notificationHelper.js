@@ -4,9 +4,9 @@
  * ============================================================================
  */
 
-import sequelize from "../config/database.js";
+const sequelize = require("../config/database");
 
-export async function createNotification({
+async function createNotification({
     userId = null,
     title,
     body,
@@ -38,7 +38,7 @@ export async function createNotification({
     }
 }
 
-export async function notifyAdmins({
+async function notifyAdmins({
     title,
     body,
     type = "voucher",
@@ -83,7 +83,7 @@ export async function notifyAdmins({
     }
 }
 
-export default {
+module.exports = {
     createNotification,
     notifyAdmins
 };

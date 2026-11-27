@@ -1,5 +1,5 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
 const City = sequelize.define(
     "city",
@@ -22,5 +22,4 @@ const City = sequelize.define(
     }
 );
 
-export { City };
-export default City;
+module.exports = City;

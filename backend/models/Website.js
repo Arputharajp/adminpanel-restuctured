@@ -1,7 +1,7 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
-export const WEBSITE_STATUS = Object.freeze({
+const WEBSITE_STATUS = Object.freeze({
     ACTIVE: "active",
     INACTIVE: "inactive"
 });
@@ -258,5 +258,5 @@ Website.updateContentEntry = async (websiteId, configId, entryData = {}, userId 
     return { success: true, id: configId };
 };
 
-export { Website };
-export default Website;
+Website.WEBSITE_STATUS = WEBSITE_STATUS;
+module.exports = Website;

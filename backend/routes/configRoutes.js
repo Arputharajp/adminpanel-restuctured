@@ -12,9 +12,10 @@
  * ============================================================================
  */
 
-import express from "express";
-import configService from "../utils/configHelper.js";
-import authMiddleware, { adminOnly } from "../middleware/authMiddleware.js";
+const express = require("express");
+const configService = require("../utils/configHelper");
+const authMiddleware = require("../middleware/authMiddleware");
+const { adminOnly } = authMiddleware;
 
 const router = express.Router();
 
@@ -159,4 +160,4 @@ router.post("/reload", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-export default router;
+module.exports = router;

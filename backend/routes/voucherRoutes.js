@@ -16,11 +16,12 @@
  * ============================================================================
  */
 
-import express from "express";
-import sequelize from "../config/database.js";
-import authMiddleware, { adminOnly } from "../middleware/authMiddleware.js";
-import { notifyAdmins } from "../utils/notificationHelper.js";
-import {
+const express = require("express");
+const sequelize = require("../config/database");
+const authMiddleware = require("../middleware/authMiddleware");
+const { adminOnly } = authMiddleware;
+const { notifyAdmins } = require("../utils/notificationHelper");
+const {
     findAmountValues,
     roundMoney,
     addMoney,
@@ -31,7 +32,7 @@ import {
     getFinancialYearDateRange,
     isDateInFinancialYear,
     clampDateToFinancialYear
-} from "../utils/helper.js";
+} = require("../utils/helper");
 
 const router = express.Router();
 
@@ -1408,4 +1409,4 @@ router.delete("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-export default router;
+module.exports = router;

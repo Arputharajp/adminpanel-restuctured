@@ -4,10 +4,11 @@
  * ============================================================================
  */
 
-import express from "express";
-import Stripe from "stripe";
-import authMiddleware, { adminOnly } from "../middleware/authMiddleware.js";
-import configService from "../utils/configHelper.js";
+const express = require("express");
+const Stripe = require("stripe");
+const authMiddleware = require("../middleware/authMiddleware");
+const { adminOnly } = authMiddleware;
+const configService = require("../utils/configHelper");
 
 const router = express.Router();
 
@@ -19,7 +20,7 @@ const ZERO_DECIMAL_CURRENCIES = new Set([
   "pyg", "rwf", "ugx", "vnd", "vuv", "xaf", "xof", "xpf"
 ]);
 
-export const SUPPORTED_CURRENCIES = [
+const SUPPORTED_CURRENCIES = [
   { code: "MYR", symbol: "RM", name: "Malaysian Ringgit", locale: "en-MY", flag: "🇲🇾" },
   { code: "INR", symbol: "₹", name: "Indian Rupee", locale: "en-IN", flag: "🇮🇳" },
   { code: "USD", symbol: "$", name: "US Dollar", locale: "en-US", flag: "🇺🇸" },
@@ -583,4 +584,5 @@ router.post("/refund", authMiddleware, adminOnly, async (req, res) => {
   }
 });
 
-export default router;
+router.SUPPORTED_CURRENCIES = SUPPORTED_CURRENCIES;
+module.exports = router;

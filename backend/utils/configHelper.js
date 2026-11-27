@@ -7,14 +7,14 @@
  * ============================================================================
  */
 
-import sequelize from "../config/database.js";
+const sequelize = require("../config/database");
 
 // In-memory cache for zero-latency synchronous access
 const cache = new Map();
 const websiteCaches = new Map();
 let isInitialized = false;
 
-export const configService = {
+const configService = {
     init: async () => {
         try {
             await configService.reload();
@@ -152,4 +152,5 @@ export const configService = {
     }
 };
 
-export default configService;
+configService.configService = configService;
+module.exports = configService;

@@ -15,12 +15,13 @@
  * ============================================================================
  */
 
-import express from "express";
-import bcrypt from "bcryptjs";
-import { Op } from "sequelize";
-import { User } from "../models/User.js";
-import { createNotification } from "../utils/notificationHelper.js";
-import authMiddleware, { adminOnly } from "../middleware/authMiddleware.js";
+const express = require("express");
+const bcrypt = require("bcryptjs");
+const { Op } = require("sequelize");
+const User = require("../models/User");
+const { createNotification } = require("../utils/notificationHelper");
+const authMiddleware = require("../middleware/authMiddleware");
+const { adminOnly } = authMiddleware;
 
 const router = express.Router();
 
@@ -410,4 +411,4 @@ router.put("/:id/toggle-block", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-export default router;
+module.exports = router;

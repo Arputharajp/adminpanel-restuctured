@@ -1,5 +1,5 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
 const Gender = sequelize.define(
     "gender",
@@ -16,5 +16,4 @@ const Gender = sequelize.define(
     }
 );
 
-export { Gender };
-export default Gender;
+module.exports = Gender;

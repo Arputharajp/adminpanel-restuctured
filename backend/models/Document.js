@@ -1,13 +1,13 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
-export const DOCUMENT_TYPE = Object.freeze({
+const DOCUMENT_TYPE = Object.freeze({
     SALE: "sale",
     PURCHASE: "purchase",
     DELIVERY_CHALLAN: "delivery challan"
 });
 
-export const DOCUMENT_STATUS = Object.freeze({
+const DOCUMENT_STATUS = Object.freeze({
     ACTIVE: "active",
     INACTIVE: "inactive"
 });
@@ -113,5 +113,6 @@ Document.calculateTotals = (items = []) => {
     };
 };
 
-export { Document };
-export default Document;
+Document.DOCUMENT_TYPE = DOCUMENT_TYPE;
+Document.DOCUMENT_STATUS = DOCUMENT_STATUS;
+module.exports = Document;

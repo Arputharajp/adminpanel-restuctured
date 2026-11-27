@@ -1,22 +1,28 @@
-import sequelize from "../config/database.js";
-import { User, Login } from "./User.js";
-import { FinanceYear } from "./FinanceYear.js";
-import { Company } from "./Company.js";
-import { CompanyBank } from "./CompanyBank.js";
-import { CompanyUser } from "./CompanyUser.js";
-import { Category, CATEGORY_STATUS } from "./Category.js";
-import { Item, ITEM_STATUS } from "./Item.js";
-import { Document, DOCUMENT_TYPE, DOCUMENT_STATUS } from "./Document.js";
-import { DocumentItem, DOCUMENT_ITEM_STATUS } from "./DocumentItem.js";
-import { Website, WEBSITE_STATUS } from "./Website.js";
-import { Country } from "./Country.js";
-import { State } from "./State.js";
-import { City } from "./City.js";
-import { Currency } from "./Currency.js";
-import { Gender } from "./Gender.js";
-import { Notification } from "./Notification.js";
-import { Voucher } from "./Voucher.js";
-import { VoucherHead } from "./VoucherHead.js";
+const sequelize = require("../config/database");
+const User = require("./User");
+const { Login } = User;
+const FinanceYear = require("./FinanceYear");
+const Company = require("./Company");
+const CompanyBank = require("./CompanyBank");
+const CompanyUser = require("./CompanyUser");
+const Category = require("./Category");
+const { CATEGORY_STATUS } = Category;
+const Item = require("./Item");
+const { ITEM_STATUS } = Item;
+const Document = require("./Document");
+const { DOCUMENT_TYPE, DOCUMENT_STATUS } = Document;
+const DocumentItem = require("./DocumentItem");
+const { DOCUMENT_ITEM_STATUS } = DocumentItem;
+const Website = require("./Website");
+const { WEBSITE_STATUS } = Website;
+const Country = require("./Country");
+const State = require("./State");
+const City = require("./City");
+const Currency = require("./Currency");
+const Gender = require("./Gender");
+const Notification = require("./Notification");
+const Voucher = require("./Voucher");
+const VoucherHead = require("./VoucherHead");
 
 // Sequelize Associations
 Country.hasMany(State, { foreignKey: "country_id" });
@@ -52,36 +58,7 @@ CompanyUser.belongsTo(User, { foreignKey: "userId" });
 User.hasMany(Notification, { foreignKey: "userId" });
 Notification.belongsTo(User, { foreignKey: "userId" });
 
-export {
-    sequelize,
-    User,
-    Login,
-    FinanceYear,
-    Company,
-    CompanyBank,
-    CompanyUser,
-    Category,
-    Item,
-    Document,
-    DocumentItem,
-    Website,
-    Country,
-    State,
-    City,
-    Currency,
-    Gender,
-    Notification,
-    Voucher,
-    VoucherHead,
-    CATEGORY_STATUS,
-    ITEM_STATUS,
-    DOCUMENT_TYPE,
-    DOCUMENT_STATUS,
-    DOCUMENT_ITEM_STATUS,
-    WEBSITE_STATUS
-};
-
-export default {
+module.exports = {
     sequelize,
     User,
     Login,

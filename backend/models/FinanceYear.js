@@ -1,5 +1,5 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
 const FinanceYear = sequelize.define(
     "financeyear",
@@ -23,5 +23,4 @@ const FinanceYear = sequelize.define(
     }
 );
 
-export { FinanceYear };
-export default FinanceYear;
+module.exports = FinanceYear;

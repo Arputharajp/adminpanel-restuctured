@@ -4,17 +4,15 @@
  * ============================================================================
  */
 
-import nodemailer from "nodemailer";
-import dotenv from "dotenv";
-import path from "path";
-import { fileURLToPath } from "url";
-import configService from "./configHelper.js";
+const nodemailer = require("nodemailer");
+const dotenv = require("dotenv");
+const path = require("path");
+const configService = require("./configHelper");
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 dotenv.config();
 
-export const getTransporter = () => {
+const getTransporter = () => {
     const rawUser = configService.get("MAIL_USER") || process.env.MAIL_USER || "";
     const user = rawUser.trim();
     const rawPass = configService.get("MAIL_PASS") || process.env.MAIL_PASS || "";
@@ -50,7 +48,7 @@ export const getTransporter = () => {
     });
 };
 
-export const verifySmtp = async () => {
+const verifySmtp = async () => {
     const user = configService.get("MAIL_USER") || process.env.MAIL_USER;
     const pass = configService.get("MAIL_PASS") || process.env.MAIL_PASS;
     if (!user || !pass) {
@@ -69,7 +67,7 @@ export const verifySmtp = async () => {
     });
 };
 
-export const sendEmail = async ({
+const sendEmail = async ({
     to,
     cc,
     subject,
@@ -102,7 +100,7 @@ export const sendEmail = async ({
     };
 };
 
-export default {
+module.exports = {
     getTransporter,
     verifySmtp,
     sendEmail,

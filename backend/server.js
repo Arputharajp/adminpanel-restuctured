@@ -1,45 +1,42 @@
-import dotenv from "dotenv";
-dotenv.config();
+require("dotenv").config();
 
-import express from "express";
-import cors from "cors";
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
+const express = require("express");
+const cors = require("cors");
+const fs = require("fs");
+const path = require("path");
 
-import sequelize from "./config/database.js";
-import "./models/index.js";
-import configService from "./utils/configHelper.js";
-import authMiddleware from "./middleware/authMiddleware.js";
+const sequelize = require("./config/database");
+require("./models/index");
+const configService = require("./utils/configHelper");
+const authMiddleware = require("./middleware/authMiddleware");
 
 // ======================================
 // IMPORT ROUTES
 // ======================================
 
-import authRoutes from "./routes/authRoutes.js";
-import userRoutes from "./routes/userRoutes.js";
-import financeYearRoutes from "./routes/financeYearRoutes.js";
-import voucherHeadRoutes from "./routes/voucherHeadRoutes.js";
-import voucherRoutes from "./routes/voucherRoutes.js";
-import companyRoutes from "./routes/companyRoutes.js";
-import categoryRoutes from "./routes/categoryRoutes.js";
-import itemRoutes from "./routes/itemRoutes.js";
-import documentRoutes from "./routes/documentRoutes.js";
-import uploadRoutes from "./routes/uploadRoutes.js";
-import productImageRoutes from "./routes/productImageRoutes.js";
-import docRoutes from "./routes/docRoutes.js";
-import paymentRoutes from "./routes/paymentRoutes.js";
-import emailRoutes from "./routes/emailRoutes.js";
-import notificationRoutes from "./routes/notificationRoutes.js";
-import configRoutes from "./routes/configRoutes.js";
-import websiteRoutes from "./routes/websiteRoutes.js";
-import geoRoutes from "./routes/geoRoutes.js";
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+const financeYearRoutes = require("./routes/financeYearRoutes");
+const voucherHeadRoutes = require("./routes/voucherHeadRoutes");
+const voucherRoutes = require("./routes/voucherRoutes");
+const companyRoutes = require("./routes/companyRoutes");
+const categoryRoutes = require("./routes/categoryRoutes");
+const itemRoutes = require("./routes/itemRoutes");
+const documentRoutes = require("./routes/documentRoutes");
+const uploadRoutes = require("./routes/uploadRoutes");
+const productImageRoutes = require("./routes/productImageRoutes");
+const docRoutes = require("./routes/docRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
+const emailRoutes = require("./routes/emailRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const configRoutes = require("./routes/configRoutes");
+const websiteRoutes = require("./routes/websiteRoutes");
+const geoRoutes = require("./routes/geoRoutes");
 
 // ======================================
 // INIT EXPRESS
 // ======================================
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
 app.use(cors({

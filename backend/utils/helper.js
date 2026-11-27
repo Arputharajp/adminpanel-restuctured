@@ -75,13 +75,13 @@ function centsToNumber(cents, decimals = 2) {
     return Number(`${neg}${whole}.${frac}`);
 }
 
-export function roundMoney(val, decimals = 2) {
+function roundMoney(val, decimals = 2) {
     const parts = parseDecimalParts(val);
     if (!parts) return 0;
     return centsToNumber(roundPartsToBigInt(parts, decimals), decimals);
 }
 
-export function addMoney(...values) {
+function addMoney(...values) {
     let totalCents = 0n;
     for (const v of values) {
         const parts = parseDecimalParts(v);
@@ -90,7 +90,7 @@ export function addMoney(...values) {
     return centsToNumber(totalCents, 2);
 }
 
-export function subMoney(a, b) {
+function subMoney(a, b) {
     const pa = parseDecimalParts(a);
     const pb = parseDecimalParts(b);
     const ca = pa ? roundPartsToBigInt(pa, 2) : 0n;
@@ -98,7 +98,7 @@ export function subMoney(a, b) {
     return centsToNumber(ca - cb, 2);
 }
 
-export function mulMoney(amount, multiplier) {
+function mulMoney(amount, multiplier) {
     const pa = parseDecimalParts(amount);
     const pm = parseDecimalParts(multiplier);
     if (!pa || !pm) return 0;
@@ -110,7 +110,7 @@ export function mulMoney(amount, multiplier) {
  * Exact percentage (part * 100 / base) rounded half-up to high decimal precision without
  * scientific notation, preserving accuracy even on multi-billion base amounts.
  */
-export function divideToRateString(part, base) {
+function divideToRateString(part, base) {
     const pp = parseDecimalParts(part);
     const pb = parseDecimalParts(base);
     if (!pp || !pb || pb.int <= 0n || pp.int <= 0n) return "0";
@@ -132,7 +132,7 @@ export function divideToRateString(part, base) {
     return frac ? `${whole}.${frac}` : whole;
 }
 
-export function findAmountValues(amount, discount, tax, options = {}) {
+function findAmountValues(amount, discount, tax, options = {}) {
     const {
         strict = true,
         discountAmount: fixedDiscountAmount,
@@ -231,7 +231,7 @@ export function findAmountValues(amount, discount, tax, options = {}) {
 /**
  * Format a Date object as YYYY-MM-DD in local time (avoids UTC day shift).
  */
-export function formatLocalDate(date = new Date()) {
+function formatLocalDate(date = new Date()) {
     const d = date instanceof Date ? date : new Date(date);
     if (Number.isNaN(d.getTime())) return "";
     const y = d.getFullYear();
@@ -243,7 +243,7 @@ export function formatLocalDate(date = new Date()) {
 /**
  * Normalize an incoming date value (YYYY-MM-DD, ISO timestamp, or Date) to YYYY-MM-DD.
  */
-export function normalizeDateInput(val) {
+function normalizeDateInput(val) {
     if (val === undefined || val === null || val === "") return null;
     if (val instanceof Date) return formatLocalDate(val);
     const str = String(val).trim();
@@ -265,7 +265,7 @@ export function normalizeDateInput(val) {
  * Supports explicit startDate/endDate, "FY 2025-26", "FY25-26", "2025-2026" (Apr 1 - Mar 31),
  * or single-year fallback "2025" (Jan 1 - Dec 31).
  */
-export function getFinancialYearDateRange(fy) {
+function getFinancialYearDateRange(fy) {
     if (!fy) return null;
 
     if (typeof fy === "object") {
@@ -329,7 +329,7 @@ export function getFinancialYearDateRange(fy) {
 /**
  * Return true if dateStr (YYYY-MM-DD or parseable date) falls inside the Financial Year range.
  */
-export function isDateInFinancialYear(dateStr, fy) {
+function isDateInFinancialYear(dateStr, fy) {
     const normalized = normalizeDateInput(dateStr);
     if (!normalized) return false;
     const range = getFinancialYearDateRange(fy);
@@ -340,7 +340,7 @@ export function isDateInFinancialYear(dateStr, fy) {
 /**
  * Adjust a date to stay inside the given Financial Year range (prefers dateStr, then today, else boundary).
  */
-export function clampDateToFinancialYear(dateStr, fy, todayStr = formatLocalDate(new Date())) {
+function clampDateToFinancialYear(dateStr, fy, todayStr = formatLocalDate(new Date())) {
     const range = getFinancialYearDateRange(fy);
     const normalized = normalizeDateInput(dateStr);
     if (!range) return normalized || normalizeDateInput(todayStr) || formatLocalDate(new Date());
@@ -357,5 +357,17 @@ export function clampDateToFinancialYear(dateStr, fy, todayStr = formatLocalDate
     return range.endDate;
 }
 
-export default findAmountValues;
+findAmountValues.roundMoney = roundMoney;
+findAmountValues.addMoney = addMoney;
+findAmountValues.subMoney = subMoney;
+findAmountValues.mulMoney = mulMoney;
+findAmountValues.divideToRateString = divideToRateString;
+findAmountValues.findAmountValues = findAmountValues;
+findAmountValues.formatLocalDate = formatLocalDate;
+findAmountValues.normalizeDateInput = normalizeDateInput;
+findAmountValues.getFinancialYearDateRange = getFinancialYearDateRange;
+findAmountValues.isDateInFinancialYear = isDateInFinancialYear;
+findAmountValues.clampDateToFinancialYear = clampDateToFinancialYear;
+
+module.exports = findAmountValues;
 

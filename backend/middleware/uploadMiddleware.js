@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-import multer from "multer";
+const multer = require("multer");
 
 const storage = multer.memoryStorage();
 
@@ -34,7 +34,7 @@ const r2Multer = multer({
     }
 });
 
-export const r2UploadMiddleware = (req, res, next) => {
+const r2UploadMiddleware = (req, res, next) => {
     r2Multer.any()(req, res, (err) => {
         if (err instanceof multer.MulterError) {
             if (err.code === "LIMIT_FILE_SIZE") {
@@ -63,7 +63,7 @@ const companyLogoMulter = multer({
     }
 });
 
-export const companyLogoUpload = (req, res, next) => {
+const companyLogoUpload = (req, res, next) => {
     companyLogoMulter.single("logo")(req, res, (err) => {
         if (err instanceof multer.MulterError) {
             if (err.code === "LIMIT_FILE_SIZE") {
@@ -88,7 +88,7 @@ const emailMulter = multer({
     }
 });
 
-export const emailAttachmentUpload = (req, res, next) => {
+const emailAttachmentUpload = (req, res, next) => {
     emailMulter.array("attachments")(req, res, (err) => {
         if (err instanceof multer.MulterError) {
             if (err.code === "LIMIT_FILE_SIZE") {
@@ -105,7 +105,7 @@ export const emailAttachmentUpload = (req, res, next) => {
     });
 };
 
-export default {
+module.exports = {
     r2UploadMiddleware,
     companyLogoUpload,
     emailAttachmentUpload

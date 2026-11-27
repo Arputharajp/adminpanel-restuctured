@@ -4,7 +4,7 @@
  * ============================================================================
  */
 
-import configService from "./configHelper.js";
+const configService = require("./configHelper");
 
 function getR2ServiceUrl() {
   const url = (typeof configService?.get === "function" ? configService.get("R2_SERVICE_URL") : null) ||
@@ -13,7 +13,7 @@ function getR2ServiceUrl() {
   return url.replace(/\/$/, "");
 }
 
-export async function uploadToR2(file, location = "Product", customFileName = null, shouldCompress = true) {
+async function uploadToR2(file, location = "Product", customFileName = null, shouldCompress = true) {
   if (!file || !file.buffer) {
     throw new Error("File buffer is required for upload.");
   }
@@ -44,7 +44,7 @@ export async function uploadToR2(file, location = "Product", customFileName = nu
   return response.json();
 }
 
-export async function uploadDirectBufferToR2(buffer, location = "Product", customFileName = null, mimetype = "image/png", shouldCompress = true) {
+async function uploadDirectBufferToR2(buffer, location = "Product", customFileName = null, mimetype = "image/png", shouldCompress = true) {
   const serviceUrl = getR2ServiceUrl();
   const base64Data = Buffer.isBuffer(buffer) ? buffer.toString("base64") : String(buffer);
 
@@ -72,7 +72,7 @@ export async function uploadDirectBufferToR2(buffer, location = "Product", custo
   return response.json();
 }
 
-export async function getDocumentStream(key) {
+async function getDocumentStream(key) {
   const serviceUrl = getR2ServiceUrl();
   const cleanKey = extractDocKey(key);
   if (!cleanKey) {
@@ -103,7 +103,7 @@ export async function getDocumentStream(key) {
   };
 }
 
-export async function deleteFromR2(fileUrlOrKey, location = "Product") {
+async function deleteFromR2(fileUrlOrKey, location = "Product") {
   const serviceUrl = getR2ServiceUrl();
   const response = await fetch(`${serviceUrl}/r2/delete`, {
     method: "DELETE",
@@ -120,7 +120,7 @@ export async function deleteFromR2(fileUrlOrKey, location = "Product") {
   return response.json();
 }
 
-export function extractDocKey(rawInput) {
+function extractDocKey(rawInput) {
   if (!rawInput) return null;
   const str = Array.isArray(rawInput) ? rawInput.join("/") : String(rawInput);
   if (!str.trim()) return null;
@@ -155,9 +155,19 @@ export function extractDocKey(rawInput) {
   return clean || null;
 }
 
-export const uploadProductImage = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Product", customFileName, shouldCompress);
-export const uploadCompanyLogo = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Company", customFileName, shouldCompress);
-export const uploadDocument = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Docs", customFileName, shouldCompress);
-export const uploadVoucherDocument = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Voucher", customFileName, shouldCompress);
+const uploadProductImage = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Product", customFileName, shouldCompress);
+const uploadCompanyLogo = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Company", customFileName, shouldCompress);
+const uploadDocument = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Docs", customFileName, shouldCompress);
+const uploadVoucherDocument = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Voucher", customFileName, shouldCompress);
 
-export default uploadToR2;
+uploadToR2.uploadToR2 = uploadToR2;
+uploadToR2.uploadDirectBufferToR2 = uploadDirectBufferToR2;
+uploadToR2.getDocumentStream = getDocumentStream;
+uploadToR2.deleteFromR2 = deleteFromR2;
+uploadToR2.extractDocKey = extractDocKey;
+uploadToR2.uploadProductImage = uploadProductImage;
+uploadToR2.uploadCompanyLogo = uploadCompanyLogo;
+uploadToR2.uploadDocument = uploadDocument;
+uploadToR2.uploadVoucherDocument = uploadVoucherDocument;
+
+module.exports = uploadToR2;

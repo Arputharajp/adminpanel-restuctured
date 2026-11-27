@@ -12,10 +12,10 @@
  * ============================================================================
  */
 
-import express from "express";
-import authMiddleware from "../middleware/authMiddleware.js";
-import { emailAttachmentUpload } from "../middleware/uploadMiddleware.js";
-import { sendEmail, verifySmtp } from "../utils/emailHelper.js";
+const express = require("express");
+const authMiddleware = require("../middleware/authMiddleware");
+const { emailAttachmentUpload } = require("../middleware/uploadMiddleware");
+const { sendEmail, verifySmtp } = require("../utils/emailHelper");
 
 const router = express.Router();
 
@@ -98,4 +98,4 @@ router.post("/send", authMiddleware, emailAttachmentUpload, async (req, res) => 
     }
 });
 
-export default router;
+module.exports = router;

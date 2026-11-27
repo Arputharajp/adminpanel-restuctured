@@ -1,7 +1,7 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
-export const ITEM_STATUS = Object.freeze({
+const ITEM_STATUS = Object.freeze({
     ACTIVE: "active",
     INACTIVE: "inactive"
 });
@@ -35,5 +35,5 @@ const Item = sequelize.define(
     }
 );
 
-export { Item };
-export default Item;
+Item.ITEM_STATUS = ITEM_STATUS;
+module.exports = Item;

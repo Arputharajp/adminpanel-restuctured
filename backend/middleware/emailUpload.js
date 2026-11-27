@@ -9,7 +9,7 @@
  * ============================================================================
  */
 
-import multer from "multer";
+const multer = require("multer");
 
 // Configure in-memory storage buffer
 const storage = multer.memoryStorage();
@@ -23,4 +23,4 @@ const upload = multer({
     },
 });
 
-export default upload;
+module.exports = upload;

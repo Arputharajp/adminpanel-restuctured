@@ -1,5 +1,5 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
 const Notification = sequelize.define(
     "notification",
@@ -26,5 +26,4 @@ const Notification = sequelize.define(
     }
 );
 
-export { Notification };
-export default Notification;
+module.exports = Notification;

@@ -15,15 +15,16 @@
  * ============================================================================
  */
 
-import express from "express";
-import sequelize from "../config/database.js";
-import authMiddleware from "../middleware/authMiddleware.js";
-import { Document, DOCUMENT_TYPE, DOCUMENT_STATUS } from "../models/Document.js";
-import { notifyAdmins } from "../utils/notificationHelper.js";
-import {
+const express = require("express");
+const sequelize = require("../config/database");
+const authMiddleware = require("../middleware/authMiddleware");
+const Document = require("../models/Document");
+const { DOCUMENT_TYPE, DOCUMENT_STATUS } = Document;
+const { notifyAdmins } = require("../utils/notificationHelper");
+const {
     getFinancialYearDateRange,
     isDateInFinancialYear
-} from "../utils/helper.js";
+} = require("../utils/helper");
 
 const router = express.Router();
 
@@ -857,4 +858,4 @@ router.delete("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-export default router;
+module.exports = router;

@@ -17,13 +17,14 @@
  * ============================================================================
  */
 
-import express from "express";
-import { Op } from "sequelize";
-import { Company } from "../models/Company.js";
-import { User } from "../models/User.js";
-import { uploadCompanyLogo } from "../utils/r2Helper.js";
-import authMiddleware, { adminOnly } from "../middleware/authMiddleware.js";
-import { companyLogoUpload } from "../middleware/uploadMiddleware.js";
+const express = require("express");
+const { Op } = require("sequelize");
+const Company = require("../models/Company");
+const User = require("../models/User");
+const { uploadCompanyLogo } = require("../utils/r2Helper");
+const authMiddleware = require("../middleware/authMiddleware");
+const { adminOnly } = authMiddleware;
+const { companyLogoUpload } = require("../middleware/uploadMiddleware");
 
 const router = express.Router();
 
@@ -383,4 +384,4 @@ router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-export default router;
+module.exports = router;

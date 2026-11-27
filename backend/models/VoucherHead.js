@@ -1,5 +1,5 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
 const VoucherHead = sequelize.define(
   "VoucherHead",
@@ -45,5 +45,4 @@ const VoucherHead = sequelize.define(
   }
 );
 
-export { VoucherHead };
-export default VoucherHead;
+module.exports = VoucherHead;

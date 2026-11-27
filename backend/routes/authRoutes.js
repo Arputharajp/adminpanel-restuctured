@@ -14,14 +14,14 @@
  * ============================================================================
  */
 
-import express from "express";
-import crypto from "crypto";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import { Op } from "sequelize";
-import { User } from "../models/User.js";
-import { sendEmail } from "../utils/emailHelper.js";
-import authMiddleware from "../middleware/authMiddleware.js";
+const express = require("express");
+const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const { Op } = require("sequelize");
+const User = require("../models/User");
+const { sendEmail } = require("../utils/emailHelper");
+const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -500,4 +500,4 @@ router.put("/change-password", authMiddleware, async (req, res) => {
     }
 });
 
-export default router;
+module.exports = router;

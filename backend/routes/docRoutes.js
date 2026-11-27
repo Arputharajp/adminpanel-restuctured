@@ -12,12 +12,12 @@
  * ============================================================================
  */
 
-import express from "express";
-import jwt from "jsonwebtoken";
-import { randomUUID } from "crypto";
-import authMiddleware from "../middleware/authMiddleware.js";
-import { getDocumentStream, extractDocKey } from "../utils/r2Helper.js";
-import configService from "../utils/configHelper.js";
+const express = require("express");
+const jwt = require("jsonwebtoken");
+const { randomUUID } = require("crypto");
+const authMiddleware = require("../middleware/authMiddleware");
+const { getDocumentStream, extractDocKey } = require("../utils/r2Helper");
+const configService = require("../utils/configHelper");
 
 const router = express.Router();
 
@@ -157,7 +157,7 @@ function renderAccessDeniedHtml(reason = "") {
 </html>`;
 }
 
-export function validateWebsiteAccess(req, requestedKey = "") {
+function validateWebsiteAccess(req, requestedKey = "") {
     const secret = (typeof configService?.get === "function" ? configService.get("JWT_SECRET") : null) || process.env.JWT_SECRET;
     const ticketId = String(req.query?.ticket || "").trim();
 
@@ -336,7 +336,7 @@ async function streamPrivateDocument(req, res, disposition) {
             const bytes = await doc.stream.transformToByteArray();
             return res.send(Buffer.from(bytes));
         } else {
-            const { Readable } = await import("stream");
+            const { Readable } = require("stream");
             return Readable.fromWeb(doc.stream).pipe(res);
         }
     } catch (error) {
@@ -404,4 +404,5 @@ router.get("/download", (req, res) => streamPrivateDocument(req, res, "attachmen
 router.get("/view/*key", (req, res) => streamPrivateDocument(req, res, "inline"));
 router.get("/download/*key", (req, res) => streamPrivateDocument(req, res, "attachment"));
 
-export default router;
+router.validateWebsiteAccess = validateWebsiteAccess;
+module.exports = router;

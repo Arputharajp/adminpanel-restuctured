@@ -1,7 +1,7 @@
-import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
 
-export const CATEGORY_STATUS = Object.freeze({
+const CATEGORY_STATUS = Object.freeze({
     ACTIVE: "active",
     INACTIVE: "inactive"
 });
@@ -25,5 +25,5 @@ const Category = sequelize.define(
     }
 );
 
-export { Category };
-export default Category;
+Category.CATEGORY_STATUS = CATEGORY_STATUS;
+module.exports = Category;
