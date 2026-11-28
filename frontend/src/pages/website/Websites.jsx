@@ -244,12 +244,12 @@ export default function Websites() {
           </p>
         </div>
 
-        {/* Card 2: Inactive Sites */}
+        {/* Card 2: Site Undermaintance */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
-                Inactive Sites
+                Site Undermaintance
               </p>
               <h3 className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
                 {metrics.inactiveSites} Sites
@@ -260,7 +260,7 @@ export default function Websites() {
             </div>
           </div>
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Temporarily paused or inactive
+            Temporarily paused or Under Maintance
           </p>
         </div>
 

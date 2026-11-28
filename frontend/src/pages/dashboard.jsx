@@ -370,10 +370,10 @@ export default function Dashboard() {
     const outOfStockCount = products.filter((p) => p.stock === 'Out of Stock').length;
     const stock = products.length
       ? [
-          { label: 'In Stock', value: Math.round((inStockCount / products.length) * 100), color: '#16a34a' },
-          { label: 'Low Stock (<=10)', value: Math.round((lowStockCount / products.length) * 100), color: '#f59e0b' },
-          { label: 'Out of Stock', value: Math.round((outOfStockCount / products.length) * 100), color: '#ef4444' },
-        ]
+        { label: 'In Stock', value: Math.round((inStockCount / products.length) * 100), color: '#16a34a' },
+        { label: 'Low Stock (<=10)', value: Math.round((lowStockCount / products.length) * 100), color: '#f59e0b' },
+        { label: 'Out of Stock', value: Math.round((outOfStockCount / products.length) * 100), color: '#ef4444' },
+      ]
       : [];
 
     const warehouses = rawCats.slice(0, 4).map((c) => {
@@ -798,278 +798,277 @@ export default function Dashboard() {
       {dashboardSections.includes('welcome') && (
 
 
-      <section className="min-w-0 overflow-hidden rounded-xl bg-gradient-to-br from-brand-600 to-brand-800 p-4 text-white shadow-sm sm:p-5 lg:p-6 dark:from-brand-700 dark:to-brand-900">
-        <div className="flex min-w-0 flex-col justify-between gap-4 xl:flex-row xl:items-start">
-          <div className="min-w-0 max-w-xl">
-            <h2 className="break-words text-xl font-semibold sm:text-2xl">
-              Welcome back, {currentUser}
-            </h2>
+        <section className="min-w-0 overflow-hidden rounded-xl bg-gradient-to-br from-brand-600 to-brand-800 p-4 text-white shadow-sm sm:p-5 lg:p-6 dark:from-brand-700 dark:to-brand-900">
+          <div className="flex min-w-0 flex-col justify-between gap-4 xl:flex-row xl:items-start">
+            <div className="min-w-0 max-w-xl">
+              <h2 className="break-words text-xl font-semibold sm:text-2xl">
+                Welcome back, {currentUser}
+              </h2>
 
-            <p className="mt-2 break-words text-sm leading-relaxed text-brand-50/90">
-              Here's how your store is performing today.
-              Organic product sales are trending upward. Review low-stock batches and upcoming expiry dates before replenishing inventory.
-            </p>
-          </div>
-
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap items-center">
-            <ExcelExport
-              type="Store-Report"
-              data={filteredProducts}
-              columns={[
-                { header: "Product", key: "name" },
-                { header: "Category", key: "category" },
-                { header: "Sales", key: "sales" },
-                { header: "Revenue (₹)", key: "revenue" },
-                { header: "Profit (₹)", key: "profit" },
-                { header: "Growth %", key: "growth" },
-                { header: "Stock Units", key: "stock" },
-              ]}
-            />
-
-            <button
-              type="button"
-              onClick={handleRefresh}
-              className="btn inline-flex w-full items-center justify-center gap-2 sm:w-auto bg-white !text-slate-800 hover:!bg-slate-100 hover:!text-slate-900 shadow-sm border-0 font-medium active:scale-95 transition-all"
-            >
-              <RefreshCw size={16} aria-hidden="true" className="!text-slate-700" />
-              <span>Refresh Data</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          {[
-            ['Sales Revenue', formatInrCompact(liveMetrics.effectiveRevenue)],
-            ['Total Documents', `${liveState.documents.length} Docs / ${liveState.vouchers.length} Vouchers`],
-            ['Connected Websites', `${liveState.websiteMetrics.activeSites} Active / ${liveState.websiteMetrics.totalWebsites} Total`],
-            ['Date', formattedDate],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="min-w-0 rounded-lg bg-white/10 p-3"
-            >
-              <p className="text-xs text-brand-50/80">{label}</p>
-
-              <p
-                className={`mt-1 break-words font-semibold ${
-                  label === 'Date'
-                    ? 'text-xs sm:text-sm'
-                    : 'text-lg sm:text-xl'
-                }`}
-              >
-                {value}
+              <p className="mt-2 break-words text-sm leading-relaxed text-brand-50/90">
+                Here's how your store is performing today.
+                Organic product sales are trending upward. Review low-stock batches and upcoming expiry dates before replenishing inventory.
               </p>
             </div>
-          ))}
-        </div>
-      </section>
 
-            )}
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap items-center">
+              <ExcelExport
+                type="Store-Report"
+                data={filteredProducts}
+                columns={[
+                  { header: "Product", key: "name" },
+                  { header: "Category", key: "category" },
+                  { header: "Sales", key: "sales" },
+                  { header: "Revenue (₹)", key: "revenue" },
+                  { header: "Profit (₹)", key: "profit" },
+                  { header: "Growth %", key: "growth" },
+                  { header: "Stock Units", key: "stock" },
+                ]}
+              />
 
-{/* ======================================================
-          REVENUE, ORDERS, CUSTOMER HEALTH
-      ====================================================== */}
-      {dashboardSections.includes('sales') && (
-
-
-      <section className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-
-        {/* Revenue */}
-        <div className="card min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">Revenue</h2>
-            <Delta v={liveMetrics.effectiveRevenue > 0 ? 100 : 0} />
-          </div>
-
-          <p className="my-1 break-words text-3xl font-semibold">
-            {formatInrCompact(liveMetrics.effectiveRevenue)}
-          </p>
-
-          <div className="w-full min-w-0 overflow-hidden">
-            <LineChart
-              data={revenueSeries}
-              labels={months}
-              fmt={(value) => `₹${value.toFixed(2)}L`}
-            />
-          </div>
-
-          <div className="mt-3 space-y-2 text-sm">
-            <div className="flex justify-between gap-3">
-              <span className="muted">Voucher IN vs OUT</span>
-              <span className="text-right font-medium">
-                {formatInrCompact(liveMetrics.voucherInTotal)} / {formatInrCompact(liveMetrics.voucherOutTotal)}
-              </span>
-            </div>
-
-            <Bar pct={liveMetrics.voucherInTotal + liveMetrics.voucherOutTotal > 0 ? Math.round((liveMetrics.voucherInTotal / (liveMetrics.voucherInTotal + liveMetrics.voucherOutTotal)) * 100) : 0} />
-
-            <div className="flex justify-between gap-3">
-              <span className="muted">Pending Voucher Balance</span>
-              <span className="font-medium">{formatInrCompact(liveMetrics.voucherPendingBalance)}</span>
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="btn inline-flex w-full items-center justify-center gap-2 sm:w-auto bg-white !text-slate-800 hover:!bg-slate-100 hover:!text-slate-900 shadow-sm border-0 font-medium active:scale-95 transition-all"
+              >
+                <RefreshCw size={16} aria-hidden="true" className="!text-slate-700" />
+                <span>Refresh Data</span>
+              </button>
             </div>
           </div>
-        </div>
 
-        {/* Documents & Vouchers */}
-        <div className="card min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">Documents & Vouchers</h2>
-            <Delta v={liveMetrics.totalRecords > 0 ? 100 : 0} />
-          </div>
-
-          <p className="my-1 break-words text-3xl font-semibold">
-            {liveMetrics.totalRecords.toLocaleString('en-US')}
-          </p>
-
-          <div className="w-full min-w-0 overflow-hidden">
-            <LineChart
-              data={orderSeries}
-              labels={months}
-              color="#0ea5e9"
-              fmt={(value) => value.toLocaleString('en-US')}
-            />
-          </div>
-
-          <div className="mt-3 space-y-2 text-sm">
-            <div className="flex justify-between gap-3">
-              <span className="muted">Sale / Purchase / DC</span>
-              <span className="text-right font-medium">
-                {liveMetrics.saleDocsCount} / {liveMetrics.purchaseDocsCount} / {liveMetrics.dcDocsCount}
-              </span>
-            </div>
-
-            <div className="flex justify-between gap-3">
-              <span className="muted">Total Vouchers</span>
-              <span className="font-medium">{liveState.vouchers.length}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Website & Inventory Health */}
-        <div className="card min-w-0 lg:col-span-2 2xl:col-span-1">
-          <CardHead title="Website & Inventory Health" />
-
-          <p className="muted text-sm leading-relaxed">
-            Managing{' '}
-            <b className="text-slate-900 dark:text-white">{liveState.websiteMetrics.totalWebsites}</b>{' '}
-            websites ({liveState.websiteMetrics.activeSites} active) and{' '}
-            <b className="text-slate-900 dark:text-white">{products.length}</b>{' '}
-            catalog products across{' '}
-            <b className="text-slate-900 dark:text-white">{liveState.companies.length}</b>{' '}
-            companies in real time.
-          </p>
-
-          <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {[
-              ['Active Websites', `${liveState.websiteMetrics.activeSites} / ${liveState.websiteMetrics.totalWebsites}`],
-              ['Companies', liveState.companies.length.toLocaleString('en-US')],
-              ['Stock Health', `${liveMetrics.stockHealthPct}%`],
-              ['Low / Out Stock', `${liveMetrics.lowStockCount} / ${liveMetrics.outOfStockCount}`],
+              ['Sales Revenue', formatInrCompact(liveMetrics.effectiveRevenue)],
+              ['Total Documents', `${liveState.documents.length} Docs / ${liveState.vouchers.length} Vouchers`],
+              ['Connected Websites', `${liveState.websiteMetrics.activeSites} Active / ${liveState.websiteMetrics.totalWebsites} Total`],
+              ['Date', formattedDate],
             ].map(([label, value]) => (
               <div
                 key={label}
-                className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-slate-800"
+                className="min-w-0 rounded-lg bg-white/10 p-3"
               >
-                <p className="muted text-xs">{label}</p>
-                <p className="break-words text-lg font-semibold">
+                <p className="text-xs text-brand-50/80">{label}</p>
+
+                <p
+                  className={`mt-1 break-words font-semibold ${label === 'Date'
+                      ? 'text-xs sm:text-sm'
+                      : 'text-lg sm:text-xl'
+                    }`}
+                >
                   {value}
                 </p>
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-            )}
+      )}
 
-{/* ======================================================
+      {/* ======================================================
+          REVENUE, ORDERS, CUSTOMER HEALTH
+      ====================================================== */}
+      {dashboardSections.includes('sales') && (
+
+
+        <section className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+
+          {/* Revenue */}
+          <div className="card min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold">Revenue</h2>
+              <Delta v={liveMetrics.effectiveRevenue > 0 ? 100 : 0} />
+            </div>
+
+            <p className="my-1 break-words text-3xl font-semibold">
+              {formatInrCompact(liveMetrics.effectiveRevenue)}
+            </p>
+
+            <div className="w-full min-w-0 overflow-hidden">
+              <LineChart
+                data={revenueSeries}
+                labels={months}
+                fmt={(value) => `₹${value.toFixed(2)}L`}
+              />
+            </div>
+
+            <div className="mt-3 space-y-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <span className="muted">Voucher IN vs OUT</span>
+                <span className="text-right font-medium">
+                  {formatInrCompact(liveMetrics.voucherInTotal)} / {formatInrCompact(liveMetrics.voucherOutTotal)}
+                </span>
+              </div>
+
+              <Bar pct={liveMetrics.voucherInTotal + liveMetrics.voucherOutTotal > 0 ? Math.round((liveMetrics.voucherInTotal / (liveMetrics.voucherInTotal + liveMetrics.voucherOutTotal)) * 100) : 0} />
+
+              <div className="flex justify-between gap-3">
+                <span className="muted">Pending Voucher Balance</span>
+                <span className="font-medium">{formatInrCompact(liveMetrics.voucherPendingBalance)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Documents & Vouchers */}
+          <div className="card min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold">Documents & Vouchers</h2>
+              <Delta v={liveMetrics.totalRecords > 0 ? 100 : 0} />
+            </div>
+
+            <p className="my-1 break-words text-3xl font-semibold">
+              {liveMetrics.totalRecords.toLocaleString('en-US')}
+            </p>
+
+            <div className="w-full min-w-0 overflow-hidden">
+              <LineChart
+                data={orderSeries}
+                labels={months}
+                color="#0ea5e9"
+                fmt={(value) => value.toLocaleString('en-US')}
+              />
+            </div>
+
+            <div className="mt-3 space-y-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <span className="muted">Sale / Purchase / DC</span>
+                <span className="text-right font-medium">
+                  {liveMetrics.saleDocsCount} / {liveMetrics.purchaseDocsCount} / {liveMetrics.dcDocsCount}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-3">
+                <span className="muted">Total Vouchers</span>
+                <span className="font-medium">{liveState.vouchers.length}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Website & Inventory Health */}
+          <div className="card min-w-0 lg:col-span-2 2xl:col-span-1">
+            <CardHead title="Website & Inventory Health" />
+
+            <p className="muted text-sm leading-relaxed">
+              Managing{' '}
+              <b className="text-slate-900 dark:text-white">{liveState.websiteMetrics.totalWebsites}</b>{' '}
+              websites ({liveState.websiteMetrics.activeSites} active) and{' '}
+              <b className="text-slate-900 dark:text-white">{products.length}</b>{' '}
+              catalog products across{' '}
+              <b className="text-slate-900 dark:text-white">{liveState.companies.length}</b>{' '}
+              companies in real time.
+            </p>
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {[
+                ['Active Websites', `${liveState.websiteMetrics.activeSites} / ${liveState.websiteMetrics.totalWebsites}`],
+                ['Companies', liveState.companies.length.toLocaleString('en-US')],
+                ['Stock Health', `${liveMetrics.stockHealthPct}%`],
+                ['Low / Out Stock', `${liveMetrics.lowStockCount} / ${liveMetrics.outOfStockCount}`],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-slate-800"
+                >
+                  <p className="muted text-xs">{label}</p>
+                  <p className="break-words text-lg font-semibold">
+                    {value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+      )}
+
+      {/* ======================================================
           KEY PERFORMANCE INDICATORS
       ====================================================== */}
       {dashboardSections.includes('kpis') && (
 
 
-      <section className={`grid min-w-0 grid-cols-1 gap-4 ${dashboardColumns === "single" ? "lg:grid-cols-2" : dashboardColumns === "wide" ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-2 2xl:grid-cols-4"}`}>
-        <Kpi
-          title="Average Sale Value"
-          value={formatInrCompact(liveMetrics.avgDocValue)}
-          delta={liveMetrics.saleDocsCount > 0 ? 100 : 0}
-          rows={[
-            ['Total Sales Docs', String(liveMetrics.saleDocsCount)],
-            ['Purchase Amount', formatInrCompact(liveMetrics.totalPurchaseAmount)],
-          ]}
-        />
+        <section className={`grid min-w-0 grid-cols-1 gap-4 ${dashboardColumns === "single" ? "lg:grid-cols-2" : dashboardColumns === "wide" ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-2 2xl:grid-cols-4"}`}>
+          <Kpi
+            title="Average Sale Value"
+            value={formatInrCompact(liveMetrics.avgDocValue)}
+            delta={liveMetrics.saleDocsCount > 0 ? 100 : 0}
+            rows={[
+              ['Total Sales Docs', String(liveMetrics.saleDocsCount)],
+              ['Purchase Amount', formatInrCompact(liveMetrics.totalPurchaseAmount)],
+            ]}
+          />
 
-        <Kpi
-          title="Vouchers IN Total"
-          value={formatInrCompact(liveMetrics.voucherInTotal)}
-          delta={liveMetrics.voucherInTotal >= liveMetrics.voucherOutTotal ? 100 : -10}
-          rows={[
-            ['Vouchers OUT', formatInrCompact(liveMetrics.voucherOutTotal)],
-            ['Net Balance', formatInrCompact(liveMetrics.voucherInTotal - liveMetrics.voucherOutTotal)],
-          ]}
-        />
+          <Kpi
+            title="Vouchers IN Total"
+            value={formatInrCompact(liveMetrics.voucherInTotal)}
+            delta={liveMetrics.voucherInTotal >= liveMetrics.voucherOutTotal ? 100 : -10}
+            rows={[
+              ['Vouchers OUT', formatInrCompact(liveMetrics.voucherOutTotal)],
+              ['Net Balance', formatInrCompact(liveMetrics.voucherInTotal - liveMetrics.voucherOutTotal)],
+            ]}
+          />
 
-        <Kpi
-          title="Catalog & Categories"
-          value={`${products.length} Items`}
-          delta={liveMetrics.stockHealthPct}
-          rows={[
-            ['Categories', String(liveState.categoriesList.length)],
-            ['In Stock Items', String(liveMetrics.inStockCount)],
-          ]}
-        />
+          <Kpi
+            title="Catalog & Categories"
+            value={`${products.length} Items`}
+            delta={liveMetrics.stockHealthPct}
+            rows={[
+              ['Categories', String(liveState.categoriesList.length)],
+              ['In Stock Items', String(liveMetrics.inStockCount)],
+            ]}
+          />
 
-        <Kpi
-          title="Connected Websites"
-          value={`${liveState.websiteMetrics.activeSites} Active`}
-          delta={liveState.websiteMetrics.totalWebsites > 0 ? 100 : 0}
-          rows={[
-            ['Total Websites', String(liveState.websiteMetrics.totalWebsites)],
-            ['Custom Domains', String(liveState.websiteMetrics.customDomains)],
-          ]}
-        />
-      </section>
+          <Kpi
+            title="Connected Websites"
+            value={`${liveState.websiteMetrics.activeSites} Active`}
+            delta={liveState.websiteMetrics.totalWebsites > 0 ? 100 : 0}
+            rows={[
+              ['Total Websites', String(liveState.websiteMetrics.totalWebsites)],
+              ['Custom Domains', String(liveState.websiteMetrics.customDomains)],
+            ]}
+          />
+        </section>
 
-            )}
+      )}
 
-{/* ======================================================
+      {/* ======================================================
           SALES PERFORMANCE ANALYTICS
       ====================================================== */}
       {dashboardSections.includes('performance') && (
 
 
-      <section className="card min-w-0">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold">Organic sales performance</h2>
-            <p className="muted mt-1 text-sm">Track monthly organic product sales and order volume</p>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="muted">Period</span>
-            <select className="input w-auto py-1.5" value={chartPeriod} onChange={(event) => setChartPeriod(event.target.value)} aria-label="Sales chart period">
-              <option value="6">Last 6 months</option>
-              <option value="12">Last 12 months</option>
-            </select>
-          </label>
-        </div>
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <div className="min-w-0">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div><p className="muted text-xs">Sales revenue trend</p><p className="mt-1 text-xl font-semibold">{formatInrCompact(liveMetrics.effectiveRevenue)}</p></div>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">Monthly</span>
+        <section className="card min-w-0">
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold">Organic sales performance</h2>
+              <p className="muted mt-1 text-sm">Track monthly organic product sales and order volume</p>
             </div>
-            <LineChart data={chartRevenue} labels={chartMonths} height={180} color="#16a34a" fmt={(value) => `₹${value.toFixed(2)}L`} showAxis />
+            <label className="flex items-center gap-2 text-sm">
+              <span className="muted">Period</span>
+              <select className="input w-auto py-1.5" value={chartPeriod} onChange={(event) => setChartPeriod(event.target.value)} aria-label="Sales chart period">
+                <option value="6">Last 6 months</option>
+                <option value="12">Last 12 months</option>
+              </select>
+            </label>
           </div>
-          <div className="min-w-0 border-t border-slate-100 pt-5 dark:border-slate-800 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div><p className="muted text-xs">Documents & Vouchers Volume</p><p className="mt-1 text-xl font-semibold">{liveMetrics.totalRecords.toLocaleString('en-US')}</p></div>
-              <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 dark:bg-sky-500/10 dark:text-sky-400">Records</span>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <div className="min-w-0">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div><p className="muted text-xs">Sales revenue trend</p><p className="mt-1 text-xl font-semibold">{formatInrCompact(liveMetrics.effectiveRevenue)}</p></div>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">Monthly</span>
+              </div>
+              <LineChart data={chartRevenue} labels={chartMonths} height={180} color="#16a34a" fmt={(value) => `₹${value.toFixed(2)}L`} showAxis />
             </div>
-            <BarChart data={chartPeriod === '6' ? orderSeries.slice(-6) : orderSeries} labels={chartMonths} height={180} color="#0ea5e9" fmt={(value) => value.toLocaleString('en-US')} />
+            <div className="min-w-0 border-t border-slate-100 pt-5 dark:border-slate-800 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div><p className="muted text-xs">Documents & Vouchers Volume</p><p className="mt-1 text-xl font-semibold">{liveMetrics.totalRecords.toLocaleString('en-US')}</p></div>
+                <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 dark:bg-sky-500/10 dark:text-sky-400">Records</span>
+              </div>
+              <BarChart data={chartPeriod === '6' ? orderSeries.slice(-6) : orderSeries} labels={chartMonths} height={180} color="#0ea5e9" fmt={(value) => value.toLocaleString('en-US')} />
+            </div>
           </div>
-        </div>
-        {showDashboardTips && <p className="muted mt-4 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">Tip: Hover or keyboard-focus a chart point/bar to inspect its exact value. Select a period to compare recent performance.</p>}
-      </section>
+          {showDashboardTips && <p className="muted mt-4 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">Tip: Hover or keyboard-focus a chart point/bar to inspect its exact value. Select a period to compare recent performance.</p>}
+        </section>
       )}
 
       {/* CUSTOM CHARTS CREATED BY THE ADMIN */}
@@ -1085,582 +1084,579 @@ export default function Dashboard() {
         </section>
       )}
 
-{/* ======================================================
+      {/* ======================================================
           TOP PERFORMING PRODUCTS
       ====================================================== */}
       {dashboardSections.includes('products') && (
 
 
-      <section className="card min-w-0 overflow-hidden p-0">
-        <div className="flex flex-col gap-3 p-4 sm:p-5 xl:flex-row xl:items-center xl:justify-between">
-          <h2 className="text-base font-semibold">
-            Top-Selling Organic Products
-          </h2>
+        <section className="card min-w-0 overflow-hidden p-0">
+          <div className="flex flex-col gap-3 p-4 sm:p-5 xl:flex-row xl:items-center xl:justify-between">
+            <h2 className="text-base font-semibold">
+              Top-Selling Organic Products
+            </h2>
 
-          <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:w-auto">
+            <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:w-auto">
 
-            {/* Product search */}
-            <label className="relative block w-full min-w-0 sm:w-48">
-              <span className="sr-only">Search products</span>
+              {/* Product search */}
+              <label className="relative block w-full min-w-0 sm:w-48">
+                <span className="sr-only">Search products</span>
 
-              <Search
-                size={16}
-                className="muted absolute left-3 top-1/2 -translate-y-1/2"
-                aria-hidden="true"
-              />
+                <Search
+                  size={16}
+                  className="muted absolute left-3 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
 
-              <input
-                className="input w-full pl-9"
-                placeholder="Search products"
-                value={searchQuery}
-                onChange={(event) => {
-                  setSearchQuery(event.target.value);
-                  setCurrentPage(1);
-                }}
-              />
-            </label>
+                <input
+                  className="input w-full pl-9"
+                  placeholder="Search products"
+                  value={searchQuery}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </label>
 
-            {/* Category filter */}
-            <label className="block w-full min-w-0 sm:w-auto">
-              <span className="sr-only">Filter by category</span>
+              {/* Category filter */}
+              <label className="block w-full min-w-0 sm:w-auto">
+                <span className="sr-only">Filter by category</span>
 
-              <select
-                className="input w-full sm:w-auto"
-                value={selectedCategory}
-                onChange={(event) => {
-                  setSelectedCategory(event.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                {categoryOptions.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <a
-              href="#/reports/sales-and-ecommerce/product-performance"
-              className="py-2 text-sm font-medium text-brand-600 hover:underline"
-            >
-              View all
-            </a>
-          </div>
-        </div>
-
-        {/* Horizontal scrolling keeps table columns readable on phones. */}
-        <div className="w-full min-w-0 overflow-x-auto">
-          <table className="w-full min-w-[760px] border-t border-slate-200 dark:border-slate-800">
-            <thead className="bg-slate-50 dark:bg-slate-800/50">
-              <tr>
-                {[
-                  'S.No',
-                  'Product',
-                  'Category',
-                  'Sales',
-                  'Revenue',
-                  'Profit',
-                  'Growth',
-                  'Stock',
-                ].map((heading) => (
-                  <th key={heading} scope="col" className={`th ${heading === 'S.No' ? 'w-14' : ''}`}>
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {visibleProducts.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={8}
-                    className="muted p-8 text-center text-sm"
-                  >
-                    {!products.length
-                      ? "No products recorded yet"
-                      : "No products match your filters"}
-                  </td>
-                </tr>
-              )}
-
-              {visibleProducts.map((product, index) => (
-                <tr
-                  key={product.name}
-                  className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                <select
+                  className="input w-full sm:w-auto"
+                  value={selectedCategory}
+                  onChange={(event) => {
+                    setSelectedCategory(event.target.value);
+                    setCurrentPage(1);
+                  }}
                 >
-                  <td className="td font-medium text-slate-500 dark:text-slate-400">
-                    {index + 1}
-                  </td>
-                  <td className="td">
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-white"
-                        style={{ background: product.color }}
-                      >
-                        {product.name[0]}
-                      </span>
+                  {categoryOptions.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-                      <div className="min-w-0">
-                        <p className="font-medium">{product.name}</p>
-
-                        <p className="muted flex items-center gap-1 text-xs">
-                          <Star
-                            size={12}
-                            className="fill-amber-400 text-amber-400"
-                            aria-hidden="true"
-                          />
-
-                          {product.rating} ({product.reviews})
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="td">{product.category}</td>
-
-                  <td className="td">
-                    {product.sales.toLocaleString('en-US')}
-                  </td>
-
-                  <td className="td font-medium">
-                    {product.revenue}
-                  </td>
-
-                  <td className="td">{product.profit}</td>
-
-                  <td className="td">
-                    <Delta v={product.growth} />
-                  </td>
-
-                  <td className="td">
-                    <span
-                      className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
-                        STOCK_STATUS_STYLES[product.stock]
-                      }`}
-                    >
-                      {product.stock}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        <div className="border-t border-slate-200 dark:border-slate-800">
-          <Pagination
-            currentPage={safePage}
-            totalItems={filteredProducts.length}
-            pageSize={PRODUCTS_PER_PAGE}
-            onPageChange={setCurrentPage}
-            itemLabel="products"
-          />
-        </div>
-      </section>
-
-            )}
-
-{/* ======================================================
-          CATEGORY REVENUE AND STOCK OVERVIEW
-      ====================================================== */}
-      {dashboardSections.includes('categories') && (
-
-
-      <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="card min-w-0 overflow-hidden xl:col-span-2">
-          <CardHead
-            title="Organic Category Sales"
-            sub="Share of sales by product category"
-          />
-
-          <div className="mt-2 w-full min-w-0">
-            <Donut
-              items={categories}
-              centerLabel="Total share"
-            />
-          </div>
-        </div>
-
-        <div className="card min-w-0">
-          <CardHead
-            title="Organic Inventory Health"
-            sub="Stock, reorder levels and expiry risk"
-          />
-
-          {/* Stock distribution bar */}
-          {stock.length > 0 ? (
-            <>
-              <div className="mt-4 flex h-4 overflow-hidden rounded-full">
-                {stock.map((stockItem, index) => (
-                  <div
-                    key={stockItem.label}
-                    title={`${stockItem.label}: ${stockItem.value}%`}
-                    style={{
-                      width: `${stockItem.value}%`,
-                      background: stockItem.color,
-                      opacity:
-                        highlightedStockIndex === null ||
-                        highlightedStockIndex === index
-                          ? 1
-                          : 0.4,
-                    }}
-                    onMouseEnter={() => setHighlightedStockIndex(index)}
-                    onMouseLeave={() => setHighlightedStockIndex(null)}
-                  />
-                ))}
-              </div>
-
-              {/* Stock legend */}
-              <ul className="mt-4 space-y-3 text-sm">
-                {stock.map((stockItem, index) => (
-                  <li
-                    key={stockItem.label}
-                    className="flex justify-between gap-3"
-                    onMouseEnter={() => setHighlightedStockIndex(index)}
-                    onMouseLeave={() => setHighlightedStockIndex(null)}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ background: stockItem.color }}
-                      />
-                      <span>{stockItem.label}</span>
-                    </span>
-
-                    <b>{stockItem.value}%</b>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="mt-4 py-4 text-center text-sm text-slate-500">
-              No inventory stock recorded yet
-            </p>
-          )}
-
-          {/* Warehouse inventory health */}
-          {warehouses.length > 0 ? (
-            <ul className="mt-4 space-y-4 border-t border-slate-200 pt-4 text-sm dark:border-slate-800">
-              {warehouses.map(([warehouseName, healthPercentage]) => (
-                <li key={warehouseName}>
-                  <div className="mb-1 flex items-start justify-between gap-3">
-                    <span className="min-w-0">{warehouseName}</span>
-
-                    <span className="muted shrink-0">
-                      {healthPercentage}% healthy
-                    </span>
-                  </div>
-
-                  <Bar pct={healthPercentage} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-4 border-t border-slate-200 pt-4 text-center text-sm text-slate-500 dark:border-slate-800">
-              No warehouse locations recorded yet
-            </p>
-          )}
-        </div>
-      </section>
-
-            )}
-
-{/* ======================================================
-          ADVERTISING PERFORMANCE
-      ====================================================== */}
-      {dashboardSections.includes('marketing') && (
-
-
-      <section className={`grid min-w-0 grid-cols-1 gap-4 ${dashboardColumns === "single" ? "lg:grid-cols-2" : dashboardColumns === "wide" ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-2 2xl:grid-cols-4"}`}>
-        {ads.map((campaign) => (
-          <div key={campaign.name} className="card min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="min-w-0 break-words text-sm font-semibold">
-                {campaign.name}
-              </h2>
-
-              <span className="shrink-0 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">
-                {campaign.roi} ROI
-              </span>
+              <a
+                href="#/reports/sales-and-ecommerce/product-performance"
+                className="py-2 text-sm font-medium text-brand-600 hover:underline"
+              >
+                View all
+              </a>
             </div>
-
-            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-              {[
-                ['Revenue', campaign.revenue],
-                ['Budget', campaign.budget],
-                ['Conversion', campaign.conv],
-                ['CAC', campaign.cac],
-              ].map(([label, value]) => (
-                <div key={label} className="min-w-0">
-                  <dt className="muted text-xs">{label}</dt>
-                  <dd className="break-words font-semibold">{value}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
-        ))}
-      </section>
 
-            )}
-
-{/* ======================================================
-          MARKETING CHANNELS AND ORDER STATUS
-      ====================================================== */}
-      {dashboardSections.includes('channels') && (
-
-
-      <section className="grid min-w-0 grid-cols-1 gap-4 2xl:grid-cols-3">
-        <div className="card min-w-0 overflow-hidden 2xl:col-span-2">
-          <CardHead
-            title="Connected Websites"
-            sub="Live storefront domains, status & configuration counts"
-          />
-
-          <div className="mt-3 w-full min-w-0 overflow-x-auto">
-            <table className="w-full min-w-[560px]">
-              <thead>
+          {/* Horizontal scrolling keeps table columns readable on phones. */}
+          <div className="w-full min-w-0 overflow-x-auto">
+            <table className="w-full min-w-[760px] border-t border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50 dark:bg-slate-800/50">
                 <tr>
-                  <th scope="col" className="th w-14">S.No</th>
-                  <th scope="col" className="th">Website</th>
-
-                  {channelCols.map((column) => (
-                    <th key={column} scope="col" className="th">
-                      {column}
+                  {[
+                    'S.No',
+                    'Product',
+                    'Category',
+                    'Sales',
+                    'Revenue',
+                    'Profit',
+                    'Growth',
+                    'Stock',
+                  ].map((heading) => (
+                    <th key={heading} scope="col" className={`th ${heading === 'S.No' ? 'w-14' : ''}`}>
+                      {heading}
                     </th>
                   ))}
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {channels.length === 0 ? (
+                {visibleProducts.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="muted p-6 text-center text-sm">
-                      No websites connected yet
+                    <td
+                      colSpan={8}
+                      className="muted p-8 text-center text-sm"
+                    >
+                      {!products.length
+                        ? "No products recorded yet"
+                        : "No products match your filters"}
                     </td>
                   </tr>
-                ) : channels.map((channel, index) => (
-                  <tr key={channel.id || channel.name}>
+                )}
+
+                {visibleProducts.map((product, index) => (
+                  <tr
+                    key={product.name}
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                  >
                     <td className="td font-medium text-slate-500 dark:text-slate-400">
                       {index + 1}
                     </td>
-                    <th
-                      scope="row"
-                      className="td text-left font-medium"
-                    >
-                      {channel.name}
-                    </th>
+                    <td className="td">
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-white"
+                          style={{ background: product.color }}
+                        >
+                          {product.name[0]}
+                        </span>
 
-                    {channel.scores.map((score, metricIndex) => (
-                      <td
-                        key={metricIndex}
-                        className={`td ${
-                          metricIndex === 1 && score === 'ACTIVE'
-                            ? 'font-semibold text-brand-600'
-                            : ''
-                        }`}
+                        <div className="min-w-0">
+                          <p className="font-medium">{product.name}</p>
+
+                          <p className="muted flex items-center gap-1 text-xs">
+                            <Star
+                              size={12}
+                              className="fill-amber-400 text-amber-400"
+                              aria-hidden="true"
+                            />
+
+                            {product.rating} ({product.reviews})
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="td">{product.category}</td>
+
+                    <td className="td">
+                      {product.sales.toLocaleString('en-US')}
+                    </td>
+
+                    <td className="td font-medium">
+                      {product.revenue}
+                    </td>
+
+                    <td className="td">{product.profit}</td>
+
+                    <td className="td">
+                      <Delta v={product.growth} />
+                    </td>
+
+                    <td className="td">
+                      <span
+                        className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STOCK_STATUS_STYLES[product.stock]
+                          }`}
                       >
-                        {score}
-                      </td>
-                    ))}
+                        {product.stock}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              ['Total Websites', liveState.websiteMetrics.totalWebsites],
-              ['Active Sites', liveState.websiteMetrics.activeSites],
-              ['Inactive Sites', liveState.websiteMetrics.inactiveSites],
-              ['Custom Domains', liveState.websiteMetrics.customDomains],
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-slate-800"
-              >
-                <p className="muted text-xs">{label}</p>
-                <p className="break-words font-semibold">{value}</p>
-              </div>
-            ))}
+          {/* Pagination */}
+          <div className="border-t border-slate-200 dark:border-slate-800">
+            <Pagination
+              currentPage={safePage}
+              totalItems={filteredProducts.length}
+              pageSize={PRODUCTS_PER_PAGE}
+              onPageChange={setCurrentPage}
+              itemLabel="products"
+            />
           </div>
-        </div>
+        </section>
 
-        {/* Order status */}
-        <div className="card min-w-0">
-          <CardHead title="Order Status" />
+      )}
 
-          <ul className="mt-3 space-y-4 text-sm">
-            {orderStatus.map((order) => (
-              <li key={order.label}>
-                <div className="mb-1 flex items-center justify-between gap-3">
-                  <span className="min-w-0">
-                    {order.label} · {order.pct}%
-                  </span>
+      {/* ======================================================
+          CATEGORY REVENUE AND STOCK OVERVIEW
+      ====================================================== */}
+      {dashboardSections.includes('categories') && (
 
-                  <b className="shrink-0">
-                    {order.count.toLocaleString('en-US')}
-                  </b>
+
+        <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3">
+          <div className="card min-w-0 overflow-hidden xl:col-span-2">
+            <CardHead
+              title="Organic Category Sales"
+              sub="Share of sales by product category"
+            />
+
+            <div className="mt-2 w-full min-w-0">
+              <Donut
+                items={categories}
+                centerLabel="Total share"
+              />
+            </div>
+          </div>
+
+          <div className="card min-w-0">
+            <CardHead
+              title="Organic Inventory Health"
+              sub="Stock, reorder levels and expiry risk"
+            />
+
+            {/* Stock distribution bar */}
+            {stock.length > 0 ? (
+              <>
+                <div className="mt-4 flex h-4 overflow-hidden rounded-full">
+                  {stock.map((stockItem, index) => (
+                    <div
+                      key={stockItem.label}
+                      title={`${stockItem.label}: ${stockItem.value}%`}
+                      style={{
+                        width: `${stockItem.value}%`,
+                        background: stockItem.color,
+                        opacity:
+                          highlightedStockIndex === null ||
+                            highlightedStockIndex === index
+                            ? 1
+                            : 0.4,
+                      }}
+                      onMouseEnter={() => setHighlightedStockIndex(index)}
+                      onMouseLeave={() => setHighlightedStockIndex(null)}
+                    />
+                  ))}
                 </div>
 
-                <Bar pct={order.pct} color={order.color} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+                {/* Stock legend */}
+                <ul className="mt-4 space-y-3 text-sm">
+                  {stock.map((stockItem, index) => (
+                    <li
+                      key={stockItem.label}
+                      className="flex justify-between gap-3"
+                      onMouseEnter={() => setHighlightedStockIndex(index)}
+                      onMouseLeave={() => setHighlightedStockIndex(null)}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: stockItem.color }}
+                        />
+                        <span>{stockItem.label}</span>
+                      </span>
 
+                      <b>{stockItem.value}%</b>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="mt-4 py-4 text-center text-sm text-slate-500">
+                No inventory stock recorded yet
+              </p>
             )}
 
-{/* ======================================================
+            {/* Warehouse inventory health */}
+            {warehouses.length > 0 ? (
+              <ul className="mt-4 space-y-4 border-t border-slate-200 pt-4 text-sm dark:border-slate-800">
+                {warehouses.map(([warehouseName, healthPercentage]) => (
+                  <li key={warehouseName}>
+                    <div className="mb-1 flex items-start justify-between gap-3">
+                      <span className="min-w-0">{warehouseName}</span>
+
+                      <span className="muted shrink-0">
+                        {healthPercentage}% healthy
+                      </span>
+                    </div>
+
+                    <Bar pct={healthPercentage} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 border-t border-slate-200 pt-4 text-center text-sm text-slate-500 dark:border-slate-800">
+                No warehouse locations recorded yet
+              </p>
+            )}
+          </div>
+        </section>
+
+      )}
+
+      {/* ======================================================
+          ADVERTISING PERFORMANCE
+      ====================================================== */}
+      {dashboardSections.includes('marketing') && (
+
+
+        <section className={`grid min-w-0 grid-cols-1 gap-4 ${dashboardColumns === "single" ? "lg:grid-cols-2" : dashboardColumns === "wide" ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-2 2xl:grid-cols-4"}`}>
+          {ads.map((campaign) => (
+            <div key={campaign.name} className="card min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="min-w-0 break-words text-sm font-semibold">
+                  {campaign.name}
+                </h2>
+
+                <span className="shrink-0 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">
+                  {campaign.roi} ROI
+                </span>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                {[
+                  ['Revenue', campaign.revenue],
+                  ['Budget', campaign.budget],
+                  ['Conversion', campaign.conv],
+                  ['CAC', campaign.cac],
+                ].map(([label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="muted text-xs">{label}</dt>
+                    <dd className="break-words font-semibold">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </section>
+
+      )}
+
+      {/* ======================================================
+          MARKETING CHANNELS AND ORDER STATUS
+      ====================================================== */}
+      {dashboardSections.includes('channels') && (
+
+
+        <section className="grid min-w-0 grid-cols-1 gap-4 2xl:grid-cols-3">
+          <div className="card min-w-0 overflow-hidden 2xl:col-span-2">
+            <CardHead
+              title="Connected Websites"
+              sub="Live storefront domains, status & configuration counts"
+            />
+
+            <div className="mt-3 w-full min-w-0 overflow-x-auto">
+              <table className="w-full min-w-[560px]">
+                <thead>
+                  <tr>
+                    <th scope="col" className="th w-14">S.No</th>
+                    <th scope="col" className="th">Website</th>
+
+                    {channelCols.map((column) => (
+                      <th key={column} scope="col" className="th">
+                        {column}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {channels.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="muted p-6 text-center text-sm">
+                        No websites connected yet
+                      </td>
+                    </tr>
+                  ) : channels.map((channel, index) => (
+                    <tr key={channel.id || channel.name}>
+                      <td className="td font-medium text-slate-500 dark:text-slate-400">
+                        {index + 1}
+                      </td>
+                      <th
+                        scope="row"
+                        className="td text-left font-medium"
+                      >
+                        {channel.name}
+                      </th>
+
+                      {channel.scores.map((score, metricIndex) => (
+                        <td
+                          key={metricIndex}
+                          className={`td ${metricIndex === 1 && score === 'ACTIVE'
+                              ? 'font-semibold text-brand-600'
+                              : ''
+                            }`}
+                        >
+                          {score}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                ['Total Websites', liveState.websiteMetrics.totalWebsites],
+                ['Active Sites', liveState.websiteMetrics.activeSites],
+                ['Site Undermaintance', liveState.websiteMetrics.inactiveSites],
+                ['Custom Domains', liveState.websiteMetrics.customDomains],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-slate-800"
+                >
+                  <p className="muted text-xs">{label}</p>
+                  <p className="break-words font-semibold">{value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Order status */}
+          <div className="card min-w-0">
+            <CardHead title="Order Status" />
+
+            <ul className="mt-3 space-y-4 text-sm">
+              {orderStatus.map((order) => (
+                <li key={order.label}>
+                  <div className="mb-1 flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      {order.label} · {order.pct}%
+                    </span>
+
+                    <b className="shrink-0">
+                      {order.count.toLocaleString('en-US')}
+                    </b>
+                  </div>
+
+                  <Bar pct={order.pct} color={order.color} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+      )}
+
+      {/* ======================================================
           PAYMENT, REFUNDS AND RETURNS
       ====================================================== */}
       {dashboardSections.includes('payments') && (
 
 
-      <section className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+        <section className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
 
-        {/* Payment analytics */}
-        <div className="card min-w-0">
-          <CardHead
-            title="Recent Payment Transactions"
-            sub={`${payments.length} recent Stripe transactions`}
-          />
+          {/* Payment analytics */}
+          <div className="card min-w-0">
+            <CardHead
+              title="Recent Payment Transactions"
+              sub={`${payments.length} recent Stripe transactions`}
+            />
 
-          {payments.length === 0 ? (
-            <p className="muted mt-6 text-center text-sm">No payment transactions recorded yet</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
-              {payments.map(([paymentType, description, status], idx) => (
-                <li
-                  key={`${paymentType}-${idx}`}
-                  className="flex items-start justify-between gap-3 py-3 text-sm"
-                >
-                  <div className="min-w-0">
-                    <p className="break-words font-medium">
-                      {paymentType}
-                    </p>
-                    <p className="muted mt-1 text-xs">
-                      {description}
-                    </p>
+            {payments.length === 0 ? (
+              <p className="muted mt-6 text-center text-sm">No payment transactions recorded yet</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
+                {payments.map(([paymentType, description, status], idx) => (
+                  <li
+                    key={`${paymentType}-${idx}`}
+                    className="flex items-start justify-between gap-3 py-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="break-words font-medium">
+                        {paymentType}
+                      </p>
+                      <p className="muted mt-1 text-xs">
+                        {description}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`shrink-0 text-xs ${status === 'Live'
+                          ? 'font-semibold text-brand-600'
+                          : 'muted'
+                        }`}
+                    >
+                      {status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Outflow trend */}
+          <div className="card min-w-0">
+            <CardHead
+              title="Outflow & Purchase Trend"
+              sub="Monthly purchases & voucher OUT over the last 8 months"
+              right={
+                <span className="text-sm font-semibold">{formatInrCompact(liveMetrics.voucherOutTotal + liveMetrics.totalPurchaseAmount)}</span>
+              }
+            />
+
+            <div className="mt-3 w-full min-w-0 overflow-hidden">
+              <LineChart
+                data={refundSeries}
+                labels={refundMonths}
+                color="#ef4444"
+                height={200}
+                showAxis
+                fmt={(value) => `₹${value.toFixed(1)}K`}
+              />
+            </div>
+          </div>
+
+          {/* Ledger & Stock Breakdown */}
+          <div className="card min-w-0">
+            <CardHead
+              title="Ledger & Stock Breakdown"
+              sub="Live voucher & inventory ratios"
+              right={
+                <span className="text-sm font-semibold">{liveState.vouchers.length} vouchers</span>
+              }
+            />
+
+            <ol className="mt-3 space-y-4 text-sm">
+              {returns.map((reason, index) => (
+                <li key={reason.label}>
+                  <div className="mb-1 flex items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      {index + 1}. {reason.label}
+                    </span>
+
+                    <b className="shrink-0">{reason.pct}%</b>
                   </div>
 
-                  <span
-                    className={`shrink-0 text-xs ${
-                      status === 'Live'
-                        ? 'font-semibold text-brand-600'
-                        : 'muted'
-                    }`}
-                  >
-                    {status}
-                  </span>
+                  <Bar pct={reason.pct} color="#f59e0b" />
                 </li>
               ))}
-            </ul>
-          )}
-        </div>
+            </ol>
 
-        {/* Outflow trend */}
-        <div className="card min-w-0">
-          <CardHead
-            title="Outflow & Purchase Trend"
-            sub="Monthly purchases & voucher OUT over the last 8 months"
-            right={
-              <span className="text-sm font-semibold">{formatInrCompact(liveMetrics.voucherOutTotal + liveMetrics.totalPurchaseAmount)}</span>
-            }
-          />
-
-          <div className="mt-3 w-full min-w-0 overflow-hidden">
-            <LineChart
-              data={refundSeries}
-              labels={refundMonths}
-              color="#ef4444"
-              height={200}
-              showAxis
-              fmt={(value) => `₹${value.toFixed(1)}K`}
-            />
+            <p className="muted mt-4 rounded-lg bg-slate-50 p-3 text-xs leading-relaxed dark:bg-slate-800">
+              Track damaged or leaking packages by product batch. Use sealed, moisture-resistant packaging for powders and leak-proof seals for oils.
+            </p>
           </div>
-        </div>
+        </section>
 
-        {/* Ledger & Stock Breakdown */}
-        <div className="card min-w-0">
-          <CardHead
-            title="Ledger & Stock Breakdown"
-            sub="Live voucher & inventory ratios"
-            right={
-              <span className="text-sm font-semibold">{liveState.vouchers.length} vouchers</span>
-            }
-          />
+      )}
 
-          <ol className="mt-3 space-y-4 text-sm">
-            {returns.map((reason, index) => (
-              <li key={reason.label}>
-                <div className="mb-1 flex items-start justify-between gap-3">
-                  <span className="min-w-0">
-                    {index + 1}. {reason.label}
-                  </span>
-
-                  <b className="shrink-0">{reason.pct}%</b>
-                </div>
-
-                <Bar pct={reason.pct} color="#f59e0b" />
-              </li>
-            ))}
-          </ol>
-
-          <p className="muted mt-4 rounded-lg bg-slate-50 p-3 text-xs leading-relaxed dark:bg-slate-800">
-            Track damaged or leaking packages by product batch. Use sealed, moisture-resistant packaging for powders and leak-proof seals for oils.
-          </p>
-        </div>
-      </section>
-
-            )}
-
-{/* ======================================================
+      {/* ======================================================
           HERBS GREEN BUSINESS INSIGHTS
       ====================================================== */}
       {dashboardSections.includes('insights') && (
 
 
-      <section className="min-w-0">
-        <h2 className="text-base font-semibold">
-          AI Business Recommendations
-        </h2>
+        <section className="min-w-0">
+          <h2 className="text-base font-semibold">
+            AI Business Recommendations
+          </h2>
 
-        <p className="muted mb-3 mt-1 text-xs">
-          Generated from this period's sales, inventory & customer signals
-        </p>
+          <p className="muted mb-3 mt-1 text-xs">
+            Generated from this period's sales, inventory & customer signals
+          </p>
 
-        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {recommendations.map((recommendation) => (
-            <div
-              key={recommendation.tag + recommendation.to}
-              className="card flex min-w-0 flex-col items-start gap-3"
-            >
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${recommendation.tone}`}
+          <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {recommendations.map((recommendation) => (
+              <div
+                key={recommendation.tag + recommendation.to}
+                className="card flex min-w-0 flex-col items-start gap-3"
               >
-                {recommendation.tag}
-              </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${recommendation.tone}`}
+                >
+                  {recommendation.tag}
+                </span>
 
-              <p className="min-w-0 flex-1 break-words text-sm">
-                {recommendation.text}
-              </p>
+                <p className="min-w-0 flex-1 break-words text-sm">
+                  {recommendation.text}
+                </p>
 
-              <a
-                href={`#${recommendation.to}`}
-                className="btn inline-flex max-w-full items-center justify-center"
-              >
-                {recommendation.cta}
-              </a>
-            </div>
-          ))}
-        </div>
-      </section>
-          )}
+                <a
+                  href={`#${recommendation.to}`}
+                  className="btn inline-flex max-w-full items-center justify-center"
+                >
+                  {recommendation.cta}
+                </a>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* DASHBOARD CONTROL CENTER */}
       {dashboardSettingsOpen && (
@@ -1757,10 +1753,10 @@ export default function Dashboard() {
               <div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Preview</span><span className="text-xs text-slate-400">Sample dashboard data</span></div>
               <div className="h-48">
                 <ResponsiveContainer width="100%" height="100%">
-                  {chartDraft.type === 'bar' ? <ReBarChart data={CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries)}><CartesianGrid strokeDasharray="3 3" vertical={false} opacity={chartDraft.grid ? 0.3 : 0} /><XAxis dataKey="label" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><ReBar dataKey="value" fill={chartDraft.color} radius={[4,4,0,0]} /></ReBarChart>
-                  : chartDraft.type === 'area' ? <AreaChart data={CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries)}><CartesianGrid strokeDasharray="3 3" vertical={false} opacity={chartDraft.grid ? 0.3 : 0} /><XAxis dataKey="label" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Area dataKey="value" type="monotone" stroke={chartDraft.color} fill={chartDraft.color} fillOpacity={0.18} /></AreaChart>
-                  : chartDraft.type === 'pie' ? <PieChart><Tooltip /><Pie data={CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries)} dataKey="value" nameKey="label" outerRadius={70}>{CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries).map((entry, index) => <Cell key={entry.label} fill={CUSTOM_CHART_COLORS[index % CUSTOM_CHART_COLORS.length]} />)}</Pie></PieChart>
-                  : <ReLineChart data={CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries)}><CartesianGrid strokeDasharray="3 3" vertical={false} opacity={chartDraft.grid ? 0.3 : 0} /><XAxis dataKey="label" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Line dataKey="value" type="monotone" stroke={chartDraft.color} strokeWidth={2.5} dot={false} /></ReLineChart>}
+                  {chartDraft.type === 'bar' ? <ReBarChart data={CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries)}><CartesianGrid strokeDasharray="3 3" vertical={false} opacity={chartDraft.grid ? 0.3 : 0} /><XAxis dataKey="label" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><ReBar dataKey="value" fill={chartDraft.color} radius={[4, 4, 0, 0]} /></ReBarChart>
+                    : chartDraft.type === 'area' ? <AreaChart data={CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries)}><CartesianGrid strokeDasharray="3 3" vertical={false} opacity={chartDraft.grid ? 0.3 : 0} /><XAxis dataKey="label" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Area dataKey="value" type="monotone" stroke={chartDraft.color} fill={chartDraft.color} fillOpacity={0.18} /></AreaChart>
+                      : chartDraft.type === 'pie' ? <PieChart><Tooltip /><Pie data={CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries)} dataKey="value" nameKey="label" outerRadius={70}>{CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries).map((entry, index) => <Cell key={entry.label} fill={CUSTOM_CHART_COLORS[index % CUSTOM_CHART_COLORS.length]} />)}</Pie></PieChart>
+                        : <ReLineChart data={CUSTOM_CHART_METRICS[chartDraft.metric].data(months, revenueSeries, orderSeries)}><CartesianGrid strokeDasharray="3 3" vertical={false} opacity={chartDraft.grid ? 0.3 : 0} /><XAxis dataKey="label" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Line dataKey="value" type="monotone" stroke={chartDraft.color} strokeWidth={2.5} dot={false} /></ReLineChart>}
                 </ResponsiveContainer>
               </div>
             </div>
@@ -1770,6 +1766,6 @@ export default function Dashboard() {
       )}
 
 
-      </main>
+    </main>
   );
 }
