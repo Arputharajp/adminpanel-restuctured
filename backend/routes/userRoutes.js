@@ -38,6 +38,7 @@ router.get("/", authMiddleware, adminOnly, async (req, res) => {
                 "mobile",
                 "role",
                 "status",
+                "allowed_pages",
                 "createdDateTime",
                 "updatedDateTime",
                 "description",
@@ -117,7 +118,7 @@ router.get("/", authMiddleware, adminOnly, async (req, res) => {
 // 2. Add new user (ADMIN ONLY)
 router.post("/", authMiddleware, adminOnly, async (req, res) => {
     try {
-        const { name, email, mobile, password, role, status } = req.body || {};
+        const { name, email, mobile, password, role, status, allowed_pages } = req.body || {};
         const adminUser = req.user;
 
         if (!name || !name.trim()) {
@@ -142,6 +143,10 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
         const hashedPassword = await bcrypt.hash(String(password).trim(), 10);
         const now = new Date();
         const normalizedRole = role && String(role).trim().toLowerCase() === "admin" ? "admin" : "Accountant";
+        const serializedAllowedPages =
+            normalizedRole !== "admin" && Array.isArray(allowed_pages)
+                ? JSON.stringify(allowed_pages.map((p) => String(p).trim()).filter(Boolean))
+                : null;
 
         const createdRecord = await User.create({
             name: name.trim(),
@@ -150,6 +155,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
             password: hashedPassword,
             role: normalizedRole,
             status: status && String(status).toLowerCase() === "inactive" ? "inactive" : "active",
+            allowed_pages: serializedAllowedPages,
             description: "-",
             userName: cleanEmail,
             branchId: 1,
@@ -165,6 +171,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
                 "mobile",
                 "role",
                 "status",
+                "allowed_pages",
                 "createdDateTime",
                 "updatedDateTime"
             ],
@@ -201,7 +208,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
     try {
         const { id } = req.params;
-        const { name, email, mobile, role, status } = req.body || {};
+        const { name, email, mobile, role, status, allowed_pages } = req.body || {};
         const currentUser = req.user;
 
         const user = await User.findByPk(id, { raw: true });
@@ -264,6 +271,14 @@ router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
         if (!isSelf && status !== undefined) {
             updatePayload.status = String(status).toLowerCase() === "inactive" ? "inactive" : "active";
         }
+        const effectiveRole = updatePayload.role || user.role;
+        if (String(effectiveRole || "").toLowerCase() === "admin") {
+            updatePayload.allowed_pages = null;
+        } else if (allowed_pages !== undefined) {
+            updatePayload.allowed_pages = Array.isArray(allowed_pages)
+                ? JSON.stringify(allowed_pages.map((p) => String(p).trim()).filter(Boolean))
+                : null;
+        }
 
         await User.update(updatePayload, { where: { id } });
 
@@ -275,6 +290,7 @@ router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
                 "mobile",
                 "role",
                 "status",
+                "allowed_pages",
                 "createdDateTime",
                 "updatedDateTime"
             ],

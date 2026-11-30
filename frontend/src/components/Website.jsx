@@ -220,7 +220,7 @@ export default function Website({
             </div>
             <div>
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg">
-                {isEdit ? `Edit Website — ${website?.website_name || ""}` : "Add New Website"}
+                {isEdit ? `Edit Website - ${website?.website_name || ""}` : "Add New Website"}
               </h3>
               <p className="text-xs text-slate-400">
                 {isEdit

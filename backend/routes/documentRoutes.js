@@ -290,12 +290,12 @@ router.get("/", authMiddleware, async (req, res) => {
         }
 
         if (params.from_date) {
-            query += " AND COALESCE(d.document_date, DATE(d.created_date_time)) >= ?";
-            queryParams.push(params.from_date);
+            query += " AND DATE(COALESCE(d.document_date, d.created_date_time)) >= ?";
+            queryParams.push(String(params.from_date).trim().slice(0, 10));
         }
         if (params.to_date) {
-            query += " AND COALESCE(d.document_date, DATE(d.created_date_time)) <= ?";
-            queryParams.push(params.to_date);
+            query += " AND DATE(COALESCE(d.document_date, d.created_date_time)) <= ?";
+            queryParams.push(String(params.to_date).trim().slice(0, 10));
         }
 
         query += " ORDER BY d.id ASC";

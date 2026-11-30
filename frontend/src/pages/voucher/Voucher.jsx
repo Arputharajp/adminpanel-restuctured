@@ -412,17 +412,6 @@ export default function Voucher() {
             }}
           />
 
-          {/* State Navigation Button */}
-          <button
-            type="button"
-            onClick={() => navigate("/geo-map/states")}
-            className="btn inline-flex items-center gap-2 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            title="Manage States & Geography"
-          >
-            <MapPin size={16} className="text-emerald-600 dark:text-emerald-400" />
-            <span>State</span>
-          </button>
-
           <button
             type="button"
             onClick={() => navigate("/vouchers/add")}

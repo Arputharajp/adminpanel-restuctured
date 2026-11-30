@@ -52,7 +52,7 @@ const authMiddleware = async (req, res, next) => {
 
         // Step 5: Verify user still exists and is active in DB
         const dbUser = await User.findByPk(decoded.id, {
-            attributes: ["id", "name", "email", "role", "status"],
+            attributes: ["id", "name", "email", "role", "status", "allowed_pages"],
             raw: true
         });
         if (!dbUser || (dbUser.status || "").toLowerCase() !== "active") {

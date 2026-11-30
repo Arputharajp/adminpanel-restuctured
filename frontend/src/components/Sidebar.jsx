@@ -74,6 +74,7 @@ const Sidebar = ({ open, onClose }) => {
                 {/* Navigation */}
                 <nav className="flex-1 space-y-2 overflow-y-auto p-3">
                     {/* Dashboard */}
+                    {authService.canAccessPage("dashboard") && (
                     <NavLink
                         to="/dashboard"
                         className={linkClass}
@@ -82,8 +83,10 @@ const Sidebar = ({ open, onClose }) => {
                         <LayoutDashboard size={18} />
                         <span>Dashboard</span>
                     </NavLink>
+                    )}
 
                     {/* Products - Opens Product Table */}
+                    {authService.canAccessPage("products") && (
                     <NavLink
                         to="/products"
                         className={linkClass}
@@ -92,8 +95,10 @@ const Sidebar = ({ open, onClose }) => {
                         <Package size={18} />
                         <span>Products</span>
                     </NavLink>
+                    )}
 
                     {/* Categories - Category Management */}
+                    {authService.canAccessPage("categories") && (
                     <NavLink
                         to="/categories"
                         className={linkClass}
@@ -102,8 +107,10 @@ const Sidebar = ({ open, onClose }) => {
                         <Tag size={18} />
                         <span>Categories</span>
                     </NavLink>
+                    )}
 
                     {/* Product Gallery - Showcase product images and video */}
+                    {authService.canAccessPage("product-gallery") && (
                     <NavLink
                         to="/product-gallery"
                         className={linkClass}
@@ -112,8 +119,10 @@ const Sidebar = ({ open, onClose }) => {
                         <Images size={18} />
                         <span>Product Gallery</span>
                     </NavLink>
+                    )}
 
                     {/* Inventory & Warehouses */}
+                    {authService.canAccessPage("inventory") && (
                     <NavLink
                         to="/inventory"
                         className={linkClass}
@@ -122,12 +131,16 @@ const Sidebar = ({ open, onClose }) => {
                         <Warehouse size={18} />
                         <span>Inventory &amp; Warehouses</span>
                     </NavLink>
+                    )}
 
                     {/* Business section */}
+                    {["customers", "payments", "vouchers", "documents", "reports", "financial-year-report"].some((k) => authService.canAccessPage(k)) && (
                     <div className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                         Business
                     </div>
+                    )}
 
+                    {authService.canAccessPage("customers") && (
                     <NavLink
                         to="/customers"
                         className={linkClass}
@@ -136,7 +149,9 @@ const Sidebar = ({ open, onClose }) => {
                         <Users size={18} />
                         <span>Customers</span>
                     </NavLink>
+                    )}
 
+                    {authService.canAccessPage("payments") && (
                     <NavLink
                         to="/payments"
                         className={linkClass}
@@ -145,8 +160,10 @@ const Sidebar = ({ open, onClose }) => {
                         <CreditCard size={18} />
                         <span>Payments</span>
                     </NavLink>
+                    )}
 
                     {/* Voucher - Accessible to both Accountant and Admin */}
+                    {authService.canAccessPage("vouchers") && (
                     <NavLink
                         to="/vouchers"
                         className={linkClass}
@@ -155,8 +172,10 @@ const Sidebar = ({ open, onClose }) => {
                         <Receipt size={18} />
                         <span>Voucher</span>
                     </NavLink>
+                    )}
 
                     {/* Document - Sale, Purchase, Delivery Challan */}
+                    {authService.canAccessPage("documents") && (
                     <NavLink
                         to="/documents"
                         className={linkClass}
@@ -165,8 +184,10 @@ const Sidebar = ({ open, onClose }) => {
                         <FileText size={18} />
                         <span>Document</span>
                     </NavLink>
+                    )}
 
                     {/* Reports - Accounting and Statement Generation */}
+                    {authService.canAccessPage("reports") && (
                     <NavLink
                         to="/reports"
                         className={linkClass}
@@ -175,8 +196,10 @@ const Sidebar = ({ open, onClose }) => {
                         <FileSpreadsheet size={18} />
                         <span>Reports</span>
                     </NavLink>
+                    )}
 
                     {/* Financial Year Report */}
+                    {authService.canAccessPage("financial-year-report") && (
                     <NavLink
                         to="/financial-year-report"
                         className={linkClass}
@@ -185,6 +208,7 @@ const Sidebar = ({ open, onClose }) => {
                         <CalendarRange size={18} />
                         <span>FY Report</span>
                     </NavLink>
+                    )}
 
                     {/* Admin section - Visible strictly to Admin role */}
                     {isAdmin && (

@@ -35,7 +35,8 @@ class AuthService {
                 id: data.user.id,
                 name: data.user.name,
                 email: data.user.email || email.trim(),
-                role: data.user.role || "admin"
+                role: data.user.role || "admin",
+                allowed_pages: data.user.allowed_pages ?? null
             };
             sessionStorage.setItem("user", JSON.stringify(userData));
             localStorage.setItem("user", JSON.stringify(userData));
@@ -192,6 +193,7 @@ class AuthService {
             name: user.name,
             email: user.email,
             role: user.role || "admin",
+            allowed_pages: user.allowed_pages ?? null,
             ...(user.mobile !== undefined ? { mobile: user.mobile } : {}),
             ...(user.status !== undefined ? { status: user.status } : {})
         };
@@ -209,6 +211,43 @@ class AuthService {
         if (!user || !user.role) return false;
         const role = String(user.role).toLowerCase().trim();
         return role === "admin";
+    }
+
+    canAccessPage(pageKey) {
+        if (this.isAdmin()) return true;
+        const user = this.getCurrentUser();
+        if (!user) return false;
+        let pages = user.allowed_pages;
+        if (typeof pages === "string") {
+            try {
+                pages = JSON.parse(pages);
+            } catch {
+                pages = null;
+            }
+        }
+        if (!Array.isArray(pages)) return true;
+        return pages.includes(pageKey);
+    }
+
+    getDefaultRoute() {
+        if (this.isAdmin()) return "/dashboard";
+        const order = [
+            ["dashboard", "/dashboard"],
+            ["vouchers", "/vouchers"],
+            ["documents", "/documents"],
+            ["products", "/products"],
+            ["categories", "/categories"],
+            ["product-gallery", "/product-gallery"],
+            ["inventory", "/inventory"],
+            ["customers", "/customers"],
+            ["payments", "/payments"],
+            ["reports", "/reports"],
+            ["financial-year-report", "/financial-year-report"],
+            ["notifications", "/notifications"],
+            ["geo-map", "/geo-map"]
+        ];
+        const found = order.find(([key]) => this.canAccessPage(key));
+        return found ? found[1] : "/dashboard";
     }
 
     /**

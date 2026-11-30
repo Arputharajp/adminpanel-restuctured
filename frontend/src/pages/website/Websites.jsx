@@ -77,8 +77,7 @@ export default function Websites() {
   };
 
   const handleOpenEditModal = (site) => {
-    setModalTargetWebsite(site);
-    setShowModal(true);
+    navigate(`/websites/edit/${site.id}`);
   };
 
   const handleModalSuccess = (savedData, message) => {

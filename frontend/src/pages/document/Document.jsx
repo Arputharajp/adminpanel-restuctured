@@ -686,7 +686,25 @@ export default function DocumentPage() {
             <input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => {
+                const nextStart = e.target.value;
+                setStartDate(nextStart);
+                if (nextStart && endDate && nextStart > endDate) {
+                  setError("From date cannot be later than To date.");
+                  return;
+                }
+                setError("");
+                if (hasLoaded) {
+                  const updated = {
+                    ...(appliedFilters || getFilterSnapshot()),
+                    from_date: nextStart || undefined,
+                    to_date: endDate || undefined
+                  };
+                  setAppliedFilters(updated);
+                  setCurrentPage(1);
+                  loadDocuments(updated, 1, pageSize);
+                }
+              }}
               className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
@@ -697,7 +715,25 @@ export default function DocumentPage() {
             <input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => {
+                const nextEnd = e.target.value;
+                setEndDate(nextEnd);
+                if (startDate && nextEnd && startDate > nextEnd) {
+                  setError("From date cannot be later than To date.");
+                  return;
+                }
+                setError("");
+                if (hasLoaded) {
+                  const updated = {
+                    ...(appliedFilters || getFilterSnapshot()),
+                    from_date: startDate || undefined,
+                    to_date: nextEnd || undefined
+                  };
+                  setAppliedFilters(updated);
+                  setCurrentPage(1);
+                  loadDocuments(updated, 1, pageSize);
+                }
+              }}
               className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>

@@ -1005,7 +1005,7 @@ export default function Header({
         </button>
 
         {/* Settings / Gear icon dropdown */}
-        <SettingsDropdown />
+        {authService.canAccessPage("geo-map") && <SettingsDropdown />}
 
         {/* Notifications dropdown */}
         <Notifications />

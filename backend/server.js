@@ -32,6 +32,8 @@ const notificationRoutes = require("./routes/notificationRoutes");
 const configRoutes = require("./routes/configRoutes");
 const websiteRoutes = require("./routes/websiteRoutes");
 const geoRoutes = require("./routes/geoRoutes");
+const jobRoutes = require("./routes/jobRoutes");
+const companyJobRoutes = require("./routes/companyJobRoutes");
 
 // ======================================
 // INIT EXPRESS
@@ -118,6 +120,8 @@ app.use("/api/config", configRoutes);
 app.use("/api/websites", websiteRoutes);
 app.use("/api/geo", geoRoutes);
 app.use("/api/geography", geoRoutes);
+app.use("/api/jobs", jobRoutes);
+app.use("/api/company-jobs", companyJobRoutes);
 
 // ======================================
 // SYSTEM & HEALTH CHECK

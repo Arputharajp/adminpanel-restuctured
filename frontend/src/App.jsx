@@ -14,6 +14,7 @@ import ProductGallery from "./pages/product/ProductGallery";
 import Customers from "./pages/Customers";
 import Payments from "./pages/Payments";
 import Users from "./pages/Users";
+import UserForm from "./pages/UserForm";
 import FinanceYear from "./pages/FinanceYear";
 import CompanyList from "./pages/company/CompanyList";
 import CompanyAdd from "./pages/company/CompanyAdd";
@@ -54,7 +55,20 @@ export const AdminRoute = ({ children }) => {
         return <Navigate to="/login" replace />;
     }
     if (!authService.isAdmin()) {
-        return <Navigate to="/dashboard" replace />;
+        return <Navigate to={authService.getDefaultRoute()} replace />;
+    }
+
+    return children;
+};
+
+export const PageRoute = ({ pageKey, children }) => {
+    if (!authService.isAuthenticated()) {
+        return <Navigate to="/login" replace />;
+    }
+    if (!authService.canAccessPage(pageKey)) {
+        const fallback = authService.getDefaultRoute();
+        if (fallback === `/${pageKey}`) return children;
+        return <Navigate to={fallback} replace />;
     }
 
     return children;
@@ -78,21 +92,23 @@ const App = () => {
                         </ProtectedRoute>
                     }
                 >
-                    <Route path="/dashboard" element={<Dashboard />} />
-                    <Route path="/products" element={<ProductList />} />
-                    <Route path="/categories" element={<ProductList defaultTab="categories" />} />
-                    <Route path="/category" element={<ProductList defaultTab="categories" />} />
-                    <Route path="/product-gallery" element={<ProductGallery />} />
-                    <Route path="/gallery" element={<ProductGallery />} />
-                    <Route path="/products/gallery" element={<ProductGallery />} />
-                    <Route path="/inventory" element={<InventoryWarehouses />} />
-                    <Route path="/addproduct" element={<ProductForm />} />
-                    <Route path="/editproduct/:id" element={<ProductForm />} />
-                    <Route path="/product/edit/:id" element={<ProductForm />} />
-                    <Route path="/products/edit/:id" element={<ProductForm />} />
-                    <Route path="/customers" element={<Customers />} />
-                    <Route path="/payments" element={<Payments />} />
+                    <Route path="/dashboard" element={<PageRoute pageKey="dashboard"><Dashboard /></PageRoute>} />
+                    <Route path="/products" element={<PageRoute pageKey="products"><ProductList /></PageRoute>} />
+                    <Route path="/categories" element={<PageRoute pageKey="categories"><ProductList defaultTab="categories" /></PageRoute>} />
+                    <Route path="/category" element={<PageRoute pageKey="categories"><ProductList defaultTab="categories" /></PageRoute>} />
+                    <Route path="/product-gallery" element={<PageRoute pageKey="product-gallery"><ProductGallery /></PageRoute>} />
+                    <Route path="/gallery" element={<PageRoute pageKey="product-gallery"><ProductGallery /></PageRoute>} />
+                    <Route path="/products/gallery" element={<PageRoute pageKey="product-gallery"><ProductGallery /></PageRoute>} />
+                    <Route path="/inventory" element={<PageRoute pageKey="inventory"><InventoryWarehouses /></PageRoute>} />
+                    <Route path="/addproduct" element={<PageRoute pageKey="products"><ProductForm /></PageRoute>} />
+                    <Route path="/editproduct/:id" element={<PageRoute pageKey="products"><ProductForm /></PageRoute>} />
+                    <Route path="/product/edit/:id" element={<PageRoute pageKey="products"><ProductForm /></PageRoute>} />
+                    <Route path="/products/edit/:id" element={<PageRoute pageKey="products"><ProductForm /></PageRoute>} />
+                    <Route path="/customers" element={<PageRoute pageKey="customers"><Customers /></PageRoute>} />
+                    <Route path="/payments" element={<PageRoute pageKey="payments"><Payments /></PageRoute>} />
                     <Route path="/users" element={<AdminRoute><Users /></AdminRoute>} />
+                    <Route path="/users/add" element={<AdminRoute><UserForm /></AdminRoute>} />
+                    <Route path="/users/edit/:id" element={<AdminRoute><UserForm /></AdminRoute>} />
                     <Route path="/finance-year" element={<AdminRoute><FinanceYear /></AdminRoute>} />
                     <Route path="/financeYear" element={<AdminRoute><FinanceYear /></AdminRoute>} />
                     <Route path="/company" element={<AdminRoute><CompanyList /></AdminRoute>} />
@@ -108,41 +124,41 @@ const App = () => {
                     <Route path="/editcompany/:id" element={<AdminRoute><CompanyEdit /></AdminRoute>} />
                     <Route path="/voucher-heads" element={<VoucherHeads />} />
                     <Route path="/voucherheads" element={<VoucherHeads />} />
-                    <Route path="/vouchers" element={<Voucher />} />
-                    <Route path="/voucher" element={<Voucher />} />
+                    <Route path="/vouchers" element={<PageRoute pageKey="vouchers"><Voucher /></PageRoute>} />
+                    <Route path="/voucher" element={<PageRoute pageKey="vouchers"><Voucher /></PageRoute>} />
                     <Route path="/entries" element={<Navigate to="/vouchers" replace />} />
-                    <Route path="/vouchers/add" element={<VoucherAdd />} />
-                    <Route path="/voucher/add" element={<VoucherAdd />} />
+                    <Route path="/vouchers/add" element={<PageRoute pageKey="vouchers"><VoucherAdd /></PageRoute>} />
+                    <Route path="/voucher/add" element={<PageRoute pageKey="vouchers"><VoucherAdd /></PageRoute>} />
                     <Route path="/entries/add" element={<Navigate to="/vouchers/add" replace />} />
-                    <Route path="/vouchers/edit" element={<VoucherEdit />} />
-                    <Route path="/voucher/edit" element={<VoucherEdit />} />
-                    <Route path="/editvoucher" element={<VoucherEdit />} />
-                    <Route path="/vouchers/edit/:id" element={<VoucherEdit />} />
-                    <Route path="/voucher/edit/:id" element={<VoucherEdit />} />
+                    <Route path="/vouchers/edit" element={<PageRoute pageKey="vouchers"><VoucherEdit /></PageRoute>} />
+                    <Route path="/voucher/edit" element={<PageRoute pageKey="vouchers"><VoucherEdit /></PageRoute>} />
+                    <Route path="/editvoucher" element={<PageRoute pageKey="vouchers"><VoucherEdit /></PageRoute>} />
+                    <Route path="/vouchers/edit/:id" element={<PageRoute pageKey="vouchers"><VoucherEdit /></PageRoute>} />
+                    <Route path="/voucher/edit/:id" element={<PageRoute pageKey="vouchers"><VoucherEdit /></PageRoute>} />
                     <Route path="/entries/edit/:id" element={<Navigate to="/vouchers" replace />} />
-                    <Route path="/addvoucher" element={<VoucherAdd />} />
-                    <Route path="/editvoucher/:id" element={<VoucherEdit />} />
+                    <Route path="/addvoucher" element={<PageRoute pageKey="vouchers"><VoucherAdd /></PageRoute>} />
+                    <Route path="/editvoucher/:id" element={<PageRoute pageKey="vouchers"><VoucherEdit /></PageRoute>} />
                     <Route path="/addentry" element={<Navigate to="/vouchers/add" replace />} />
                     <Route path="/editentry/:id" element={<Navigate to="/vouchers" replace />} />
-                    <Route path="/reports" element={<VoucherReports />} />
-                    <Route path="/report" element={<VoucherReports />} />
-                    <Route path="/voucher-reports" element={<VoucherReports />} />
-                    <Route path="/voucher/reports" element={<VoucherReports />} />
-                    <Route path="/financial-year-report" element={<VoucherFYReport />} />
-                    <Route path="/financialyearreport" element={<VoucherFYReport />} />
-                    <Route path="/voucher-fy-report" element={<VoucherFYReport />} />
-                    <Route path="/voucher/fy-report" element={<VoucherFYReport />} />
-                    <Route path="/documents" element={<DocumentPage />} />
-                    <Route path="/document" element={<DocumentPage />} />
-                    <Route path="/documents/add" element={<DocumentAdd />} />
-                    <Route path="/document/add" element={<DocumentAdd />} />
-                    <Route path="/adddocument" element={<DocumentAdd />} />
-                    <Route path="/documents/edit" element={<DocumentEdit />} />
-                    <Route path="/documents/edit/:id" element={<DocumentEdit />} />
-                    <Route path="/document/edit" element={<DocumentEdit />} />
-                    <Route path="/document/edit/:id" element={<DocumentEdit />} />
-                    <Route path="/management/customers" element={<Customers />} />
-                    <Route path="/management/payments" element={<Payments />} />
+                    <Route path="/reports" element={<PageRoute pageKey="reports"><VoucherReports /></PageRoute>} />
+                    <Route path="/report" element={<PageRoute pageKey="reports"><VoucherReports /></PageRoute>} />
+                    <Route path="/voucher-reports" element={<PageRoute pageKey="reports"><VoucherReports /></PageRoute>} />
+                    <Route path="/voucher/reports" element={<PageRoute pageKey="reports"><VoucherReports /></PageRoute>} />
+                    <Route path="/financial-year-report" element={<PageRoute pageKey="financial-year-report"><VoucherFYReport /></PageRoute>} />
+                    <Route path="/financialyearreport" element={<PageRoute pageKey="financial-year-report"><VoucherFYReport /></PageRoute>} />
+                    <Route path="/voucher-fy-report" element={<PageRoute pageKey="financial-year-report"><VoucherFYReport /></PageRoute>} />
+                    <Route path="/voucher/fy-report" element={<PageRoute pageKey="financial-year-report"><VoucherFYReport /></PageRoute>} />
+                    <Route path="/documents" element={<PageRoute pageKey="documents"><DocumentPage /></PageRoute>} />
+                    <Route path="/document" element={<PageRoute pageKey="documents"><DocumentPage /></PageRoute>} />
+                    <Route path="/documents/add" element={<PageRoute pageKey="documents"><DocumentAdd /></PageRoute>} />
+                    <Route path="/document/add" element={<PageRoute pageKey="documents"><DocumentAdd /></PageRoute>} />
+                    <Route path="/adddocument" element={<PageRoute pageKey="documents"><DocumentAdd /></PageRoute>} />
+                    <Route path="/documents/edit" element={<PageRoute pageKey="documents"><DocumentEdit /></PageRoute>} />
+                    <Route path="/documents/edit/:id" element={<PageRoute pageKey="documents"><DocumentEdit /></PageRoute>} />
+                    <Route path="/document/edit" element={<PageRoute pageKey="documents"><DocumentEdit /></PageRoute>} />
+                    <Route path="/document/edit/:id" element={<PageRoute pageKey="documents"><DocumentEdit /></PageRoute>} />
+                    <Route path="/management/customers" element={<PageRoute pageKey="customers"><Customers /></PageRoute>} />
+                    <Route path="/management/payments" element={<PageRoute pageKey="payments"><Payments /></PageRoute>} />
                     <Route path="/websites" element={<AdminRoute><Websites /></AdminRoute>} />
                     <Route path="/website" element={<AdminRoute><Websites /></AdminRoute>} />
                     <Route path="/websites/add" element={<AdminRoute><WebsiteAdd /></AdminRoute>} />
@@ -153,20 +169,20 @@ const App = () => {
                     <Route path="/editwebsite/:id" element={<AdminRoute><WebsiteEdit /></AdminRoute>} />
                     <Route path="/websites/:id/content" element={<AdminRoute><WebsiteContent /></AdminRoute>} />
                     <Route path="/website/:id/content" element={<AdminRoute><WebsiteContent /></AdminRoute>} />
-                    <Route path="/notifications" element={<NotificationsPage />} />
-                    <Route path="/account/notifications" element={<NotificationsPage />} />
+                    <Route path="/notifications" element={<PageRoute pageKey="notifications"><NotificationsPage /></PageRoute>} />
+                    <Route path="/account/notifications" element={<PageRoute pageKey="notifications"><NotificationsPage /></PageRoute>} />
                     {/* Geography: Country, State & City */}
-                    <Route path="/geo-map" element={<AdminRoute><CountryList /></AdminRoute>} />
-                    <Route path="/geomap" element={<AdminRoute><CountryList /></AdminRoute>} />
-                    <Route path="/geography" element={<AdminRoute><CountryList /></AdminRoute>} />
-                    <Route path="/countries" element={<AdminRoute><CountryList /></AdminRoute>} />
-                    <Route path="/country" element={<AdminRoute><CountryList /></AdminRoute>} />
-                    <Route path="/geo-map/states" element={<AdminRoute><StateList /></AdminRoute>} />
-                    <Route path="/states" element={<AdminRoute><StateList /></AdminRoute>} />
-                    <Route path="/state" element={<AdminRoute><StateList /></AdminRoute>} />
-                    <Route path="/geo-map/cities" element={<AdminRoute><CityList /></AdminRoute>} />
-                    <Route path="/cities" element={<AdminRoute><CityList /></AdminRoute>} />
-                    <Route path="/city" element={<AdminRoute><CityList /></AdminRoute>} />
+                    <Route path="/geo-map" element={<PageRoute pageKey="geo-map"><CountryList /></PageRoute>} />
+                    <Route path="/geomap" element={<PageRoute pageKey="geo-map"><CountryList /></PageRoute>} />
+                    <Route path="/geography" element={<PageRoute pageKey="geo-map"><CountryList /></PageRoute>} />
+                    <Route path="/countries" element={<PageRoute pageKey="geo-map"><CountryList /></PageRoute>} />
+                    <Route path="/country" element={<PageRoute pageKey="geo-map"><CountryList /></PageRoute>} />
+                    <Route path="/geo-map/states" element={<PageRoute pageKey="geo-map"><StateList /></PageRoute>} />
+                    <Route path="/states" element={<PageRoute pageKey="geo-map"><StateList /></PageRoute>} />
+                    <Route path="/state" element={<PageRoute pageKey="geo-map"><StateList /></PageRoute>} />
+                    <Route path="/geo-map/cities" element={<PageRoute pageKey="geo-map"><CityList /></PageRoute>} />
+                    <Route path="/cities" element={<PageRoute pageKey="geo-map"><CityList /></PageRoute>} />
+                    <Route path="/city" element={<PageRoute pageKey="geo-map"><CityList /></PageRoute>} />
                 </Route>
 
                 {/* DEFAULT ROUTE */}
