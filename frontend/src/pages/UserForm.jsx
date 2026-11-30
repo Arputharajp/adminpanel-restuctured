@@ -29,6 +29,7 @@ const SHARED_ACCESS_PAGES = [
   { key: "notifications", label: "Notifications" },
   { key: "geo-map", label: "Geo Map" },
   { key: "jobs", label: "Jobs" },
+  { key: "candidates", label: "Candidates" },
 ];
 
 const ALL_SHARED_PAGE_KEYS = SHARED_ACCESS_PAGES.map((p) => p.key);

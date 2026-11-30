@@ -4,6 +4,7 @@
  * ============================================================================
  */
 
+const crypto = require("crypto");
 const configService = require("./configHelper");
 
 function getR2ServiceUrl() {
@@ -160,6 +161,176 @@ const uploadCompanyLogo = (file, customFileName, shouldCompress = true) => uploa
 const uploadDocument = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Docs", customFileName, shouldCompress);
 const uploadVoucherDocument = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Voucher", customFileName, shouldCompress);
 
+function getR2ResumeCredentials() {
+  const accountId = configService.get("R2_ACCOUNT_ID") || process.env.R2_ACCOUNT_ID;
+  const accessKeyId = configService.get("R2_ACCESS_KEY_ID") || process.env.R2_ACCESS_KEY_ID;
+  const secretAccessKey = configService.get("R2_SECRET_ACCESS_KEY") || process.env.R2_SECRET_ACCESS_KEY;
+  const bucket = configService.get("R2_BUCKET_RESUME") || process.env.R2_BUCKET_RESUME || "herbsgreen-storage-resume";
+  const publicUrl = configService.get("R2_PUBLIC_URL_RESUME") || process.env.R2_PUBLIC_URL_RESUME || "";
+
+  if (!accountId || !accessKeyId || !secretAccessKey) {
+    throw new Error("Cloudflare R2 credentials (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) are not configured.");
+  }
+  return { accountId, accessKeyId, secretAccessKey, bucket, publicUrl };
+}
+
+function signR2Request({ method, host, path, payloadHash, contentType, accessKeyId, secretAccessKey }) {
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+  const region = "auto";
+  const service = "s3";
+
+  const canonicalHeadersList = [
+    ...(contentType ? [`content-type:${contentType}`] : []),
+    `host:${host}`,
+    `x-amz-content-sha256:${payloadHash}`,
+    `x-amz-date:${amzDate}`,
+  ];
+  const signedHeadersList = [
+    ...(contentType ? ["content-type"] : []),
+    "host",
+    "x-amz-content-sha256",
+    "x-amz-date",
+  ];
+
+  const canonicalHeaders = canonicalHeadersList.join("\n") + "\n";
+  const signedHeaders = signedHeadersList.join(";");
+  const canonicalRequest = [
+    method,
+    path,
+    "",
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join("\n");
+
+  const algorithm = "AWS4-HMAC-SHA256";
+  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+  const stringToSign = [
+    algorithm,
+    amzDate,
+    credentialScope,
+    crypto.createHash("sha256").update(canonicalRequest).digest("hex"),
+  ].join("\n");
+
+  const hmac = (key, data) => crypto.createHmac("sha256", key).update(data).digest();
+  const kDate = hmac(`AWS4${secretAccessKey}`, dateStamp);
+  const kRegion = hmac(kDate, region);
+  const kService = hmac(kRegion, service);
+  const kSigning = hmac(kService, "aws4_request");
+  const signature = crypto.createHmac("sha256", kSigning).update(stringToSign).digest("hex");
+
+  return {
+    Authorization: `${algorithm} Credential=${accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+    "x-amz-date": amzDate,
+    "x-amz-content-sha256": payloadHash,
+  };
+}
+
+async function uploadResumeToR2(file, customFileName = null) {
+  if (!file || !file.buffer) {
+    throw new Error("Resume file buffer is required for upload.");
+  }
+
+  const { accountId, accessKeyId, secretAccessKey, bucket, publicUrl } = getR2ResumeCredentials();
+  const rawName = String(customFileName || file.originalname || "resume.pdf").trim();
+  const safeName = rawName.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  const objectKey = `resumes/${Date.now()}_${safeName}`;
+  const encodedKey = objectKey.split("/").map(encodeURIComponent).join("/");
+
+  const host = `${accountId}.r2.cloudflarestorage.com`;
+  const path = `/${bucket}/${encodedKey}`;
+  const contentType = file.mimetype || "application/octet-stream";
+  const payloadHash = crypto.createHash("sha256").update(file.buffer).digest("hex");
+
+  const authHeaders = signR2Request({
+    method: "PUT",
+    host,
+    path,
+    payloadHash,
+    contentType,
+    accessKeyId,
+    secretAccessKey,
+  });
+
+  const response = await fetch(`https://${host}${path}`, {
+    method: "PUT",
+    headers: {
+      ...authHeaders,
+      "Content-Type": contentType,
+      "Content-Length": String(file.buffer.length),
+    },
+    body: file.buffer,
+    signal: AbortSignal.timeout(60000),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(`R2 resume upload failed (HTTP ${response.status}): ${errText || response.statusText}`);
+  }
+
+  const cleanPublic = publicUrl ? publicUrl.replace(/\/$/, "") : "";
+  const url = cleanPublic
+    ? `${cleanPublic}/${encodedKey}`
+    : `/api/candidates/resume/view?key=${encodeURIComponent(objectKey)}`;
+
+  return {
+    url,
+    key: objectKey,
+    bucket,
+    fileName: rawName,
+    contentType,
+    size: file.buffer.length,
+  };
+}
+
+async function getResumeStreamFromR2(rawKey) {
+  if (!rawKey || !String(rawKey).trim()) {
+    throw new Error("Resume key is required.");
+  }
+  const cleanKey = String(rawKey).trim().replace(/^\/+/, "");
+  const encodedKey = cleanKey.split("/").map(encodeURIComponent).join("/");
+  const { accountId, accessKeyId, secretAccessKey, bucket } = getR2ResumeCredentials();
+
+  const host = `${accountId}.r2.cloudflarestorage.com`;
+  const path = `/${bucket}/${encodedKey}`;
+  const payloadHash = crypto.createHash("sha256").update("").digest("hex");
+
+  const authHeaders = signR2Request({
+    method: "GET",
+    host,
+    path,
+    payloadHash,
+    contentType: null,
+    accessKeyId,
+    secretAccessKey,
+  });
+
+  const response = await fetch(`https://${host}${path}`, {
+    method: "GET",
+    headers: authHeaders,
+    signal: AbortSignal.timeout(30000),
+  });
+
+  if (response.status === 404) {
+    const err = new Error("Resume not found in R2 bucket.");
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (!response.ok) {
+    throw new Error(`R2 resume stream failed: HTTP ${response.status}`);
+  }
+
+  return {
+    stream: response.body,
+    contentType: response.headers.get("content-type") || "application/pdf",
+    contentLength: response.headers.get("content-length") ? Number(response.headers.get("content-length")) : null,
+    fileName: cleanKey.split("/").pop() || "resume.pdf",
+  };
+}
+
 uploadToR2.uploadToR2 = uploadToR2;
 uploadToR2.uploadDirectBufferToR2 = uploadDirectBufferToR2;
 uploadToR2.getDocumentStream = getDocumentStream;
@@ -169,5 +340,7 @@ uploadToR2.uploadProductImage = uploadProductImage;
 uploadToR2.uploadCompanyLogo = uploadCompanyLogo;
 uploadToR2.uploadDocument = uploadDocument;
 uploadToR2.uploadVoucherDocument = uploadVoucherDocument;
+uploadToR2.uploadResumeToR2 = uploadResumeToR2;
+uploadToR2.getResumeStreamFromR2 = getResumeStreamFromR2;
 
 module.exports = uploadToR2;

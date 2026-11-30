@@ -105,8 +105,44 @@ const emailAttachmentUpload = (req, res, next) => {
     });
 };
 
+// ----------------------------------------------------------------------------
+// 4. CANDIDATE RESUME UPLOAD MIDDLEWARE (PDF, DOC, DOCX, Images up to 15MB)
+// ----------------------------------------------------------------------------
+const resumeMulter = multer({
+    storage,
+    limits: { fileSize: 15 * 1024 * 1024, files: 1 },
+    fileFilter: (_req, file, cb) => {
+        if (
+            file.mimetype === "application/pdf" ||
+            file.mimetype === "application/msword" ||
+            file.mimetype === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+            file.mimetype?.startsWith("image/") ||
+            /\.(pdf|doc|docx|jpg|jpeg|png|webp)$/i.test(file.originalname)
+        ) {
+            cb(null, true);
+        } else {
+            cb(new Error("Only PDF, DOC, DOCX, or image files are allowed for resumes."));
+        }
+    }
+});
+
+const resumeUpload = (req, res, next) => {
+    resumeMulter.any()(req, res, (err) => {
+        if (err instanceof multer.MulterError) {
+            if (err.code === "LIMIT_FILE_SIZE") {
+                return res.status(400).json({ success: false, message: "Resume exceeds the 15 MB size limit." });
+            }
+            return res.status(400).json({ success: false, message: err.message });
+        } else if (err) {
+            return res.status(400).json({ success: false, message: err.message || "Invalid resume file." });
+        }
+        next();
+    });
+};
+
 module.exports = {
     r2UploadMiddleware,
     companyLogoUpload,
-    emailAttachmentUpload
+    emailAttachmentUpload,
+    resumeUpload
 };

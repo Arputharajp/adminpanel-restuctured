@@ -38,6 +38,8 @@ import StateList from "./pages/geo/StateList";
 import CityList from "./pages/geo/CityList";
 import Jobs from "./pages/job/Jobs";
 import JobForm from "./pages/job/JobForm";
+import Candidates from "./pages/candidate/Candidates";
+import CandidateForm from "./pages/candidate/CandidateForm";
 import AdminLayout from "./layouts/AdminLayout";
 import { authService } from "./services/authService";
 
@@ -164,6 +166,9 @@ const App = () => {
                     <Route path="/jobs" element={<PageRoute pageKey="jobs"><Jobs /></PageRoute>} />
                     <Route path="/jobs/add" element={<PageRoute pageKey="jobs"><JobForm /></PageRoute>} />
                     <Route path="/jobs/edit/:id" element={<PageRoute pageKey="jobs"><JobForm /></PageRoute>} />
+                    <Route path="/candidates" element={<PageRoute pageKey="candidates"><Candidates /></PageRoute>} />
+                    <Route path="/candidates/add" element={<PageRoute pageKey="candidates"><CandidateForm /></PageRoute>} />
+                    <Route path="/candidates/edit/:id" element={<PageRoute pageKey="candidates"><CandidateForm /></PageRoute>} />
                     <Route path="/websites" element={<AdminRoute><Websites /></AdminRoute>} />
                     <Route path="/website" element={<AdminRoute><Websites /></AdminRoute>} />
                     <Route path="/websites/add" element={<AdminRoute><WebsiteAdd /></AdminRoute>} />

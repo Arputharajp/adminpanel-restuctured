@@ -419,7 +419,7 @@ export default function VoucherEdit() {
             voucherHeadId: v.voucherHeadId || "",
             finanaceYearId:
               isAdmin ||
-              baseMeta.financeYears.some((fy) => String(fy.id) === String(v.finanaceYearId))
+                baseMeta.financeYears.some((fy) => String(fy.id) === String(v.finanaceYearId))
                 ? v.finanaceYearId || ""
                 : "",
             inchargeUserId: v.inchargeUserId || "",
@@ -655,11 +655,10 @@ export default function VoucherEdit() {
             <button
               type="button"
               onClick={() => setFormData((prev) => ({ ...prev, type: "OUT" }))}
-              className={`flex items-start gap-4 p-4 rounded-xl border-2 text-left transition ${
-                formData.type === "OUT"
-                  ? "border-rose-500 bg-rose-50/70 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 shadow-sm"
-                  : "border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 text-slate-600 dark:text-slate-400"
-              }`}
+              className={`flex items-start gap-4 p-4 rounded-xl border-2 text-left transition ${formData.type === "OUT"
+                ? "border-rose-500 bg-rose-50/70 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 shadow-sm"
+                : "border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 text-slate-600 dark:text-slate-400"
+                }`}
             >
               <div className={`p-2.5 rounded-xl shrink-0 ${formData.type === "OUT" ? "bg-rose-500 text-white" : "bg-slate-200 dark:bg-slate-800 text-slate-600"}`}>
                 <ArrowUpRight size={22} />
@@ -675,11 +674,10 @@ export default function VoucherEdit() {
             <button
               type="button"
               onClick={() => setFormData((prev) => ({ ...prev, type: "IN" }))}
-              className={`flex items-start gap-4 p-4 rounded-xl border-2 text-left transition ${
-                formData.type === "IN"
-                  ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 shadow-sm"
-                  : "border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 text-slate-600 dark:text-slate-400"
-              }`}
+              className={`flex items-start gap-4 p-4 rounded-xl border-2 text-left transition ${formData.type === "IN"
+                ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 shadow-sm"
+                : "border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 text-slate-600 dark:text-slate-400"
+                }`}
             >
               <div className={`p-2.5 rounded-xl shrink-0 ${formData.type === "IN" ? "bg-emerald-500 text-white" : "bg-slate-200 dark:bg-slate-800 text-slate-600"}`}>
                 <ArrowDownLeft size={22} />
@@ -839,20 +837,18 @@ export default function VoucherEdit() {
                       setError("");
                       setFormData((prev) => ({ ...prev, date: e.target.value }));
                     }}
-                    className={`input text-sm ${
-                      !dateMatchesFy ? "border-rose-400 focus:border-rose-500" : ""
-                    }`}
+                    className={`input text-sm ${!dateMatchesFy ? "border-rose-400 focus:border-rose-500" : ""
+                      }`}
                   />
                   <p
-                    className={`mt-1 text-[11px] ${
-                      !dateMatchesFy ? "font-semibold text-rose-600" : "text-slate-400"
-                    }`}
+                    className={`mt-1 text-[11px] ${!dateMatchesFy ? "font-semibold text-rose-600" : "text-slate-400"
+                      }`}
                   >
                     {!dateMatchesFy && fyRange
                       ? `Date must be between ${fyRange.startDate} and ${fyRange.endDate}`
                       : fyRange
-                      ? `Valid: ${fyRange.startDate} to ${fyRange.endDate}`
-                      : "Date of transaction"}
+                        ? `Valid: ${fyRange.startDate} to ${fyRange.endDate}`
+                        : "Date of transaction"}
                   </p>
                 </div>
               );
@@ -1149,11 +1145,10 @@ export default function VoucherEdit() {
             </div>
 
             {/* Balance Due Card */}
-            <div className={`rounded-xl border p-3.5 ${
-              formData.balance !== 0
-                ? "border-rose-200 bg-rose-50/60 dark:border-rose-900/60 dark:bg-rose-950/20"
-                : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
-            }`}>
+            <div className={`rounded-xl border p-3.5 ${formData.balance !== 0
+              ? "border-rose-200 bg-rose-50/60 dark:border-rose-900/60 dark:bg-rose-950/20"
+              : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+              }`}>
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 {formData.balance < 0 ? "Overpayment Error" : "Balance Due / Outstanding"}
               </span>
@@ -1182,7 +1177,7 @@ export default function VoucherEdit() {
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-medium text-slate-600 dark:text-slate-300">
                 <ShieldCheck size={12} className="text-emerald-500" />
-                R2 Private Storage (herbsgreen-storage-voucher)
+                R2 Private Storage
               </span>
             </div>
           </div>

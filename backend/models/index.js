@@ -25,6 +25,7 @@ const Voucher = require("./Voucher");
 const VoucherHead = require("./VoucherHead");
 const Job = require("./Job");
 const CompanyJob = require("./CompanyJob");
+const Candidate = require("./Candidate");
 
 // Sequelize Associations
 Country.hasMany(State, { foreignKey: "country_id" });
@@ -69,6 +70,18 @@ CompanyJob.belongsTo(Company, { foreignKey: "company_id" });
 Job.hasMany(CompanyJob, { foreignKey: "job_id" });
 CompanyJob.belongsTo(Job, { foreignKey: "job_id" });
 
+Country.hasMany(Candidate, { foreignKey: "country_id" });
+Candidate.belongsTo(Country, { foreignKey: "country_id" });
+
+City.hasMany(Candidate, { foreignKey: "city_id" });
+Candidate.belongsTo(City, { foreignKey: "city_id" });
+
+Gender.hasMany(Candidate, { foreignKey: "gender_id" });
+Candidate.belongsTo(Gender, { foreignKey: "gender_id" });
+
+Job.hasMany(Candidate, { foreignKey: "job_id" });
+Candidate.belongsTo(Job, { foreignKey: "job_id" });
+
 module.exports = {
     sequelize,
     User,
@@ -92,6 +105,7 @@ module.exports = {
     VoucherHead,
     Job,
     CompanyJob,
+    Candidate,
     CATEGORY_STATUS,
     ITEM_STATUS,
     DOCUMENT_TYPE,
