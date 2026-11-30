@@ -6,8 +6,7 @@ const Gender = sequelize.define(
     {
         id: { type: DataTypes.BIGINT, autoIncrement: true, primaryKey: true },
         name: { type: DataTypes.STRING(100), allowNull: false },
-        slug: { type: DataTypes.STRING(254), allowNull: false },
-        active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }
+        status: { type: DataTypes.ENUM("active", "inactive"), allowNull: true, defaultValue: "active" }
     },
     {
         tableName: "gender",

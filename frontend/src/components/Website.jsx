@@ -385,7 +385,7 @@ export default function Website({
                     type="text"
                     value={bucketUrlInput}
                     onChange={(e) => setBucketUrlInput(e.target.value)}
-                    placeholder="Or paste Cloudflare R2 logo URL..."
+                    placeholder="Or paste logo URL..."
                     className="input text-xs flex-1"
                   />
                   <button

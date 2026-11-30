@@ -31,7 +31,7 @@ const toNullableDateTime = (val) => {
 router.get("/genders", authMiddleware, async (req, res) => {
     try {
         const rows = await Gender.findAll({
-            where: { active: true },
+            where: { status: "active" },
             order: [["id", "ASC"]],
             raw: true
         });

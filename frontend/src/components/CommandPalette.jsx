@@ -50,7 +50,7 @@ const CORE_PAGES = [
     label: 'Product Gallery',
     group: 'Products',
     path: '/product-gallery',
-    desc: 'Showcase high-resolution product images, Cloudflare R2 media & videos',
+    desc: 'Showcase high-resolution product images & videos',
     icon: Images,
     badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
     searchQueryText: 'product gallery showcase images videos photos media cloudflare r2 bucket',
@@ -198,6 +198,36 @@ const CORE_PAGES = [
     badgeColor: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
     searchQueryText: 'notifications alerts messages warnings stock system activity',
   },
+  {
+    id: 'page-jobs',
+    label: 'Jobs & Company Postings',
+    group: 'Operations',
+    path: '/jobs',
+    desc: 'Manage job openings, eligibility, closing dates & company postings',
+    icon: FileText,
+    badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+    searchQueryText: 'jobs openings careers recruitment company postings',
+  },
+  {
+    id: 'page-candidates',
+    label: 'Candidates',
+    group: 'Operations',
+    path: '/candidates',
+    desc: 'Manage candidate profiles, qualifications, resumes & first call status',
+    icon: Users,
+    badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+    searchQueryText: 'candidates applicants resumes interviews recruitment',
+  },
+  {
+    id: 'page-geo-map',
+    label: 'Geography (Countries, States, Cities)',
+    group: 'System',
+    path: '/geo-map',
+    desc: 'Browse countries, states, and cities directory',
+    icon: Warehouse,
+    badgeColor: 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
+    searchQueryText: 'geo map geography countries states cities locations',
+  },
 ];
 
 export default function CommandPalette({ onClose, initialQuery = '' }) {
@@ -332,6 +362,49 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
                 icon: FileText,
                 badgeColor: 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300',
                 searchQueryText: `${ref} ${d.type || ''} ${d.document_type || ''} ${d.company_name || ''} ${d.private_note || ''} ${d.public_note || ''}`,
+              });
+            });
+          }
+        } catch {
+          // Silently ignore
+        }
+
+        // 5. Fetch Jobs & Candidates
+        try {
+          const jobsRes = await api.get('/jobs?all=true');
+          const jobs = jobsRes.data?.data || [];
+          if (Array.isArray(jobs)) {
+            jobs.forEach((j) => {
+              results.push({
+                id: `job-${j.id}`,
+                label: j.title,
+                group: 'Operations',
+                path: `/jobs/edit/${j.id}`,
+                desc: `Job · ${j.country_name || 'Global'} · Openings: ${j.opening_count ?? 1} · ${j.status || 'active'}`,
+                icon: FileText,
+                badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+                searchQueryText: `${j.title} ${j.education || ''} ${j.country_name || ''} ${j.description || ''}`,
+              });
+            });
+          }
+        } catch {
+          // Silently ignore
+        }
+
+        try {
+          const candRes = await api.get('/candidates?all=true');
+          const candidates = candRes.data?.data || [];
+          if (Array.isArray(candidates)) {
+            candidates.forEach((ca) => {
+              results.push({
+                id: `cand-${ca.id}`,
+                label: ca.full_name,
+                group: 'Operations',
+                path: `/candidates/edit/${ca.id}`,
+                desc: `Candidate · ${ca.email || ca.phone || ''} ${ca.job_title ? '· ' + ca.job_title : ''}`,
+                icon: Users,
+                badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+                searchQueryText: `${ca.full_name} ${ca.email || ''} ${ca.phone || ''} ${ca.whatsapp_number || ''} ${ca.education || ''} ${ca.job_title || ''} ${ca.country_name || ''} ${ca.city_name || ''}`,
               });
             });
           }

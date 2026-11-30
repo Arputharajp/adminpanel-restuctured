@@ -85,7 +85,8 @@ export default function Jobs() {
   const filteredJobs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return jobs.filter((j) => {
-      if (statusFilter !== "all" && String(j.status).toLowerCase() !== statusFilter) {
+      const normStatus = String(j.status || "active").toLowerCase();
+      if (statusFilter !== "all" && normStatus !== statusFilter) {
         return false;
       }
       if (countryFilter !== "all" && String(j.country_id) !== String(countryFilter)) {
@@ -102,6 +103,7 @@ export default function Jobs() {
         const companyNames = linked.map((c) => c.name.toLowerCase()).join(" ");
         const match =
           String(j.title || "").toLowerCase().includes(q) ||
+          String(j.description || "").toLowerCase().includes(q) ||
           String(j.education || "").toLowerCase().includes(q) ||
           String(j.country_name || "").toLowerCase().includes(q) ||
           companyNames.includes(q);
@@ -110,6 +112,18 @@ export default function Jobs() {
       return true;
     });
   }, [jobs, companiesByJob, search, statusFilter, countryFilter, companyFilter]);
+
+  const hasActiveFilters = Boolean(
+    search.trim() || countryFilter !== "all" || companyFilter !== "all" || statusFilter !== "all"
+  );
+
+  const resetFilters = () => {
+    setSearch("");
+    setCountryFilter("all");
+    setCompanyFilter("all");
+    setStatusFilter("all");
+    setCurrentPage(1);
+  };
 
   const totalItems = filteredJobs.length;
   const paginatedJobs = useMemo(() => {
@@ -218,65 +232,93 @@ export default function Jobs() {
       )}
 
       {/* Filters */}
-      <div className="card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="relative">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
+      <div className="card space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="relative">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search job title, education, company..."
+              className="input pl-9 pr-8 text-xs"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setCurrentPage(1);
+                }}
+                title="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <select
+            value={countryFilter}
             onChange={(e) => {
-              setSearch(e.target.value);
+              setCountryFilter(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search job title, education, company..."
-            className="input pl-9 text-xs"
-          />
+            className="input text-xs"
+          >
+            <option value="all">All Countries</option>
+            {countries.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={companyFilter}
+            onChange={(e) => {
+              setCompanyFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="input text-xs"
+          >
+            <option value="all">All Companies</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="input text-xs"
+          >
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
         </div>
 
-        <select
-          value={countryFilter}
-          onChange={(e) => {
-            setCountryFilter(e.target.value);
-            setCurrentPage(1);
-          }}
-          className="input text-xs"
-        >
-          <option value="all">All Countries</option>
-          {countries.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={companyFilter}
-          onChange={(e) => {
-            setCompanyFilter(e.target.value);
-            setCurrentPage(1);
-          }}
-          className="input text-xs"
-        >
-          <option value="all">All Companies</option>
-          {companies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setCurrentPage(1);
-          }}
-          className="input text-xs"
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
+        {hasActiveFilters && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700"
+            >
+              <X size={14} />
+              <span>Clear Filters</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Table */}

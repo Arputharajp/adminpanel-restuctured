@@ -73,7 +73,8 @@ export default function Candidates() {
   const filteredCandidates = useMemo(() => {
     const q = search.trim().toLowerCase();
     return candidates.filter((c) => {
-      if (statusFilter !== "all" && String(c.status).toLowerCase() !== statusFilter) {
+      const normStatus = String(c.status || "active").toLowerCase();
+      if (statusFilter !== "all" && normStatus !== statusFilter) {
         return false;
       }
       if (countryFilter !== "all" && String(c.country_id) !== String(countryFilter)) {
@@ -89,14 +90,29 @@ export default function Candidates() {
           String(c.phone || "").toLowerCase().includes(q) ||
           String(c.whatsapp_number || "").toLowerCase().includes(q) ||
           String(c.education || "").toLowerCase().includes(q) ||
+          String(c.gender_name || "").toLowerCase().includes(q) ||
           String(c.country_name || "").toLowerCase().includes(q) ||
           String(c.city_name || "").toLowerCase().includes(q) ||
-          String(c.job_title || "").toLowerCase().includes(q);
+          String(c.job_title || "").toLowerCase().includes(q) ||
+          String(c.remarks || "").toLowerCase().includes(q) ||
+          String(c.first_call_remark || "").toLowerCase().includes(q);
         if (!match) return false;
       }
       return true;
     });
   }, [candidates, search, statusFilter, countryFilter, jobFilter]);
+
+  const hasActiveFilters = Boolean(
+    search.trim() || countryFilter !== "all" || jobFilter !== "all" || statusFilter !== "all"
+  );
+
+  const resetFilters = () => {
+    setSearch("");
+    setCountryFilter("all");
+    setJobFilter("all");
+    setStatusFilter("all");
+    setCurrentPage(1);
+  };
 
   const totalItems = filteredCandidates.length;
   const paginatedCandidates = useMemo(() => {
@@ -228,7 +244,7 @@ export default function Candidates() {
       )}
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-4">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -240,8 +256,21 @@ export default function Candidates() {
                 setCurrentPage(1);
               }}
               placeholder="Search name, email, phone, job..."
-              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              className="w-full pl-9 pr-8 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setCurrentPage(1);
+                }}
+                title="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
           <select
@@ -289,6 +318,19 @@ export default function Candidates() {
             <option value="inactive">Inactive</option>
           </select>
         </div>
+
+        {hasActiveFilters && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700"
+            >
+              <X className="w-3.5 h-3.5" />
+              Clear Filters
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Table */}

@@ -309,7 +309,7 @@ export default function CompanyAdd() {
                   Company Brand Logo
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Upload an official logo mark stored in Cloudflare R2
+                  Upload an official logo mark for this company
                 </p>
               </div>
             </div>
@@ -392,16 +392,16 @@ export default function CompanyAdd() {
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <Link2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>Logo Link (Cloudflare R2 Bucket):</span>
+                    <span>Logo Link:</span>
                   </div>
                   {typeof (logo.preview || logo.dataUrl) === "string" && /^https?:\/\//i.test(logo.preview || logo.dataUrl) ? (
                     <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                       <Check size={11} />
-                      Active Bucket Logo Link
+                      Active Logo Link
                     </span>
                   ) : (
                     <span className="text-[10px] text-slate-400">
-                      Will be uploaded to R2 Bucket (Company/ folder) on save
+                      Will be uploaded on save
                     </span>
                   )}
                 </div>
@@ -413,7 +413,7 @@ export default function CompanyAdd() {
                     value={
                       typeof (logo.preview || logo.dataUrl) === "string" && /^https?:\/\//i.test(logo.preview || logo.dataUrl)
                         ? (logo.preview || logo.dataUrl)
-                        : "(Local file ready - will get permanent Cloudflare R2 bucket link on save)"
+                        : "(Local file ready - will get permanent link on save)"
                     }
                     className={`flex-1 rounded-lg border px-3 py-1.5 text-xs font-mono outline-none ${typeof (logo.preview || logo.dataUrl) === "string" && /^https?:\/\//i.test(logo.preview || logo.dataUrl)
                       ? "border-emerald-300 bg-emerald-50/40 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
