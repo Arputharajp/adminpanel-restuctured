@@ -16,6 +16,7 @@ import {
     Images,
     FileText,
     Globe,
+    Briefcase,
 } from "lucide-react";
 
 import logo from "../assets/img/herbs-green-logo.jpg";
@@ -134,7 +135,7 @@ const Sidebar = ({ open, onClose }) => {
                     )}
 
                     {/* Business section */}
-                    {["customers", "payments", "vouchers", "documents", "reports", "financial-year-report"].some((k) => authService.canAccessPage(k)) && (
+                    {["customers", "payments", "vouchers", "documents", "reports", "financial-year-report", "jobs"].some((k) => authService.canAccessPage(k)) && (
                     <div className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                         Business
                     </div>
@@ -207,6 +208,18 @@ const Sidebar = ({ open, onClose }) => {
                     >
                         <CalendarRange size={18} />
                         <span>FY Report</span>
+                    </NavLink>
+                    )}
+
+                    {/* Jobs & Company Postings */}
+                    {authService.canAccessPage("jobs") && (
+                    <NavLink
+                        to="/jobs"
+                        className={linkClass}
+                        onClick={() => { if (window.matchMedia("(max-width: 767px)").matches) onClose?.(); }}
+                    >
+                        <Briefcase size={18} />
+                        <span>Jobs</span>
                     </NavLink>
                     )}
 

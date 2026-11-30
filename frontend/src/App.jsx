@@ -36,6 +36,8 @@ import WebsiteContent from "./pages/website/WebsiteContent";
 import CountryList from "./pages/geo/CountryList";
 import StateList from "./pages/geo/StateList";
 import CityList from "./pages/geo/CityList";
+import Jobs from "./pages/job/Jobs";
+import JobForm from "./pages/job/JobForm";
 import AdminLayout from "./layouts/AdminLayout";
 import { authService } from "./services/authService";
 
@@ -159,6 +161,9 @@ const App = () => {
                     <Route path="/document/edit/:id" element={<PageRoute pageKey="documents"><DocumentEdit /></PageRoute>} />
                     <Route path="/management/customers" element={<PageRoute pageKey="customers"><Customers /></PageRoute>} />
                     <Route path="/management/payments" element={<PageRoute pageKey="payments"><Payments /></PageRoute>} />
+                    <Route path="/jobs" element={<PageRoute pageKey="jobs"><Jobs /></PageRoute>} />
+                    <Route path="/jobs/add" element={<PageRoute pageKey="jobs"><JobForm /></PageRoute>} />
+                    <Route path="/jobs/edit/:id" element={<PageRoute pageKey="jobs"><JobForm /></PageRoute>} />
                     <Route path="/websites" element={<AdminRoute><Websites /></AdminRoute>} />
                     <Route path="/website" element={<AdminRoute><Websites /></AdminRoute>} />
                     <Route path="/websites/add" element={<AdminRoute><WebsiteAdd /></AdminRoute>} />

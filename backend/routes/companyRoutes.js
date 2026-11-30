@@ -107,8 +107,8 @@ router.post("/upload-logo", authMiddleware, adminOnly, companyLogoUpload, async 
     }
 });
 
-// Company CRUD endpoints
-router.get("/", authMiddleware, adminOnly, async (req, res) => {
+// Company CRUD endpoints (GET list is available to all authenticated users for dropdowns/filters)
+router.get("/", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
         await seedIfEmpty();

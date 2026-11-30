@@ -8,6 +8,7 @@ const express = require("express");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const Job = require("../models/Job");
+const CompanyJob = require("../models/CompanyJob");
 
 const router = express.Router();
 
@@ -149,7 +150,9 @@ router.post("/", authMiddleware, async (req, res) => {
             min_experience,
             country_id,
             closing_date,
-            status
+            status,
+            company_id,
+            company_ids
         } = req.body || {};
 
         if (!title || !String(title).trim()) {
@@ -173,19 +176,48 @@ router.post("/", authMiddleware, async (req, res) => {
         const userId = req.user?.id || null;
         const normStatus = String(status || "active").toLowerCase() === "inactive" ? "inactive" : "active";
 
-        const created = await Job.create({
-            title: String(title).trim(),
-            description: description !== undefined && description !== null ? String(description).trim() : null,
-            opening_count: Math.max(1, parseInt(opening_count, 10) || 1),
-            education: education ? String(education).trim() : null,
-            min_experience: Math.max(0, parseInt(min_experience, 10) || 0),
-            country_id: countryIdNum,
-            closing_date: closing_date ? String(closing_date).trim().slice(0, 10) : null,
-            created_by: userId,
-            created_time: now,
-            updated_by: userId,
-            updated_time: now,
-            status: normStatus
+        const rawCompanyIds = Array.isArray(company_ids)
+            ? company_ids
+            : company_id !== undefined && company_id !== null && company_id !== ""
+                ? [company_id]
+                : [];
+        const uniqueCompanyIds = [...new Set(rawCompanyIds.map((c) => Number(c)).filter((c) => Number.isInteger(c) && c > 0))];
+
+        const created = await sequelize.transaction(async (t) => {
+            const jobRow = await Job.create(
+                {
+                    title: String(title).trim(),
+                    description: description !== undefined && description !== null ? String(description).trim() : null,
+                    opening_count: Math.max(1, parseInt(opening_count, 10) || 1),
+                    education: education ? String(education).trim() : null,
+                    min_experience: Math.max(0, parseInt(min_experience, 10) || 0),
+                    country_id: countryIdNum,
+                    closing_date: closing_date ? String(closing_date).trim().slice(0, 10) : null,
+                    created_by: userId,
+                    created_time: now,
+                    updated_by: userId,
+                    updated_time: now,
+                    status: normStatus
+                },
+                { transaction: t }
+            );
+
+            for (const cid of uniqueCompanyIds) {
+                await CompanyJob.create(
+                    {
+                        company_id: cid,
+                        job_id: jobRow.id,
+                        created_by: userId,
+                        created_time: now,
+                        updated_by: userId,
+                        updated_time: now,
+                        status: normStatus
+                    },
+                    { transaction: t }
+                );
+            }
+
+            return jobRow;
         });
 
         return res.status(201).json({
@@ -219,7 +251,9 @@ router.put("/:id", authMiddleware, async (req, res) => {
             min_experience,
             country_id,
             closing_date,
-            status
+            status,
+            company_id,
+            company_ids
         } = req.body || {};
 
         if (title !== undefined && !String(title).trim()) {
@@ -242,21 +276,56 @@ router.put("/:id", authMiddleware, async (req, res) => {
             nextCountryId = countryIdNum;
         }
 
-        await Job.update(
-            {
-                title: title !== undefined ? String(title).trim() : existing.title,
-                description: description !== undefined ? (description ? String(description).trim() : null) : existing.description,
-                opening_count: opening_count !== undefined ? Math.max(1, parseInt(opening_count, 10) || 1) : existing.opening_count,
-                education: education !== undefined ? (education ? String(education).trim() : null) : existing.education,
-                min_experience: min_experience !== undefined ? Math.max(0, parseInt(min_experience, 10) || 0) : existing.min_experience,
-                country_id: nextCountryId,
-                closing_date: closing_date !== undefined ? (closing_date ? String(closing_date).trim().slice(0, 10) : null) : existing.closing_date,
-                updated_by: req.user?.id || null,
-                updated_time: new Date(),
-                status: status !== undefined ? (String(status).toLowerCase() === "inactive" ? "inactive" : "active") : existing.status
-            },
-            { where: { id } }
-        );
+        const now = new Date();
+        const userId = req.user?.id || null;
+        const nextStatus = status !== undefined ? (String(status).toLowerCase() === "inactive" ? "inactive" : "active") : existing.status;
+
+        await sequelize.transaction(async (t) => {
+            await Job.update(
+                {
+                    title: title !== undefined ? String(title).trim() : existing.title,
+                    description: description !== undefined ? (description ? String(description).trim() : null) : existing.description,
+                    opening_count: opening_count !== undefined ? Math.max(1, parseInt(opening_count, 10) || 1) : existing.opening_count,
+                    education: education !== undefined ? (education ? String(education).trim() : null) : existing.education,
+                    min_experience: min_experience !== undefined ? Math.max(0, parseInt(min_experience, 10) || 0) : existing.min_experience,
+                    country_id: nextCountryId,
+                    closing_date: closing_date !== undefined ? (closing_date ? String(closing_date).trim().slice(0, 10) : null) : existing.closing_date,
+                    updated_by: userId,
+                    updated_time: now,
+                    status: nextStatus
+                },
+                { where: { id }, transaction: t }
+            );
+
+            if (company_ids !== undefined || company_id !== undefined) {
+                const rawCompanyIds = Array.isArray(company_ids)
+                    ? company_ids
+                    : company_id !== null && company_id !== ""
+                        ? [company_id]
+                        : [];
+                const uniqueCompanyIds = [...new Set(rawCompanyIds.map((c) => Number(c)).filter((c) => Number.isInteger(c) && c > 0))];
+
+                await sequelize.query("DELETE FROM `company_job` WHERE job_id = ?", {
+                    replacements: [id],
+                    transaction: t
+                });
+
+                for (const cid of uniqueCompanyIds) {
+                    await CompanyJob.create(
+                        {
+                            company_id: cid,
+                            job_id: Number(id),
+                            created_by: userId,
+                            created_time: now,
+                            updated_by: userId,
+                            updated_time: now,
+                            status: nextStatus
+                        },
+                        { transaction: t }
+                    );
+                }
+            }
+        });
 
         const updated = await Job.findByPk(id, { raw: true });
         return res.json({

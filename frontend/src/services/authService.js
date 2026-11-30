@@ -244,7 +244,8 @@ class AuthService {
             ["reports", "/reports"],
             ["financial-year-report", "/financial-year-report"],
             ["notifications", "/notifications"],
-            ["geo-map", "/geo-map"]
+            ["geo-map", "/geo-map"],
+            ["jobs", "/jobs"]
         ];
         const found = order.find(([key]) => this.canAccessPage(key));
         return found ? found[1] : "/dashboard";

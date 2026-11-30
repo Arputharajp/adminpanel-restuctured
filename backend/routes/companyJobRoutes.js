@@ -145,58 +145,77 @@ router.get("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-// 3. Assign job to company
+// 3. Assign job to company (or multiple companies): deletes old company_job records for that job_id and inserts the new ones
 router.post("/", authMiddleware, async (req, res) => {
     try {
-        const { company_id, job_id, status } = req.body || {};
-        const companyIdNum = Number(company_id);
+        const { company_id, company_ids, job_id, status } = req.body || {};
         const jobIdNum = Number(job_id);
 
-        if (!companyIdNum || !Number.isInteger(companyIdNum) || companyIdNum <= 0) {
-            return res.status(400).json({ success: false, message: "Valid company_id is required" });
-        }
         if (!jobIdNum || !Number.isInteger(jobIdNum) || jobIdNum <= 0) {
             return res.status(400).json({ success: false, message: "Valid job_id is required" });
         }
 
-        const [[companyRows], [jobRows]] = await Promise.all([
-            sequelize.query("SELECT id FROM `company` WHERE id = ? LIMIT 1", { replacements: [companyIdNum] }),
-            sequelize.query("SELECT id FROM `job` WHERE id = ? LIMIT 1", { replacements: [jobIdNum] })
-        ]);
+        const rawCompanyIds = Array.isArray(company_ids)
+            ? company_ids
+            : company_id !== undefined && company_id !== null && company_id !== ""
+                ? [company_id]
+                : [];
+        const uniqueCompanyIds = [...new Set(rawCompanyIds.map((c) => Number(c)).filter((c) => Number.isInteger(c) && c > 0))];
 
-        if (!companyRows || companyRows.length === 0) {
-            return res.status(400).json({ success: false, message: "Selected company does not exist" });
+        if (uniqueCompanyIds.length === 0) {
+            return res.status(400).json({ success: false, message: "At least one valid company_id is required" });
         }
+
+        const [jobRows] = await sequelize.query("SELECT id FROM `job` WHERE id = ? LIMIT 1", {
+            replacements: [jobIdNum]
+        });
         if (!jobRows || jobRows.length === 0) {
             return res.status(400).json({ success: false, message: "Selected job does not exist" });
         }
 
-        const [existing] = await sequelize.query(
-            "SELECT id FROM `company_job` WHERE company_id = ? AND job_id = ? LIMIT 1",
-            { replacements: [companyIdNum, jobIdNum] }
+        const [companyRows] = await sequelize.query(
+            "SELECT id FROM `company` WHERE id IN (?)",
+            { replacements: [uniqueCompanyIds] }
         );
-        if (existing && existing.length > 0) {
-            return res.status(400).json({ success: false, message: "This job is already assigned to the selected company" });
+        if (!companyRows || companyRows.length !== uniqueCompanyIds.length) {
+            return res.status(400).json({ success: false, message: "One or more selected companies do not exist" });
         }
 
         const now = new Date();
         const userId = req.user?.id || null;
         const normStatus = String(status || "active").toLowerCase() === "inactive" ? "inactive" : "active";
 
-        const created = await CompanyJob.create({
-            company_id: companyIdNum,
-            job_id: jobIdNum,
-            created_by: userId,
-            created_time: now,
-            updated_by: userId,
-            updated_time: now,
-            status: normStatus
+        const createdRecords = await sequelize.transaction(async (t) => {
+            // Delete old posted company_job records for this job_id before inserting the new ones
+            await sequelize.query("DELETE FROM `company_job` WHERE job_id = ?", {
+                replacements: [jobIdNum],
+                transaction: t
+            });
+
+            const inserted = [];
+            for (const cid of uniqueCompanyIds) {
+                const record = await CompanyJob.create(
+                    {
+                        company_id: cid,
+                        job_id: jobIdNum,
+                        created_by: userId,
+                        created_time: now,
+                        updated_by: userId,
+                        updated_time: now,
+                        status: normStatus
+                    },
+                    { transaction: t }
+                );
+                inserted.push(record);
+            }
+            return inserted;
         });
 
         return res.status(201).json({
             success: true,
-            message: "Company job assigned successfully",
-            data: created
+            message: "Company job updated successfully",
+            data: Array.isArray(company_ids) ? createdRecords : createdRecords[0],
+            records: createdRecords
         });
     } catch (error) {
         console.error("Create company job error:", error.message);
@@ -216,23 +235,74 @@ router.put("/:id", authMiddleware, async (req, res) => {
             return res.status(404).json({ success: false, message: "Company job mapping not found" });
         }
 
-        const { company_id, job_id, status } = req.body || {};
-        const nextCompanyId = company_id !== undefined ? Number(company_id) : existing.company_id;
+        const { company_id, company_ids, job_id, status } = req.body || {};
         const nextJobId = job_id !== undefined ? Number(job_id) : existing.job_id;
-
-        if (!nextCompanyId || !Number.isInteger(nextCompanyId) || nextCompanyId <= 0) {
-            return res.status(400).json({ success: false, message: "Valid company_id is required" });
-        }
         if (!nextJobId || !Number.isInteger(nextJobId) || nextJobId <= 0) {
             return res.status(400).json({ success: false, message: "Valid job_id is required" });
         }
 
-        const [[companyRows], [jobRows], [duplicateRows]] = await Promise.all([
+        if (Array.isArray(company_ids)) {
+            const uniqueCompanyIds = [...new Set(company_ids.map((c) => Number(c)).filter((c) => Number.isInteger(c) && c > 0))];
+            if (uniqueCompanyIds.length === 0) {
+                return res.status(400).json({ success: false, message: "At least one valid company_id is required" });
+            }
+            const [[jobRows], [companyRows]] = await Promise.all([
+                sequelize.query("SELECT id FROM `job` WHERE id = ? LIMIT 1", { replacements: [nextJobId] }),
+                sequelize.query("SELECT id FROM `company` WHERE id IN (?)", { replacements: [uniqueCompanyIds] })
+            ]);
+            if (!jobRows || jobRows.length === 0) {
+                return res.status(400).json({ success: false, message: "Selected job does not exist" });
+            }
+            if (!companyRows || companyRows.length !== uniqueCompanyIds.length) {
+                return res.status(400).json({ success: false, message: "One or more selected companies do not exist" });
+            }
+
+            const now = new Date();
+            const userId = req.user?.id || null;
+            const normStatus = status !== undefined
+                ? (String(status).toLowerCase() === "inactive" ? "inactive" : "active")
+                : existing.status;
+
+            const updatedRecords = await sequelize.transaction(async (t) => {
+                await sequelize.query("DELETE FROM `company_job` WHERE job_id = ?", {
+                    replacements: [nextJobId],
+                    transaction: t
+                });
+                const inserted = [];
+                for (const cid of uniqueCompanyIds) {
+                    const rec = await CompanyJob.create(
+                        {
+                            company_id: cid,
+                            job_id: nextJobId,
+                            created_by: userId,
+                            created_time: now,
+                            updated_by: userId,
+                            updated_time: now,
+                            status: normStatus
+                        },
+                        { transaction: t }
+                    );
+                    inserted.push(rec);
+                }
+                return inserted;
+            });
+
+            return res.json({
+                success: true,
+                message: "Company job updated successfully",
+                data: updatedRecords,
+                records: updatedRecords
+            });
+        }
+
+        const nextCompanyId = company_id !== undefined ? Number(company_id) : existing.company_id;
+        if (!nextCompanyId || !Number.isInteger(nextCompanyId) || nextCompanyId <= 0) {
+            return res.status(400).json({ success: false, message: "Valid company_id is required" });
+        }
+
+        const [[companyRows], [jobRows]] = await Promise.all([
             sequelize.query("SELECT id FROM `company` WHERE id = ? LIMIT 1", { replacements: [nextCompanyId] }),
-            sequelize.query("SELECT id FROM `job` WHERE id = ? LIMIT 1", { replacements: [nextJobId] }),
-            sequelize.query("SELECT id FROM `company_job` WHERE company_id = ? AND job_id = ? AND id != ? LIMIT 1", {
-                replacements: [nextCompanyId, nextJobId, id]
-            })
+            sequelize.query("SELECT id FROM `job` WHERE id = ? LIMIT 1", { replacements: [nextJobId] })
         ]);
 
         if (!companyRows || companyRows.length === 0) {
@@ -241,22 +311,25 @@ router.put("/:id", authMiddleware, async (req, res) => {
         if (!jobRows || jobRows.length === 0) {
             return res.status(400).json({ success: false, message: "Selected job does not exist" });
         }
-        if (duplicateRows && duplicateRows.length > 0) {
-            return res.status(400).json({ success: false, message: "This job is already assigned to the selected company" });
-        }
 
-        await CompanyJob.update(
-            {
-                company_id: nextCompanyId,
-                job_id: nextJobId,
-                updated_by: req.user?.id || null,
-                updated_time: new Date(),
-                status: status !== undefined ? (String(status).toLowerCase() === "inactive" ? "inactive" : "active") : existing.status
-            },
-            { where: { id } }
-        );
+        const updated = await sequelize.transaction(async (t) => {
+            await sequelize.query("DELETE FROM `company_job` WHERE job_id = ? AND id != ?", {
+                replacements: [nextJobId, id],
+                transaction: t
+            });
+            await CompanyJob.update(
+                {
+                    company_id: nextCompanyId,
+                    job_id: nextJobId,
+                    updated_by: req.user?.id || null,
+                    updated_time: new Date(),
+                    status: status !== undefined ? (String(status).toLowerCase() === "inactive" ? "inactive" : "active") : existing.status
+                },
+                { where: { id }, transaction: t }
+            );
+            return CompanyJob.findByPk(id, { raw: true, transaction: t });
+        });
 
-        const updated = await CompanyJob.findByPk(id, { raw: true });
         return res.json({
             success: true,
             message: "Company job updated successfully",

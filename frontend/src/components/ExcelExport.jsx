@@ -170,7 +170,7 @@ const ExcelExport = ({
 
             let hasAnyTotal = false;
             const totalRow = headers.map((header, colIndex) => {
-                if (colIndex === 0) return "OVERALL TOTAL";
+                if (colIndex === 2) return "OVERALL TOTAL";
                 if (!shouldSumColumn(header)) return "";
                 let sum = 0;
                 let foundNumeric = false;
@@ -202,28 +202,30 @@ const ExcelExport = ({
             const summaryBlock = [];
             if (resolvedSummary && typeof resolvedSummary === "object") {
                 summaryBlock.push([]);
-                summaryBlock.push(["FILTER SUMMARY"]);
+                summaryBlock.push(["", "", "FILTER SUMMARY"]);
                 if (resolvedSummary.fromDate !== undefined) {
-                    summaryBlock.push(["From Date", resolvedSummary.fromDate || "All"]);
+                    summaryBlock.push(["", "", "From Date", resolvedSummary.fromDate || "All"]);
                 }
                 if (resolvedSummary.toDate !== undefined) {
-                    summaryBlock.push(["To Date", resolvedSummary.toDate || "All"]);
+                    summaryBlock.push(["", "", "To Date", resolvedSummary.toDate || "All"]);
                 }
                 if (resolvedSummary.status !== undefined) {
-                    summaryBlock.push(["Status", resolvedSummary.status || "All"]);
+                    summaryBlock.push(["", "", "Status", resolvedSummary.status || "All"]);
                 }
                 if (resolvedSummary.financialYear !== undefined) {
-                    summaryBlock.push(["Financial Year", resolvedSummary.financialYear || "All"]);
+                    summaryBlock.push(["", "", "Financial Year", resolvedSummary.financialYear || "All"]);
                 }
                 summaryBlock.push([
+                    "",
+                    "",
                     resolvedSummary.totalLabel || "Total Number of Documents",
                     resolvedSummary.totalCount !== undefined ? resolvedSummary.totalCount : rows.length
                 ]);
             } else {
                 summaryBlock.push([]);
-                summaryBlock.push(["SUMMARY"]);
-                summaryBlock.push(["Exported Date", `${currentDate} ${hh}:${min}:${ss}`]);
-                summaryBlock.push(["Total Records", rows.length]);
+                summaryBlock.push(["", "", "SUMMARY"]);
+                summaryBlock.push(["", "", "Exported Date", `${currentDate} ${hh}:${min}:${ss}`]);
+                summaryBlock.push(["", "", "Total Records", rows.length]);
             }
 
             const allSheetRows = [
@@ -236,7 +238,14 @@ const ExcelExport = ({
             // 5. Create worksheet directly from arrays
             const worksheet = XLSX.utils.aoa_to_sheet(allSheetRows);
 
-            // Apply bold styling and formatting to row 0 (headers)
+            const thinBorder = {
+                top: { style: "thin", color: { rgb: "CBD5E1" } },
+                bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+                left: { style: "thin", color: { rgb: "CBD5E1" } },
+                right: { style: "thin", color: { rgb: "CBD5E1" } },
+            };
+
+            // Apply bold styling and print-ready formatting to row 0 (headers)
             headers.forEach((_, colIndex) => {
                 const cellRef = XLSX.utils.encode_cell({ c: colIndex, r: 0 });
                 if (worksheet[cellRef]) {
@@ -245,15 +254,46 @@ const ExcelExport = ({
                             name: "Calibri",
                             sz: 11,
                             bold: true,
-                            color: { rgb: "000000" },
+                            color: { rgb: "0F172A" },
+                        },
+                        fill: {
+                            patternType: "solid",
+                            fgColor: { rgb: "E2E8F0" },
+                        },
+                        border: {
+                            top: { style: "medium", color: { rgb: "64748B" } },
+                            bottom: { style: "medium", color: { rgb: "64748B" } },
+                            left: { style: "thin", color: { rgb: "CBD5E1" } },
+                            right: { style: "thin", color: { rgb: "CBD5E1" } },
                         },
                         alignment: {
                             vertical: "center",
                             horizontal: "left",
+                            wrapText: true,
                         },
                     };
                 }
             });
+
+            // Style data rows for clean grid & print readability
+            for (let r = 1; r <= rows.length; r++) {
+                headers.forEach((_, colIndex) => {
+                    const cellRef = XLSX.utils.encode_cell({ c: colIndex, r });
+                    const cell = worksheet[cellRef];
+                    if (cell) {
+                        const isNumeric = typeof cell.v === "number";
+                        cell.s = {
+                            font: { name: "Calibri", sz: 10, color: { rgb: "1E293B" } },
+                            border: thinBorder,
+                            alignment: {
+                                vertical: "center",
+                                horizontal: isNumeric ? "right" : "left",
+                                wrapText: true,
+                            },
+                        };
+                    }
+                });
+            }
 
             // Style Overall Total row if present
             if (hasAnyTotal) {
@@ -261,43 +301,111 @@ const ExcelExport = ({
                 headers.forEach((_, colIndex) => {
                     const totalCellRef = XLSX.utils.encode_cell({ c: colIndex, r: totalRowIndex });
                     if (worksheet[totalCellRef]) {
+                        const isNumeric = typeof worksheet[totalCellRef].v === "number";
                         worksheet[totalCellRef].s = {
-                            font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "000000" } },
+                            font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "0F172A" } },
+                            fill: { patternType: "solid", fgColor: { rgb: "F1F5F9" } },
+                            border: {
+                                top: { style: "thin", color: { rgb: "64748B" } },
+                                bottom: { style: "double", color: { rgb: "64748B" } },
+                                left: { style: "thin", color: { rgb: "CBD5E1" } },
+                                right: { style: "thin", color: { rgb: "CBD5E1" } },
+                            },
+                            alignment: {
+                                vertical: "center",
+                                horizontal: isNumeric ? "right" : "left",
+                            },
                         };
                     }
                 });
             }
 
-            // Style summary title row
+            // Style summary block starting in 3rd column (col index 2 = C, value in col index 3 = D)
             const summaryTitleRowIndex = rows.length + (hasAnyTotal ? 4 : 2);
-            const summaryTitleRef = XLSX.utils.encode_cell({ c: 0, r: summaryTitleRowIndex });
-            if (worksheet[summaryTitleRef]) {
+            [2, 3].forEach((c) => {
+                const summaryTitleRef = XLSX.utils.encode_cell({ c, r: summaryTitleRowIndex });
+                if (!worksheet[summaryTitleRef]) {
+                    worksheet[summaryTitleRef] = { t: "s", v: "" };
+                }
                 worksheet[summaryTitleRef].s = {
-                    font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "000000" } },
+                    font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "0F172A" } },
+                    fill: { patternType: "solid", fgColor: { rgb: "E2E8F0" } },
+                    border: thinBorder,
+                    alignment: { vertical: "center", horizontal: "left" },
                 };
+            });
+
+            for (let r = summaryTitleRowIndex + 1; r < allSheetRows.length; r++) {
+                const labelRef = XLSX.utils.encode_cell({ c: 2, r });
+                const valueRef = XLSX.utils.encode_cell({ c: 3, r });
+                if (worksheet[labelRef]) {
+                    worksheet[labelRef].s = {
+                        font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "334155" } },
+                        fill: { patternType: "solid", fgColor: { rgb: "F8FAFC" } },
+                        border: thinBorder,
+                        alignment: { vertical: "center", horizontal: "left" },
+                    };
+                }
+                if (worksheet[valueRef]) {
+                    const isNumeric = typeof worksheet[valueRef].v === "number";
+                    worksheet[valueRef].s = {
+                        font: { name: "Calibri", sz: 10, color: { rgb: "0F172A" } },
+                        border: thinBorder,
+                        alignment: { vertical: "center", horizontal: isNumeric ? "right" : "left" },
+                    };
+                }
             }
 
-            // Set header row height
-            worksheet["!rows"] = [{ hpt: 24 }];
+            // Set clean row heights for print readability
+            worksheet["!rows"] = allSheetRows.map((_, rowIdx) => {
+                if (rowIdx === 0) return { hpt: 26 };
+                return { hpt: 20 };
+            });
 
-            // Auto-calculate column widths
-            worksheet["!cols"] = headers.map((header, index) => {
+            // Auto-calculate column widths (at least 4 columns so summary cols C & D are sized)
+            const totalCols = Math.max(headers.length, 4);
+            worksheet["!cols"] = Array.from({ length: totalCols }, (_, index) => {
+                const header = headers[index] || "";
                 const maxContentLength = allSheetRows.reduce(
                     (max, row) =>
                         Math.max(
                             max,
-                            String(row[index] || "").length
+                            String(row[index] ?? "").length
                         ),
-                    String(header || "").length
+                    String(header).length
                 );
 
                 return {
                     wch: Math.min(
-                        Math.max(maxContentLength + 3, 10),
-                        60
+                        Math.max(maxContentLength + 1, 4),
+                        50
                     ),
                 };
             });
+
+            // Print-friendly Excel page setup (A4 Landscape, fit all columns on 1 page wide)
+            worksheet["!pageSetup"] = {
+                orientation: "landscape",
+                paperSize: 9,
+                fitToWidth: 1,
+                fitToHeight: 0,
+            };
+            worksheet["!margins"] = {
+                left: 0.3,
+                right: 0.3,
+                top: 0.4,
+                bottom: 0.4,
+                header: 0.2,
+                footer: 0.2,
+            };
+            if (headers.length > 0) {
+                worksheet["!autofilter"] = {
+                    ref: XLSX.utils.encode_range({
+                        s: { r: 0, c: 0 },
+                        e: { r: rows.length, c: headers.length - 1 },
+                    }),
+                };
+            }
 
             // 5. Create workbook
             const workbook = XLSX.utils.book_new();
