@@ -77,6 +77,20 @@ async function handleCreateInvestor(req, res, isPublic = false) {
         logger.info(`[Investor] Stored in DB (id=${created.id}), queuing mail execution`);
         const detailLink = `/investors/edit/${created.id}`;
 
+        let resolvedCityName = req.body?.city_name || req.body?.city || "";
+        if (!resolvedCityName && resolvedCityId) {
+            const [cityRows] = await sequelize.query("SELECT name FROM `city` WHERE id = ? LIMIT 1", {
+                replacements: [resolvedCityId]
+            });
+            if (cityRows?.length) resolvedCityName = cityRows[0].name;
+        }
+
+        res.status(201).json({
+            success: true,
+            message: "Investor inquiry submitted successfully",
+            data: created
+        });
+
         notifyAdmins({
             title: "New Investor Inquiry Received",
             body: `${created.name}${created.investor_company_name ? ` (${created.investor_company_name})` : ""} — ${created.email} submitted an investor inquiry${resolvedWebsiteId ? ` from Website #${resolvedWebsiteId}` : ""}.`,
@@ -101,17 +115,11 @@ async function handleCreateInvestor(req, res, isPublic = false) {
                 { label: "Email", value: created.email },
                 { label: "Mobile", value: fullPhone },
                 { label: "WhatsApp", value: fullWa },
-                { label: "City", value: req.body?.city_name || req.body?.city || "" },
+                { label: "City", value: resolvedCityName },
             ],
         }, { link: detailLink });
-
-        return res.status(201).json({
-            success: true,
-            message: "Investor inquiry submitted successfully",
-            data: created
-        });
     } catch (error) {
-        console.error("Create investor error:", error.message);
+        logger.error(`[Investor] Create error: ${error.message}`);
         return res.status(400).json({
             success: false,
             message: error.message || "Failed to submit investor inquiry"

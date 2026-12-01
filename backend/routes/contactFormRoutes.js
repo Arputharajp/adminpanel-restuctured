@@ -77,6 +77,20 @@ async function handleCreateContactForm(req, res, isPublic = false) {
         logger.info(`[ContactForm] Stored in DB (id=${created.id}), queuing mail execution`);
         const detailLink = `/contact-forms/edit/${created.id}`;
 
+        let resolvedCityName = req.body?.city_name || req.body?.city || "";
+        if (!resolvedCityName && resolvedCityId) {
+            const [cityRows] = await sequelize.query("SELECT name FROM `city` WHERE id = ? LIMIT 1", {
+                replacements: [resolvedCityId]
+            });
+            if (cityRows?.length) resolvedCityName = cityRows[0].name;
+        }
+
+        res.status(201).json({
+            success: true,
+            message: "Contact form submitted successfully",
+            data: created
+        });
+
         notifyAdmins({
             title: "New Contact Inquiry Received",
             body: `${created.name} (${created.email}) submitted a contact form${resolvedWebsiteId ? ` from Website #${resolvedWebsiteId}` : ""}.`,
@@ -99,18 +113,12 @@ async function handleCreateContactForm(req, res, isPublic = false) {
                 { label: "Email", value: created.email },
                 { label: "Mobile", value: fullPhone },
                 { label: "WhatsApp", value: fullWa },
-                { label: "City", value: req.body?.city_name || req.body?.city || "" },
+                { label: "City", value: resolvedCityName },
                 { label: "Message", value: created.description || "" },
             ],
         }, { link: detailLink });
-
-        return res.status(201).json({
-            success: true,
-            message: "Contact form submitted successfully",
-            data: created
-        });
     } catch (error) {
-        console.error("Create contact form error:", error.message);
+        logger.error(`[ContactForm] Create error: ${error.message}`);
         return res.status(400).json({
             success: false,
             message: error.message || "Failed to submit contact form"
