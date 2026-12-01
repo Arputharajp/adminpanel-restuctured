@@ -35,6 +35,8 @@ const geoRoutes = require("./routes/geoRoutes");
 const jobRoutes = require("./routes/jobRoutes");
 const companyJobRoutes = require("./routes/companyJobRoutes");
 const candidateRoutes = require("./routes/candidateRoutes");
+const contactFormRoutes = require("./routes/contactFormRoutes");
+const investorRoutes = require("./routes/investorRoutes");
 
 // ======================================
 // INIT EXPRESS
@@ -124,6 +126,9 @@ app.use("/api/geography", geoRoutes);
 app.use("/api/jobs", jobRoutes);
 app.use("/api/company-jobs", companyJobRoutes);
 app.use("/api/candidates", candidateRoutes);
+app.use("/api/contact-forms", contactFormRoutes);
+app.use("/api/contacts", contactFormRoutes);
+app.use("/api/investors", investorRoutes);
 
 // ======================================
 // SYSTEM & HEALTH CHECK

@@ -1,0 +1,326 @@
+/**
+ * ============================================================================
+ * CONTACT FORM ROUTES (backend/routes/contactFormRoutes.js)
+ * ============================================================================
+ */
+
+const express = require("express");
+const sequelize = require("../config/database");
+const authMiddleware = require("../middleware/authMiddleware");
+const ContactForm = require("../models/ContactForm");
+
+const router = express.Router();
+
+const toNullableInt = (val) => {
+    if (val === undefined || val === null || val === "") return null;
+    const n = Number(val);
+    return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+// Shared helper to create a contact_form record (used by both public website & admin)
+async function handleCreateContactForm(req, res, isPublic = false) {
+    try {
+        const {
+            name,
+            email,
+            description,
+            city_id,
+            country_code,
+            phone,
+            whatsapp,
+            status,
+            company_id,
+            website_id
+        } = req.body || {};
+
+        if (!name || !String(name).trim()) {
+            return res.status(400).json({ success: false, message: "Name is required" });
+        }
+        if (!email || !String(email).trim()) {
+            return res.status(400).json({ success: false, message: "Email is required" });
+        }
+
+        const now = new Date();
+        const userId = isPublic ? null : (req.user?.id || null);
+        const normStatus =
+            !isPublic && String(status || "active").toLowerCase() === "inactive"
+                ? "inactive"
+                : "active";
+
+        const created = await ContactForm.create({
+            name: String(name).trim(),
+            email: String(email).trim(),
+            description: description ? String(description).trim() : null,
+            city_id: toNullableInt(city_id),
+            country_code: country_code ? String(country_code).trim() : null,
+            phone: phone ? String(phone).trim() : null,
+            whatsapp: whatsapp ? String(whatsapp).trim() : null,
+            created_by: userId,
+            created_at: now,
+            updated_at: now,
+            updated_by: userId,
+            status: normStatus,
+            company_id: toNullableInt(company_id),
+            website_id: toNullableInt(website_id)
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "Contact form submitted successfully",
+            data: created
+        });
+    } catch (error) {
+        console.error("Create contact form error:", error.message);
+        return res.status(400).json({
+            success: false,
+            message: error.message || "Failed to submit contact form"
+        });
+    }
+}
+
+// 0. Public website submission endpoint (no authMiddleware required)
+router.post("/public", async (req, res) => {
+    return handleCreateContactForm(req, res, true);
+});
+
+// 1. List contact form submissions with search, filters & pagination
+router.get("/", authMiddleware, async (req, res) => {
+    try {
+        const params = req.query || {};
+        let query = `
+            SELECT
+                cf.id,
+                cf.name,
+                cf.email,
+                cf.description,
+                cf.city_id,
+                ci.name AS city_name,
+                st.name AS state_name,
+                co.name AS country_name,
+                cf.country_code,
+                cf.phone,
+                cf.whatsapp,
+                cf.created_by,
+                cf.created_at,
+                cf.updated_at,
+                cf.updated_by,
+                cf.status,
+                cf.company_id,
+                c.name AS company_name,
+                cf.website_id,
+                w.name AS website_name
+            FROM \`contact_form\` cf
+            LEFT JOIN \`city\` ci ON ci.id = cf.city_id
+            LEFT JOIN \`state\` st ON st.id = ci.state_id
+            LEFT JOIN \`country\` co ON co.id = st.country_id
+            LEFT JOIN \`company\` c ON c.id = cf.company_id
+            LEFT JOIN \`website\` w ON w.id = cf.website_id
+            WHERE 1=1
+        `;
+        const queryParams = [];
+
+        if (params.search && String(params.search).trim()) {
+            query += " AND (cf.name LIKE ? OR cf.email LIKE ? OR cf.phone LIKE ? OR cf.whatsapp LIKE ? OR cf.description LIKE ? OR ci.name LIKE ? OR c.name LIKE ? OR w.name LIKE ?)";
+            const s = `%${String(params.search).trim()}%`;
+            queryParams.push(s, s, s, s, s, s, s, s);
+        }
+
+        if (params.status && params.status !== "all") {
+            query += " AND cf.status = ?";
+            queryParams.push(String(params.status).trim().toLowerCase());
+        }
+
+        if (params.company_id && params.company_id !== "all") {
+            query += " AND cf.company_id = ?";
+            queryParams.push(Number(params.company_id));
+        }
+
+        if (params.website_id && params.website_id !== "all") {
+            query += " AND cf.website_id = ?";
+            queryParams.push(Number(params.website_id));
+        }
+
+        if (params.city_id && params.city_id !== "all") {
+            query += " AND cf.city_id = ?";
+            queryParams.push(Number(params.city_id));
+        }
+
+        query += " ORDER BY cf.id DESC";
+
+        const [allRows] = await sequelize.query(query, { replacements: queryParams });
+        const total = allRows.length;
+
+        if (params.all === "true" || params.pagination === "false") {
+            return res.json({
+                success: true,
+                total,
+                data: allRows
+            });
+        }
+
+        const page = Math.max(1, parseInt(params.page, 10) || 1);
+        const pageSize = Math.max(1, parseInt(params.pageSize || params.limit, 10) || 10);
+        const startIndex = (page - 1) * pageSize;
+        const paginatedRows = allRows.slice(startIndex, startIndex + pageSize);
+
+        return res.json({
+            success: true,
+            total,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            data: paginatedRows
+        });
+    } catch (error) {
+        console.error("List contact forms error:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve contact form submissions"
+        });
+    }
+});
+
+// 2. Get single contact form submission by ID
+router.get("/:id", authMiddleware, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const [rows] = await sequelize.query(
+            `SELECT
+                cf.*,
+                ci.name AS city_name,
+                st.name AS state_name,
+                co.name AS country_name,
+                c.name AS company_name,
+                w.name AS website_name
+             FROM \`contact_form\` cf
+             LEFT JOIN \`city\` ci ON ci.id = cf.city_id
+             LEFT JOIN \`state\` st ON st.id = ci.state_id
+             LEFT JOIN \`country\` co ON co.id = st.country_id
+             LEFT JOIN \`company\` c ON c.id = cf.company_id
+             LEFT JOIN \`website\` w ON w.id = cf.website_id
+             WHERE cf.id = ?
+             LIMIT 1`,
+            { replacements: [id] }
+        );
+
+        if (!rows || rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Contact form record not found"
+            });
+        }
+
+        return res.json({
+            success: true,
+            data: rows[0]
+        });
+    } catch (error) {
+        console.error("Get contact form error:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve contact form record"
+        });
+    }
+});
+
+// 3. Admin create contact form record
+router.post("/", authMiddleware, async (req, res) => {
+    return handleCreateContactForm(req, res, false);
+});
+
+// 4. Update contact form record
+router.put("/:id", authMiddleware, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const existing = await ContactForm.findByPk(id, { raw: true });
+        if (!existing) {
+            return res.status(404).json({ success: false, message: "Contact form record not found" });
+        }
+
+        const {
+            name,
+            email,
+            description,
+            city_id,
+            country_code,
+            phone,
+            whatsapp,
+            status,
+            company_id,
+            website_id
+        } = req.body || {};
+
+        if (name !== undefined && !String(name).trim()) {
+            return res.status(400).json({ success: false, message: "Name cannot be empty" });
+        }
+        if (email !== undefined && !String(email).trim()) {
+            return res.status(400).json({ success: false, message: "Email cannot be empty" });
+        }
+
+        const now = new Date();
+        const userId = req.user?.id || null;
+        const normStatus =
+            status !== undefined
+                ? String(status).toLowerCase() === "inactive"
+                    ? "inactive"
+                    : "active"
+                : existing.status;
+
+        await ContactForm.update(
+            {
+                name: name !== undefined ? String(name).trim() : existing.name,
+                email: email !== undefined ? String(email).trim() : existing.email,
+                description: description !== undefined ? (description ? String(description).trim() : null) : existing.description,
+                city_id: city_id !== undefined ? toNullableInt(city_id) : existing.city_id,
+                country_code: country_code !== undefined ? (country_code ? String(country_code).trim() : null) : existing.country_code,
+                phone: phone !== undefined ? (phone ? String(phone).trim() : null) : existing.phone,
+                whatsapp: whatsapp !== undefined ? (whatsapp ? String(whatsapp).trim() : null) : existing.whatsapp,
+                updated_at: now,
+                updated_by: userId,
+                status: normStatus,
+                company_id: company_id !== undefined ? toNullableInt(company_id) : existing.company_id,
+                website_id: website_id !== undefined ? toNullableInt(website_id) : existing.website_id
+            },
+            { where: { id } }
+        );
+
+        const updated = await ContactForm.findByPk(id, { raw: true });
+        return res.json({
+            success: true,
+            message: "Contact form record updated successfully",
+            data: updated
+        });
+    } catch (error) {
+        console.error("Update contact form error:", error.message);
+        return res.status(400).json({
+            success: false,
+            message: error.message || "Failed to update contact form record"
+        });
+    }
+});
+
+// 5. Delete contact form record
+router.delete("/:id", authMiddleware, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const existing = await ContactForm.findByPk(id, { raw: true });
+        if (!existing) {
+            return res.status(404).json({ success: false, message: "Contact form record not found" });
+        }
+
+        await ContactForm.destroy({ where: { id } });
+
+        return res.json({
+            success: true,
+            message: "Contact form record deleted successfully"
+        });
+    } catch (error) {
+        console.error("Delete contact form error:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to delete contact form record"
+        });
+    }
+});
+
+module.exports = router;
