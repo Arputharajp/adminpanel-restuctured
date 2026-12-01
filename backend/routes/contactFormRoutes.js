@@ -10,6 +10,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 const ContactForm = require("../models/ContactForm");
 const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
 const { triggerEnquiryEmailAsync } = require("../utils/mailServiceHelper");
+const { notifyAdmins } = require("../utils/notificationHelper");
 
 const router = express.Router();
 
@@ -65,26 +66,34 @@ async function handleCreateContactForm(req, res, isPublic = false) {
             website_id: resolvedWebsiteId
         });
 
-        if (isPublic) {
-            const fullPhone = [country_code ? String(country_code).trim() : "", rawMobile ? String(rawMobile).trim() : ""].filter(Boolean).join(" ");
-            const fullWa = [country_code ? String(country_code).trim() : "", whatsapp ? String(whatsapp).trim() : ""].filter(Boolean).join(" ");
-            triggerEnquiryEmailAsync({
-                formType: "contact",
-                websiteId: resolvedWebsiteId,
-                referenceId: `CNT-${created.id}`,
-                submissionDate: now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
-                contactName: created.name,
-                contactEmail: created.email,
-                fields: [
-                    { label: "Name", value: created.name },
-                    { label: "Email", value: created.email },
-                    { label: "Mobile", value: fullPhone },
-                    { label: "WhatsApp", value: fullWa },
-                    { label: "City", value: req.body?.city_name || req.body?.city || "" },
-                    { label: "Message", value: created.description || "" },
-                ],
-            });
-        }
+        const detailLink = `/contact-forms/edit/${created.id}`;
+
+        notifyAdmins({
+            title: "New Contact Inquiry Received",
+            body: `${created.name} (${created.email}) submitted a contact form${resolvedWebsiteId ? ` from Website #${resolvedWebsiteId}` : ""}.`,
+            type: "contact",
+            severity: "info",
+            link: detailLink,
+        });
+
+        const fullPhone = [country_code ? String(country_code).trim() : "", rawMobile ? String(rawMobile).trim() : ""].filter(Boolean).join(" ");
+        const fullWa = [country_code ? String(country_code).trim() : "", whatsapp ? String(whatsapp).trim() : ""].filter(Boolean).join(" ");
+        triggerEnquiryEmailAsync({
+            formType: "contact",
+            websiteId: resolvedWebsiteId,
+            referenceId: `CNT-${created.id}`,
+            submissionDate: now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+            contactName: created.name,
+            contactEmail: created.email,
+            fields: [
+                { label: "Name", value: created.name },
+                { label: "Email", value: created.email },
+                { label: "Mobile", value: fullPhone },
+                { label: "WhatsApp", value: fullWa },
+                { label: "City", value: req.body?.city_name || req.body?.city || "" },
+                { label: "Message", value: created.description || "" },
+            ],
+        }, { link: detailLink });
 
         return res.status(201).json({
             success: true,

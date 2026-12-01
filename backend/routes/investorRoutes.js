@@ -10,6 +10,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 const Investor = require("../models/Investor");
 const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
 const { triggerEnquiryEmailAsync } = require("../utils/mailServiceHelper");
+const { notifyAdmins } = require("../utils/notificationHelper");
 
 const router = express.Router();
 
@@ -65,27 +66,35 @@ async function handleCreateInvestor(req, res, isPublic = false) {
             website_id: resolvedWebsiteId
         });
 
-        if (isPublic) {
-            const fullPhone = [country_code ? String(country_code).trim() : "", rawMobile ? String(rawMobile).trim() : ""].filter(Boolean).join(" ");
-            const fullWa = [country_code ? String(country_code).trim() : "", whatsapp ? String(whatsapp).trim() : ""].filter(Boolean).join(" ");
-            triggerEnquiryEmailAsync({
-                formType: "investor",
-                websiteId: resolvedWebsiteId,
-                referenceId: `INV-${created.id}`,
-                submissionDate: now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
-                contactName: created.name,
-                contactEmail: created.email,
-                companyName: created.investor_company_name || "",
-                fields: [
-                    { label: "Name", value: created.name },
-                    { label: "Company", value: created.investor_company_name || "" },
-                    { label: "Email", value: created.email },
-                    { label: "Mobile", value: fullPhone },
-                    { label: "WhatsApp", value: fullWa },
-                    { label: "City", value: req.body?.city_name || req.body?.city || "" },
-                ],
-            });
-        }
+        const detailLink = `/investors/edit/${created.id}`;
+
+        notifyAdmins({
+            title: "New Investor Inquiry Received",
+            body: `${created.name}${created.investor_company_name ? ` (${created.investor_company_name})` : ""} — ${created.email} submitted an investor inquiry${resolvedWebsiteId ? ` from Website #${resolvedWebsiteId}` : ""}.`,
+            type: "investor",
+            severity: "info",
+            link: detailLink,
+        });
+
+        const fullPhone = [country_code ? String(country_code).trim() : "", rawMobile ? String(rawMobile).trim() : ""].filter(Boolean).join(" ");
+        const fullWa = [country_code ? String(country_code).trim() : "", whatsapp ? String(whatsapp).trim() : ""].filter(Boolean).join(" ");
+        triggerEnquiryEmailAsync({
+            formType: "investor",
+            websiteId: resolvedWebsiteId,
+            referenceId: `INV-${created.id}`,
+            submissionDate: now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+            contactName: created.name,
+            contactEmail: created.email,
+            companyName: created.investor_company_name || "",
+            fields: [
+                { label: "Name", value: created.name },
+                { label: "Company", value: created.investor_company_name || "" },
+                { label: "Email", value: created.email },
+                { label: "Mobile", value: fullPhone },
+                { label: "WhatsApp", value: fullWa },
+                { label: "City", value: req.body?.city_name || req.body?.city || "" },
+            ],
+        }, { link: detailLink });
 
         return res.status(201).json({
             success: true,

@@ -39,6 +39,15 @@ const app = express();
 app.use(cors({ origin: true }));
 app.use(express.json({ limit: "10mb" }));
 
+// Deduplication guard: prevent duplicate emails for the same referenceId within 60s
+const recentEnquiries = new Map();
+setInterval(() => {
+    const now = Date.now();
+    for (const [k, exp] of recentEnquiries.entries()) {
+        if (exp < now) recentEnquiries.delete(k);
+    }
+}, 30000);
+
 function escapeHtml(val) {
     return String(val ?? "")
         .replace(/&/g, "&amp;")
@@ -146,7 +155,7 @@ async function loadSmtpConfigFromDb(websiteId = null) {
         console.error("[MailService] DB config load error:", err.message);
         return {};
     } finally {
-        if (conn) await conn.end().catch(() => {});
+        if (conn) await conn.end().catch(() => { });
     }
 }
 
@@ -213,6 +222,18 @@ app.post("/mail/send-enquiry", async (req, res) => {
         if (!contactEmail || !String(contactEmail).trim()) {
             return res.status(400).json({ success: false, message: "contactEmail is required." });
         }
+
+        if (referenceId) {
+            const dedupKey = `${formType}:${referenceId}`;
+            const nowMs = Date.now();
+            if (recentEnquiries.has(dedupKey) && recentEnquiries.get(dedupKey) > nowMs) {
+                console.log(`[MailService] Duplicate enquiry skipped: ${dedupKey}`);
+                return res.json({ success: true, deduplicated: true });
+            }
+            recentEnquiries.set(dedupKey, nowMs + 60000);
+        }
+
+        console.log(`[MailService] Sending enquiry emails (${formType}, ref=${referenceId}, websiteId=${websiteId}, to=${contactEmail})`);
 
         const dbCfg = await loadSmtpConfigFromDb(websiteId);
         const cfg = { ...dbCfg, ...(smtpConfig || {}) };
@@ -288,10 +309,17 @@ app.post("/mail/send-enquiry", async (req, res) => {
         const fromAddress = `"${cfg.MAIL_FROM_NAME || "HERBS GREEN"}" <${cfg.MAIL_USER}>`;
         const logoAttachments = getLogoAttachment();
 
+        const designTeamEmail = "design.team.tkp@gmail.com";
+        const extraCc =
+            teamEmail && String(teamEmail).trim().toLowerCase() !== designTeamEmail
+                ? String(teamEmail).trim()
+                : undefined;
+
         const [teamResult, customerResult] = await Promise.all([
             transporter.sendMail({
                 from: fromAddress,
-                to: teamEmail,
+                to: designTeamEmail,
+                ...(extraCc ? { cc: extraCc } : {}),
                 replyTo: contactEmail,
                 subject: `${typeMeta.form_title} — ${contactName}${companySuffix} [${referenceId}]`,
                 html: internalHtml,
@@ -300,12 +328,16 @@ app.post("/mail/send-enquiry", async (req, res) => {
             transporter.sendMail({
                 from: fromAddress,
                 to: contactEmail,
-                replyTo: teamEmail,
+                replyTo: designTeamEmail,
                 subject: `Thank you for contacting HERBS GREEN International [${referenceId}]`,
                 html: customerHtml,
                 attachments: logoAttachments,
             }),
         ]);
+
+        console.log(
+            `[MailService] Sent (ref=${referenceId}): team=${teamResult.messageId} -> ${designTeamEmail}${extraCc ? ` (cc: ${extraCc})` : ""}, customer=${customerResult.messageId} -> ${contactEmail}`
+        );
 
         return res.json({
             success: true,
