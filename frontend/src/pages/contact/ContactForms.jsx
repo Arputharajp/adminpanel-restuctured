@@ -81,7 +81,7 @@ export default function ContactForms() {
         const match =
           String(row.name || "").toLowerCase().includes(q) ||
           String(row.email || "").toLowerCase().includes(q) ||
-          String(row.phone || "").toLowerCase().includes(q) ||
+          String(row.mobile || row.phone || "").toLowerCase().includes(q) ||
           String(row.whatsapp || "").toLowerCase().includes(q) ||
           String(row.description || "").toLowerCase().includes(q) ||
           String(row.city_name || "").toLowerCase().includes(q) ||
@@ -169,7 +169,7 @@ export default function ContactForms() {
               { header: "Name", key: "name" },
               { header: "Email", key: "email" },
               { header: "Code", key: "country_code" },
-              { header: "Phone", key: "phone" },
+              { header: "Mobile", key: "mobile" },
               { header: "WhatsApp", key: "whatsapp" },
               { header: "City", key: "city_name" },
               { header: "Description", key: "description" },
@@ -353,7 +353,7 @@ export default function ContactForms() {
                         <Phone className="w-3 h-3 text-slate-400 shrink-0" />
                         <span>
                           {row.country_code ? `${row.country_code} ` : ""}
-                          {row.phone || "—"}
+                          {row.mobile || row.phone || "—"}
                         </span>
                       </div>
                       {row.whatsapp && (
@@ -390,11 +390,10 @@ export default function ContactForms() {
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                          row.status === "active"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-slate-100 text-slate-600 border border-slate-200"
-                        }`}
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${row.status === "active"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-slate-100 text-slate-600 border border-slate-200"
+                          }`}
                       >
                         {row.status === "active" ? "Active" : "Inactive"}
                       </span>

@@ -87,7 +87,7 @@ export default function Candidates() {
         const match =
           String(c.full_name || "").toLowerCase().includes(q) ||
           String(c.email || "").toLowerCase().includes(q) ||
-          String(c.phone || "").toLowerCase().includes(q) ||
+          String(c.mobile || c.phone || "").toLowerCase().includes(q) ||
           String(c.whatsapp_number || "").toLowerCase().includes(q) ||
           String(c.education || "").toLowerCase().includes(q) ||
           String(c.gender_name || "").toLowerCase().includes(q) ||
@@ -177,7 +177,7 @@ export default function Candidates() {
               { header: "S.No", key: "__sno" },
               { header: "Full Name", key: "full_name" },
               { header: "Email", key: "email" },
-              { header: "Phone", key: "phone" },
+              { header: "Mobile", key: "mobile" },
               { header: "WhatsApp", key: "whatsapp_number" },
               { header: "DOB", key: "date_of_birth" },
               { header: "Gender", key: "gender_name" },
@@ -378,7 +378,7 @@ export default function Candidates() {
                       </div>
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
                         <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                        <span>{cand.phone || cand.whatsapp_number || "—"}</span>
+                        <span>{cand.mobile || cand.phone || cand.whatsapp_number || "—"}</span>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-slate-700 font-medium">
@@ -404,22 +404,20 @@ export default function Candidates() {
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${
-                          cand.first_call
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-amber-50 text-amber-700 border border-amber-200"
-                        }`}
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${cand.first_call
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-amber-50 text-amber-700 border border-amber-200"
+                          }`}
                       >
                         {cand.first_call ? "Done" : "Pending"}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                          cand.status === "active"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-slate-100 text-slate-600 border border-slate-200"
-                        }`}
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${cand.status === "active"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-slate-100 text-slate-600 border border-slate-200"
+                          }`}
                       >
                         {cand.status === "active" ? "Active" : "Inactive"}
                       </span>

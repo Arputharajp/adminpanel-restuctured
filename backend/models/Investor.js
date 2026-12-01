@@ -14,7 +14,7 @@ const Investor = sequelize.define(
             references: { model: "city", key: "id" }
         },
         country_code: { type: DataTypes.STRING(10), allowNull: true },
-        phone: { type: DataTypes.STRING(20), allowNull: true },
+        mobile: { type: DataTypes.STRING(20), allowNull: true },
         whatsapp: { type: DataTypes.STRING(20), allowNull: true },
         created_by: { type: DataTypes.BIGINT, allowNull: true },
         created_at: { type: DataTypes.DATE, allowNull: true },

@@ -21,6 +21,7 @@ async function handleCreateContactForm(req, res, isPublic = false) {
             description,
             city_id,
             country_code,
+            mobile,
             phone,
             whatsapp,
             status,
@@ -44,6 +45,7 @@ async function handleCreateContactForm(req, res, isPublic = false) {
 
         const resolvedCityId = await resolveCityId(req.body);
         const resolvedWebsiteId = await resolveWebsiteId(req);
+        const rawMobile = mobile !== undefined ? mobile : phone;
 
         const created = await ContactForm.create({
             name: String(name).trim(),
@@ -51,7 +53,7 @@ async function handleCreateContactForm(req, res, isPublic = false) {
             description: description ? String(description).trim() : null,
             city_id: resolvedCityId,
             country_code: country_code ? String(country_code).trim() : null,
-            phone: phone ? String(phone).trim() : null,
+            mobile: rawMobile ? String(rawMobile).trim() : null,
             whatsapp: whatsapp ? String(whatsapp).trim() : null,
             created_by: userId,
             created_at: now,
@@ -96,7 +98,7 @@ router.get("/", authMiddleware, async (req, res) => {
                 st.name AS state_name,
                 co.name AS country_name,
                 cf.country_code,
-                cf.phone,
+                cf.mobile,
                 cf.whatsapp,
                 cf.created_by,
                 cf.created_at,
@@ -118,7 +120,7 @@ router.get("/", authMiddleware, async (req, res) => {
         const queryParams = [];
 
         if (params.search && String(params.search).trim()) {
-            query += " AND (cf.name LIKE ? OR cf.email LIKE ? OR cf.phone LIKE ? OR cf.whatsapp LIKE ? OR cf.description LIKE ? OR ci.name LIKE ? OR c.name LIKE ? OR w.website_name LIKE ?)";
+            query += " AND (cf.name LIKE ? OR cf.email LIKE ? OR cf.mobile LIKE ? OR cf.whatsapp LIKE ? OR cf.description LIKE ? OR ci.name LIKE ? OR c.name LIKE ? OR w.website_name LIKE ?)";
             const s = `%${String(params.search).trim()}%`;
             queryParams.push(s, s, s, s, s, s, s, s);
         }
@@ -241,6 +243,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
             description,
             city_id,
             country_code,
+            mobile,
             phone,
             whatsapp,
             status,
@@ -264,6 +267,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
                     : "active"
                 : existing.status;
 
+        const rawMobile = mobile !== undefined ? mobile : phone;
         await ContactForm.update(
             {
                 name: name !== undefined ? String(name).trim() : existing.name,
@@ -271,7 +275,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
                 description: description !== undefined ? (description ? String(description).trim() : null) : existing.description,
                 city_id: city_id !== undefined ? toNullableInt(city_id) : existing.city_id,
                 country_code: country_code !== undefined ? (country_code ? String(country_code).trim() : null) : existing.country_code,
-                phone: phone !== undefined ? (phone ? String(phone).trim() : null) : existing.phone,
+                mobile: rawMobile !== undefined ? (rawMobile ? String(rawMobile).trim() : null) : existing.mobile,
                 whatsapp: whatsapp !== undefined ? (whatsapp ? String(whatsapp).trim() : null) : existing.whatsapp,
                 updated_at: now,
                 updated_by: userId,

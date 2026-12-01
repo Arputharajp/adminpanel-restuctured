@@ -7,7 +7,7 @@ const Candidate = sequelize.define(
         id: { type: DataTypes.BIGINT, autoIncrement: true, primaryKey: true },
         full_name: { type: DataTypes.STRING(255), allowNull: false },
         email: { type: DataTypes.STRING(255), allowNull: true },
-        phone: { type: DataTypes.STRING(20), allowNull: true },
+        mobile: { type: DataTypes.STRING(20), allowNull: true },
         whatsapp_number: { type: DataTypes.STRING(20), allowNull: true },
         date_of_birth: { type: DataTypes.DATEONLY, allowNull: true },
         gender_id: {

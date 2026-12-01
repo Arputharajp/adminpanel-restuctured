@@ -60,7 +60,7 @@ export default function ContactFormPage() {
           if (!active) return;
           if (cfRes?.success && cfRes.data) {
             const c = cfRes.data;
-            const phoneVal = c.phone || "";
+            const phoneVal = c.mobile || c.phone || "";
             const waVal = c.whatsapp || "";
             setSameAsPhone(Boolean(phoneVal && waVal && phoneVal === waVal));
             setFormData({
@@ -136,11 +136,23 @@ export default function ContactFormPage() {
       setError("Email is required.");
       return;
     }
+    const cleanPhone = formData.phone.replace(/[^\d+\-\s()]/g, "").trim();
+    const cleanWa = (sameAsPhone ? cleanPhone : formData.whatsapp).replace(/[^\d+\-\s()]/g, "").trim();
+    if (cleanPhone && cleanPhone.replace(/\D/g, "").length < 7) {
+      setError("Please enter a valid mobile number (at least 7 digits).");
+      return;
+    }
+    if (cleanWa && cleanWa.replace(/\D/g, "").length < 7) {
+      setError("Please enter a valid WhatsApp number (at least 7 digits).");
+      return;
+    }
 
     setSaving(true);
     try {
       const payload = {
         ...formData,
+        mobile: cleanPhone || null,
+        whatsapp: cleanWa || null,
         name: formData.name.trim(),
         email: formData.email.trim(),
         city_id: formData.city_id ? Number(formData.city_id) : null,
@@ -234,20 +246,23 @@ export default function ContactFormPage() {
                 </label>
                 <input
                   type="text"
+                  maxLength={10}
                   value={formData.country_code}
-                  onChange={(e) => setFormData((p) => ({ ...p, country_code: e.target.value }))}
+                  onChange={(e) => setFormData((p) => ({ ...p, country_code: e.target.value.slice(0, 10) }))}
                   placeholder="+91"
                   className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Phone</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mobile Number</label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={20}
                   value={formData.phone}
                   onChange={(e) => {
-                    const val = e.target.value;
+                    const val = e.target.value.replace(/[^\d+\-\s()]/g, "").slice(0, 20);
                     setFormData((p) => ({
                       ...p,
                       phone: val,
@@ -277,10 +292,17 @@ export default function ContactFormPage() {
                   WhatsApp
                 </label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={20}
                   value={formData.whatsapp}
                   disabled={sameAsPhone}
-                  onChange={(e) => setFormData((p) => ({ ...p, whatsapp: e.target.value }))}
+                  onChange={(e) =>
+                    setFormData((p) => ({
+                      ...p,
+                      whatsapp: e.target.value.replace(/[^\d+\-\s()]/g, "").slice(0, 20),
+                    }))
+                  }
                   placeholder="9876543210"
                   className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg disabled:bg-slate-50 disabled:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                 />

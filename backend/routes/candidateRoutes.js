@@ -189,7 +189,7 @@ router.get("/", authMiddleware, async (req, res) => {
                 ca.id,
                 ca.full_name,
                 ca.email,
-                ca.phone,
+                ca.mobile,
                 ca.whatsapp_number,
                 DATE_FORMAT(ca.date_of_birth, '%Y-%m-%d') AS date_of_birth,
                 ca.gender_id,
@@ -223,7 +223,7 @@ router.get("/", authMiddleware, async (req, res) => {
         const queryParams = [];
 
         if (params.search && String(params.search).trim()) {
-            query += " AND (ca.full_name LIKE ? OR ca.email LIKE ? OR ca.phone LIKE ? OR ca.whatsapp_number LIKE ? OR ca.education LIKE ? OR co.name LIKE ? OR ci.name LIKE ? OR j.title LIKE ?)";
+            query += " AND (ca.full_name LIKE ? OR ca.email LIKE ? OR ca.mobile LIKE ? OR ca.whatsapp_number LIKE ? OR ca.education LIKE ? OR co.name LIKE ? OR ci.name LIKE ? OR j.title LIKE ?)";
             const s = `%${String(params.search).trim()}%`;
             queryParams.push(s, s, s, s, s, s, s, s);
         }
@@ -327,6 +327,7 @@ router.post("/", authMiddleware, async (req, res) => {
         const {
             full_name,
             email,
+            mobile,
             phone,
             whatsapp_number,
             date_of_birth,
@@ -353,10 +354,11 @@ router.post("/", authMiddleware, async (req, res) => {
         const userId = req.user?.id || null;
         const normStatus = String(status || "active").toLowerCase() === "inactive" ? "inactive" : "active";
 
+        const rawMobile = mobile !== undefined ? mobile : phone;
         const created = await Candidate.create({
             full_name: String(full_name).trim(),
             email: email ? String(email).trim() : null,
-            phone: phone ? String(phone).trim() : null,
+            mobile: rawMobile ? String(rawMobile).trim() : null,
             whatsapp_number: whatsapp_number ? String(whatsapp_number).trim() : null,
             date_of_birth: date_of_birth ? String(date_of_birth).trim().slice(0, 10) : null,
             gender_id: toNullableInt(gender_id),
@@ -404,6 +406,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
         const {
             full_name,
             email,
+            mobile,
             phone,
             whatsapp_number,
             date_of_birth,
@@ -435,11 +438,12 @@ router.put("/:id", authMiddleware, async (req, res) => {
                     : "active"
                 : existing.status;
 
+        const rawMobile = mobile !== undefined ? mobile : phone;
         await Candidate.update(
             {
                 full_name: full_name !== undefined ? String(full_name).trim() : existing.full_name,
                 email: email !== undefined ? (email ? String(email).trim() : null) : existing.email,
-                phone: phone !== undefined ? (phone ? String(phone).trim() : null) : existing.phone,
+                mobile: rawMobile !== undefined ? (rawMobile ? String(rawMobile).trim() : null) : existing.mobile,
                 whatsapp_number: whatsapp_number !== undefined ? (whatsapp_number ? String(whatsapp_number).trim() : null) : existing.whatsapp_number,
                 date_of_birth: date_of_birth !== undefined ? (date_of_birth ? String(date_of_birth).trim().slice(0, 10) : null) : existing.date_of_birth,
                 gender_id: gender_id !== undefined ? toNullableInt(gender_id) : existing.gender_id,

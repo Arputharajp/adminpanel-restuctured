@@ -76,13 +76,13 @@ export default function CandidateForm() {
           if (!active) return;
           if (candRes?.success && candRes.data) {
             const c = candRes.data;
-            const phoneVal = c.phone || "";
+            const phoneVal = c.mobile || c.phone || "";
             const waVal = c.whatsapp_number || "";
             setSameAsPhone(Boolean(phoneVal && waVal && phoneVal === waVal));
             setFormData({
               full_name: c.full_name || "",
               email: c.email || "",
-              phone: c.phone || "",
+              phone: phoneVal,
               whatsapp_number: c.whatsapp_number || "",
               date_of_birth: c.date_of_birth ? String(c.date_of_birth).slice(0, 10) : "",
               gender_id: c.gender_id ? String(c.gender_id) : "",
@@ -170,11 +170,23 @@ export default function CandidateForm() {
       setError("Full name is required.");
       return;
     }
+    const cleanPhone = formData.phone.replace(/[^\d+\-\s()]/g, "").trim();
+    const cleanWa = (sameAsPhone ? cleanPhone : formData.whatsapp_number).replace(/[^\d+\-\s()]/g, "").trim();
+    if (cleanPhone && cleanPhone.replace(/\D/g, "").length < 7) {
+      setError("Please enter a valid mobile number (at least 7 digits).");
+      return;
+    }
+    if (cleanWa && cleanWa.replace(/\D/g, "").length < 7) {
+      setError("Please enter a valid WhatsApp number (at least 7 digits).");
+      return;
+    }
 
     setSaving(true);
     try {
       const payload = {
         ...formData,
+        mobile: cleanPhone || null,
+        whatsapp_number: cleanWa || null,
         full_name: formData.full_name.trim(),
         experience: Math.max(0, parseInt(formData.experience, 10) || 0),
         gender_id: formData.gender_id ? Number(formData.gender_id) : null,
@@ -275,13 +287,15 @@ export default function CandidateForm() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Phone Number
+                  Mobile Number
                 </label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={20}
                   value={formData.phone}
                   onChange={(e) => {
-                    const val = e.target.value;
+                    const val = e.target.value.replace(/[^\d+\-\s()]/g, "").slice(0, 20);
                     setFormData((p) => ({
                       ...p,
                       phone: val,
@@ -313,10 +327,17 @@ export default function CandidateForm() {
                   WhatsApp Number
                 </label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={20}
                   value={formData.whatsapp_number}
                   disabled={sameAsPhone}
-                  onChange={(e) => setFormData((p) => ({ ...p, whatsapp_number: e.target.value }))}
+                  onChange={(e) =>
+                    setFormData((p) => ({
+                      ...p,
+                      whatsapp_number: e.target.value.replace(/[^\d+\-\s()]/g, "").slice(0, 20),
+                    }))
+                  }
                   placeholder="+91 9876543210"
                   className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg disabled:bg-slate-50 disabled:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                 />
