@@ -148,18 +148,34 @@ const UploadResume = async (file) => {
 const ViewResume = async (resumeValue) => {
     if (!resumeValue) return;
     const str = String(resumeValue).trim();
-    if (/^https?:\/\//i.test(str)) {
+    if (/^https?:\/\//i.test(str) && !str.includes("/candidates/resume/view")) {
         window.open(str, "_blank", "noopener,noreferrer");
         return;
     }
+
+    let key = str;
+    const keyMatch = str.match(/[?&]key=([^&]+)/i);
+    if (keyMatch) {
+        try {
+            key = decodeURIComponent(keyMatch[1]).trim();
+        } catch {
+            key = keyMatch[1].trim();
+        }
+    }
+
+    const res = await axios.post(
+        config.apiUrl + "candidates/resume/ticket",
+        { key },
+        { headers: getAuthHeaders() }
+    );
+    const ticket = res?.data?.ticket;
+    if (!ticket) {
+        throw new Error(res?.data?.message || "Unable to generate resume access ticket.");
+    }
+
     const baseApi = String(config.apiUrl || "/api/").replace(/\/api\/?$/, "");
-    const targetUrl = str.startsWith("/api/") ? `${baseApi}${str}` : `${config.apiUrl}candidates/resume/view?key=${encodeURIComponent(str)}`;
-    const response = await axios.get(targetUrl, {
-        headers: getAuthHeaders(),
-        responseType: "blob",
-    });
-    const blobUrl = URL.createObjectURL(response.data);
-    window.open(blobUrl, "_blank", "noopener,noreferrer");
+    const viewUrl = `${baseApi}/api/candidates/resume/view?key=${encodeURIComponent(key)}&ticket=${encodeURIComponent(ticket)}`;
+    window.open(viewUrl, "_blank", "noopener,noreferrer");
 };
 
 const candidateService = {

@@ -8,14 +8,9 @@ const express = require("express");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const ContactForm = require("../models/ContactForm");
+const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
 
 const router = express.Router();
-
-const toNullableInt = (val) => {
-    if (val === undefined || val === null || val === "") return null;
-    const n = Number(val);
-    return Number.isInteger(n) && n > 0 ? n : null;
-};
 
 // Shared helper to create a contact_form record (used by both public website & admin)
 async function handleCreateContactForm(req, res, isPublic = false) {
@@ -47,11 +42,14 @@ async function handleCreateContactForm(req, res, isPublic = false) {
                 ? "inactive"
                 : "active";
 
+        const resolvedCityId = await resolveCityId(req.body);
+        const resolvedWebsiteId = await resolveWebsiteId(req);
+
         const created = await ContactForm.create({
             name: String(name).trim(),
             email: String(email).trim(),
             description: description ? String(description).trim() : null,
-            city_id: toNullableInt(city_id),
+            city_id: resolvedCityId,
             country_code: country_code ? String(country_code).trim() : null,
             phone: phone ? String(phone).trim() : null,
             whatsapp: whatsapp ? String(whatsapp).trim() : null,
@@ -61,7 +59,7 @@ async function handleCreateContactForm(req, res, isPublic = false) {
             updated_by: userId,
             status: normStatus,
             company_id: toNullableInt(company_id),
-            website_id: toNullableInt(website_id)
+            website_id: resolvedWebsiteId
         });
 
         return res.status(201).json({
@@ -108,7 +106,7 @@ router.get("/", authMiddleware, async (req, res) => {
                 cf.company_id,
                 c.name AS company_name,
                 cf.website_id,
-                w.name AS website_name
+                w.website_name AS website_name
             FROM \`contact_form\` cf
             LEFT JOIN \`city\` ci ON ci.id = cf.city_id
             LEFT JOIN \`state\` st ON st.id = ci.state_id
@@ -120,7 +118,7 @@ router.get("/", authMiddleware, async (req, res) => {
         const queryParams = [];
 
         if (params.search && String(params.search).trim()) {
-            query += " AND (cf.name LIKE ? OR cf.email LIKE ? OR cf.phone LIKE ? OR cf.whatsapp LIKE ? OR cf.description LIKE ? OR ci.name LIKE ? OR c.name LIKE ? OR w.name LIKE ?)";
+            query += " AND (cf.name LIKE ? OR cf.email LIKE ? OR cf.phone LIKE ? OR cf.whatsapp LIKE ? OR cf.description LIKE ? OR ci.name LIKE ? OR c.name LIKE ? OR w.website_name LIKE ?)";
             const s = `%${String(params.search).trim()}%`;
             queryParams.push(s, s, s, s, s, s, s, s);
         }
@@ -191,7 +189,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
                 st.name AS state_name,
                 co.name AS country_name,
                 c.name AS company_name,
-                w.name AS website_name
+                w.website_name AS website_name
              FROM \`contact_form\` cf
              LEFT JOIN \`city\` ci ON ci.id = cf.city_id
              LEFT JOIN \`state\` st ON st.id = ci.state_id

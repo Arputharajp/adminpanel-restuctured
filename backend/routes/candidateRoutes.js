@@ -6,6 +6,7 @@
 
 const express = require("express");
 const { Readable } = require("stream");
+const { randomUUID } = require("crypto");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const { resumeUpload } = require("../middleware/uploadMiddleware");
@@ -14,6 +15,48 @@ const Candidate = require("../models/Candidate");
 const Gender = require("../models/Gender");
 
 const router = express.Router();
+
+// Ephemeral single-use access ticket store for candidate resumes (30s TTL)
+const singleUseResumeTickets = new Map();
+setInterval(() => {
+    const now = Date.now();
+    for (const [id, data] of singleUseResumeTickets.entries()) {
+        if (data.expiresAt < now) singleUseResumeTickets.delete(id);
+    }
+}, 30000);
+
+function renderResumeAccessDeniedHtml(reason = "") {
+    let detailMsg = "This resume link is private and protected. Direct address bar access or opening copied links in another tab or browser is strictly prohibited.";
+    if (reason === "ticket_already_consumed_pasted_link_blocked" || reason === "ticket_invalid_or_already_consumed") {
+        detailMsg = "This resume link has already been used or expired. Copying and pasting links into new tabs or another browser is strictly prohibited. You can only view resumes by clicking the link directly from the Herbs Green Admin Panel.";
+    } else if (reason === "ticket_required") {
+        detailMsg = "Direct address bar pasting is blocked. Candidate resumes can only be viewed by clicking the View Resume button inside the website.";
+    }
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Access Denied - Protected Resume</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; color: #0f172a; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 40px 32px; max-width: 480px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,.05); }
+    .icon-box { width: 56px; height: 56px; border-radius: 16px; background: #fee2e2; color: #ef4444; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 20px; }
+    h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
+    p { font-size: 14px; line-height: 1.6; color: #64748b; margin: 0 0 24px; }
+    .notice { background: #f1f5f9; border-radius: 10px; padding: 12px; font-size: 12px; color: #475569; text-align: left; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon-box">🔒</div>
+    <h1>Access Denied: Private Resume</h1>
+    <p>${detailMsg}</p>
+    <div class="notice"><strong>Security Enforcement:</strong> Access is permitted exclusively by clicking the link from the official Herbs Green website.</div>
+  </div>
+</body>
+</html>`;
+}
 
 const toNullableInt = (val) => {
     if (val === undefined || val === null || val === "") return null;
@@ -64,17 +107,69 @@ router.post("/upload-resume", authMiddleware, resumeUpload, async (req, res) => 
     }
 });
 
-// 0c. Stream/view candidate resume from Cloudflare R2 (bucket: herbsgreen-storage-resume)
-router.get("/resume/view", authMiddleware, async (req, res) => {
+// 0c. Generate single-use short-lived ticket for opening resume in new tab
+router.post("/resume/ticket", authMiddleware, (req, res) => {
+    const rawKey = req.body?.key;
+    if (!rawKey || !String(rawKey).trim()) {
+        return res.status(400).json({ success: false, message: "Resume key is required." });
+    }
+    let cleanKey = String(rawKey).trim();
+    const qMatch = cleanKey.match(/[?&]key=([^&]+)/i);
+    if (qMatch) {
+        try { cleanKey = decodeURIComponent(qMatch[1]).trim(); } catch { cleanKey = qMatch[1].trim(); }
+    }
+    const ticket = randomUUID();
+    singleUseResumeTickets.set(ticket, {
+        docKey: cleanKey,
+        expiresAt: Date.now() + 30000,
+        firstUsedAt: null,
+    });
+    return res.json({ success: true, ticket, key: cleanKey });
+});
+
+// 0d. Stream/view candidate resume from Cloudflare R2 (single-use ticket protected)
+router.get("/resume/view", async (req, res) => {
     try {
         const key = req.query?.key;
+        const ticketId = String(req.query?.ticket || "").trim();
+
         if (!key) {
             return res.status(400).json({ success: false, message: "Resume key is required." });
         }
+
+        if (!ticketId) {
+            return res.status(403).send(renderResumeAccessDeniedHtml("ticket_required"));
+        }
+
+        if (!singleUseResumeTickets.has(ticketId)) {
+            return res.status(403).send(renderResumeAccessDeniedHtml("ticket_invalid_or_already_consumed"));
+        }
+
+        const ticketData = singleUseResumeTickets.get(ticketId);
+        const now = Date.now();
+        if (now > ticketData.expiresAt) {
+            singleUseResumeTickets.delete(ticketId);
+            return res.status(403).send(renderResumeAccessDeniedHtml("ticket_invalid_or_already_consumed"));
+        }
+
+        if (ticketData.firstUsedAt !== null) {
+            if (now - ticketData.firstUsedAt > 2000) {
+                singleUseResumeTickets.delete(ticketId);
+                return res.status(403).send(renderResumeAccessDeniedHtml("ticket_already_consumed_pasted_link_blocked"));
+            }
+        } else {
+            if (String(ticketData.docKey).toLowerCase() !== String(key).trim().toLowerCase()) {
+                return res.status(403).send(renderResumeAccessDeniedHtml("ticket_invalid_or_already_consumed"));
+            }
+            ticketData.firstUsedAt = now;
+            setTimeout(() => singleUseResumeTickets.delete(ticketId), 3500);
+        }
+
         const { stream, contentType, contentLength, fileName } = await getResumeStreamFromR2(key);
         res.setHeader("Content-Type", contentType || "application/pdf");
         if (contentLength) res.setHeader("Content-Length", String(contentLength));
         res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(fileName)}"`);
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
         Readable.fromWeb(stream).pipe(res);
     } catch (error) {
         console.error("Stream candidate resume error:", error.message);

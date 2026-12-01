@@ -219,6 +219,26 @@ const CORE_PAGES = [
     searchQueryText: 'candidates applicants resumes interviews recruitment',
   },
   {
+    id: 'page-contact-forms',
+    label: 'Contact Forms',
+    group: 'Operations',
+    path: '/contact-forms',
+    desc: 'View and manage website contact form inquiries',
+    icon: FileText,
+    badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+    searchQueryText: 'contact forms inquiries messages leads support',
+  },
+  {
+    id: 'page-investors',
+    label: 'Investors',
+    group: 'Operations',
+    path: '/investors',
+    desc: 'View and manage investor inquiries and partner companies',
+    icon: Users,
+    badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+    searchQueryText: 'investors partners inquiries funding company',
+  },
+  {
     id: 'page-geo-map',
     label: 'Geography (Countries, States, Cities)',
     group: 'System',
@@ -405,6 +425,49 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
                 icon: Users,
                 badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
                 searchQueryText: `${ca.full_name} ${ca.email || ''} ${ca.phone || ''} ${ca.whatsapp_number || ''} ${ca.education || ''} ${ca.job_title || ''} ${ca.country_name || ''} ${ca.city_name || ''}`,
+              });
+            });
+          }
+        } catch {
+          // Silently ignore
+        }
+
+        // 6. Fetch Contact Forms & Investors
+        try {
+          const cfRes = await api.get('/contact-forms?all=true');
+          const contacts = cfRes.data?.data || [];
+          if (Array.isArray(contacts)) {
+            contacts.forEach((cf) => {
+              results.push({
+                id: `contact-form-${cf.id}`,
+                label: cf.name,
+                group: 'Operations',
+                path: `/contact-forms/edit/${cf.id}`,
+                desc: `Contact · ${cf.email || ''} ${cf.phone ? '· ' + cf.phone : ''}`,
+                icon: FileText,
+                badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+                searchQueryText: `${cf.name} ${cf.email || ''} ${cf.phone || ''} ${cf.whatsapp || ''} ${cf.description || ''} ${cf.company_name || ''} ${cf.website_name || ''}`,
+              });
+            });
+          }
+        } catch {
+          // Silently ignore
+        }
+
+        try {
+          const invRes = await api.get('/investors?all=true');
+          const investors = invRes.data?.data || [];
+          if (Array.isArray(investors)) {
+            investors.forEach((inv) => {
+              results.push({
+                id: `investor-${inv.id}`,
+                label: inv.name,
+                group: 'Operations',
+                path: `/investors/edit/${inv.id}`,
+                desc: `Investor · ${inv.investor_company_name || inv.email || ''}`,
+                icon: Users,
+                badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+                searchQueryText: `${inv.name} ${inv.investor_company_name || ''} ${inv.email || ''} ${inv.phone || ''} ${inv.whatsapp || ''} ${inv.company_name || ''} ${inv.website_name || ''}`,
               });
             });
           }

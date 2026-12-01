@@ -142,18 +142,6 @@ export default function Candidates() {
 
   return (
     <div className="w-full space-y-5">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-slate-500">
-        <span
-          onClick={() => navigate("/dashboard")}
-          className="hover:text-emerald-600 cursor-pointer"
-        >
-          Dashboard
-        </span>
-        <span>&gt;</span>
-        <span className="text-emerald-700 font-medium">Candidates</span>
-      </div>
-
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3">

@@ -33,7 +33,6 @@ import {
 import Pagination from "../../components/Pagination";
 import ExcelExport from "../../components/ExcelExport";
 import geoService from "../../services/geoService";
-import GeoBreadcrumb from "./GeoBreadcrumb";
 
 export default function CityList() {
   const navigate = useNavigate();
@@ -314,18 +313,10 @@ export default function CityList() {
         </div>
       )}
 
-      {/* Header & Breadcrumb */}
+      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <GeoBreadcrumb
-            country={effectiveCountry}
-            state={effectiveState}
-            city={activeCity}
-            currentPage="cities"
-            onClearCity={handleClearCity}
-          />
-
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
             Cities {effectiveState ? `in ${effectiveState.name}` : effectiveCountry ? `in ${effectiveCountry.name}` : ""}
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

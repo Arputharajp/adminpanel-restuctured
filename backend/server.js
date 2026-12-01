@@ -52,6 +52,8 @@ app.use(cors({
         "Content-Type",
         "Authorization",
         "X-Website-Access",
+        "X-Website-Key",
+        "X-Api-Key",
         "X-Requested-With",
         "Accept",
         "Origin"

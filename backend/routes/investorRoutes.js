@@ -8,14 +8,9 @@ const express = require("express");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const Investor = require("../models/Investor");
+const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
 
 const router = express.Router();
-
-const toNullableInt = (val) => {
-    if (val === undefined || val === null || val === "") return null;
-    const n = Number(val);
-    return Number.isInteger(n) && n > 0 ? n : null;
-};
 
 // Shared helper to create an investor record (used by both public website & admin)
 async function handleCreateInvestor(req, res, isPublic = false) {
@@ -47,11 +42,14 @@ async function handleCreateInvestor(req, res, isPublic = false) {
                 ? "inactive"
                 : "active";
 
+        const resolvedCityId = await resolveCityId(req.body);
+        const resolvedWebsiteId = await resolveWebsiteId(req);
+
         const created = await Investor.create({
             name: String(name).trim(),
             investor_company_name: investor_company_name ? String(investor_company_name).trim() : null,
             email: String(email).trim(),
-            city_id: toNullableInt(city_id),
+            city_id: resolvedCityId,
             country_code: country_code ? String(country_code).trim() : null,
             phone: phone ? String(phone).trim() : null,
             whatsapp: whatsapp ? String(whatsapp).trim() : null,
@@ -61,7 +59,7 @@ async function handleCreateInvestor(req, res, isPublic = false) {
             updated_at: now,
             status: normStatus,
             company_id: toNullableInt(company_id),
-            website_id: toNullableInt(website_id)
+            website_id: resolvedWebsiteId
         });
 
         return res.status(201).json({
@@ -108,7 +106,7 @@ router.get("/", authMiddleware, async (req, res) => {
                 inv.company_id,
                 c.name AS company_name,
                 inv.website_id,
-                w.name AS website_name
+                w.website_name AS website_name
             FROM \`investor\` inv
             LEFT JOIN \`city\` ci ON ci.id = inv.city_id
             LEFT JOIN \`state\` st ON st.id = ci.state_id
@@ -120,7 +118,7 @@ router.get("/", authMiddleware, async (req, res) => {
         const queryParams = [];
 
         if (params.search && String(params.search).trim()) {
-            query += " AND (inv.name LIKE ? OR inv.investor_company_name LIKE ? OR inv.email LIKE ? OR inv.phone LIKE ? OR inv.whatsapp LIKE ? OR ci.name LIKE ? OR c.name LIKE ? OR w.name LIKE ?)";
+            query += " AND (inv.name LIKE ? OR inv.investor_company_name LIKE ? OR inv.email LIKE ? OR inv.phone LIKE ? OR inv.whatsapp LIKE ? OR ci.name LIKE ? OR c.name LIKE ? OR w.website_name LIKE ?)";
             const s = `%${String(params.search).trim()}%`;
             queryParams.push(s, s, s, s, s, s, s, s);
         }
@@ -191,7 +189,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
                 st.name AS state_name,
                 co.name AS country_name,
                 c.name AS company_name,
-                w.name AS website_name
+                w.website_name AS website_name
              FROM \`investor\` inv
              LEFT JOIN \`city\` ci ON ci.id = inv.city_id
              LEFT JOIN \`state\` st ON st.id = ci.state_id

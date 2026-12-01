@@ -246,7 +246,9 @@ class AuthService {
             ["notifications", "/notifications"],
             ["geo-map", "/geo-map"],
             ["jobs", "/jobs"],
-            ["candidates", "/candidates"]
+            ["candidates", "/candidates"],
+            ["contact-forms", "/contact-forms"],
+            ["investors", "/investors"]
         ];
         const found = order.find(([key]) => this.canAccessPage(key));
         return found ? found[1] : "/dashboard";

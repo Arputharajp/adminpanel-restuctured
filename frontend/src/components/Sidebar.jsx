@@ -18,6 +18,8 @@ import {
     Globe,
     Briefcase,
     UserCheck,
+    Mail,
+    TrendingUp,
 } from "lucide-react";
 
 import logo from "../assets/img/herbs-green-logo.jpg";
@@ -136,7 +138,7 @@ const Sidebar = ({ open, onClose }) => {
                     )}
 
                     {/* Business section */}
-                    {["customers", "payments", "vouchers", "documents", "reports", "financial-year-report", "jobs", "candidates"].some((k) => authService.canAccessPage(k)) && (
+                    {["customers", "payments", "vouchers", "documents", "reports", "financial-year-report", "jobs", "candidates", "contact-forms", "investors"].some((k) => authService.canAccessPage(k)) && (
                     <div className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                         Business
                     </div>
@@ -233,6 +235,30 @@ const Sidebar = ({ open, onClose }) => {
                     >
                         <UserCheck size={18} />
                         <span>Candidates</span>
+                    </NavLink>
+                    )}
+
+                    {/* Contact Forms */}
+                    {authService.canAccessPage("contact-forms") && (
+                    <NavLink
+                        to="/contact-forms"
+                        className={linkClass}
+                        onClick={() => { if (window.matchMedia("(max-width: 767px)").matches) onClose?.(); }}
+                    >
+                        <Mail size={18} />
+                        <span>Contact Forms</span>
+                    </NavLink>
+                    )}
+
+                    {/* Investors */}
+                    {authService.canAccessPage("investors") && (
+                    <NavLink
+                        to="/investors"
+                        className={linkClass}
+                        onClick={() => { if (window.matchMedia("(max-width: 767px)").matches) onClose?.(); }}
+                    >
+                        <TrendingUp size={18} />
+                        <span>Investors</span>
                     </NavLink>
                     )}
 
