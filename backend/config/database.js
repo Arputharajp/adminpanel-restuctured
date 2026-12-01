@@ -1,5 +1,6 @@
 const { Sequelize } = require("sequelize");
 require("dotenv").config();
+const logger = require("../utils/logger");
 
 const sequelize = new Sequelize(
     process.env.DB_NAME,
@@ -11,9 +12,9 @@ const sequelize = new Sequelize(
         dialect: "mysql",
         timezone: "+05:30",
         logging:
-            process.env.NODE_ENV === "development"
-                ? console.log
-                : false,
+            process.env.DB_LOGGING === "false"
+                ? false
+                : (sql) => logger.database(sql),
         pool: {
             max: 10,
             min: 0,

@@ -11,6 +11,7 @@ const ContactForm = require("../models/ContactForm");
 const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
 const { triggerEnquiryEmailAsync } = require("../utils/mailServiceHelper");
 const { notifyAdmins } = require("../utils/notificationHelper");
+const logger = require("../utils/logger");
 
 const router = express.Router();
 
@@ -49,6 +50,13 @@ async function handleCreateContactForm(req, res, isPublic = false) {
         const resolvedWebsiteId = await resolveWebsiteId(req);
         const rawMobile = mobile !== undefined ? mobile : phone;
 
+        logger.info(`[ContactForm] Data received`, {
+            name: String(name).trim(),
+            email: String(email).trim(),
+            websiteId: resolvedWebsiteId,
+            isPublic,
+        });
+
         const created = await ContactForm.create({
             name: String(name).trim(),
             email: String(email).trim(),
@@ -66,6 +74,7 @@ async function handleCreateContactForm(req, res, isPublic = false) {
             website_id: resolvedWebsiteId
         });
 
+        logger.info(`[ContactForm] Stored in DB (id=${created.id}), queuing mail execution`);
         const detailLink = `/contact-forms/edit/${created.id}`;
 
         notifyAdmins({

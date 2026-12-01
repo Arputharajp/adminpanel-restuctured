@@ -11,6 +11,7 @@ const Investor = require("../models/Investor");
 const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
 const { triggerEnquiryEmailAsync } = require("../utils/mailServiceHelper");
 const { notifyAdmins } = require("../utils/notificationHelper");
+const logger = require("../utils/logger");
 
 const router = express.Router();
 
@@ -49,6 +50,13 @@ async function handleCreateInvestor(req, res, isPublic = false) {
         const resolvedWebsiteId = await resolveWebsiteId(req);
         const rawMobile = mobile !== undefined ? mobile : phone;
 
+        logger.info(`[Investor] Data received`, {
+            name: String(name).trim(),
+            email: String(email).trim(),
+            websiteId: resolvedWebsiteId,
+            isPublic,
+        });
+
         const created = await Investor.create({
             name: String(name).trim(),
             investor_company_name: investor_company_name ? String(investor_company_name).trim() : null,
@@ -66,6 +74,7 @@ async function handleCreateInvestor(req, res, isPublic = false) {
             website_id: resolvedWebsiteId
         });
 
+        logger.info(`[Investor] Stored in DB (id=${created.id}), queuing mail execution`);
         const detailLink = `/investors/edit/${created.id}`;
 
         notifyAdmins({

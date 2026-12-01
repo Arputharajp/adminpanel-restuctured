@@ -10,6 +10,7 @@ require("./models/index");
 const configService = require("./utils/configHelper");
 const authMiddleware = require("./middleware/authMiddleware");
 const logger = require("./utils/logger");
+const requestLogger = require("./middleware/requestLogger");
 
 // ======================================
 // IMPORT ROUTES
@@ -81,7 +82,7 @@ app.use((req, res, next) => {
 });
 
 // Centralized HTTP request/response logger
-app.use(logger.requestMiddleware());
+app.use(requestLogger);
 
 // Trust reverse proxy in production
 if (process.env.NODE_ENV === "production") {
@@ -214,7 +215,8 @@ app.post("/api/logs/client", (req, res) => {
 });
 
 app.get("/api/logs", authMiddleware, authMiddleware.adminOnly, (req, res) => {
-    const type = req.query?.type === "error" ? "error" : "app";
+    const allowedTypes = ["combined", "error", "access", "database", "security"];
+    const type = allowedTypes.includes(req.query?.type) ? req.query.type : "combined";
     const lines = Number(req.query?.lines || 200);
     const data = logger.getRecentLogs({ type, lines });
     res.json({ success: true, type, count: data.length, data });
