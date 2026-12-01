@@ -9,6 +9,7 @@ const sequelize = require("./config/database");
 require("./models/index");
 const configService = require("./utils/configHelper");
 const authMiddleware = require("./middleware/authMiddleware");
+const logger = require("./utils/logger");
 
 // ======================================
 // IMPORT ROUTES
@@ -78,6 +79,9 @@ app.use((req, res, next) => {
     }
     next();
 });
+
+// Centralized HTTP request/response logger
+app.use(logger.requestMiddleware());
 
 // Trust reverse proxy in production
 if (process.env.NODE_ENV === "production") {
@@ -202,6 +206,20 @@ const healthHandler = async (req, res) => {
     });
 };
 
+app.post("/api/logs/client", (req, res) => {
+    const { level = "error", message = "Client log", meta = {} } = req.body || {};
+    const fn = logger[level] || logger.error;
+    fn(`[Frontend] ${String(message).slice(0, 500)}`, meta);
+    res.json({ success: true });
+});
+
+app.get("/api/logs", authMiddleware, authMiddleware.adminOnly, (req, res) => {
+    const type = req.query?.type === "error" ? "error" : "app";
+    const lines = Number(req.query?.lines || 200);
+    const data = logger.getRecentLogs({ type, lines });
+    res.json({ success: true, type, count: data.length, data });
+});
+
 app.get("/", healthHandler);
 app.get("/health", healthHandler);
 app.get("/api/health", healthHandler);
@@ -218,13 +236,23 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
-    console.error("[Express Server Error]", err.stack || err.message);
+    logger.error(`[Express Server Error] ${req.method} ${req.originalUrl}: ${err.message}`, {
+        stack: err.stack?.split("\n").slice(0, 4).join(" | "),
+    });
     const status = err.status || err.statusCode || 500;
     const isProd = process.env.NODE_ENV === "production";
     res.status(status).json({
         success: false,
         message: isProd && status >= 500 ? "Internal Server Error" : (err.message || "Internal Server Error")
     });
+});
+
+process.on("unhandledRejection", (reason) => {
+    logger.error(`[UnhandledRejection] ${reason?.message || String(reason)}`);
+});
+
+process.on("uncaughtException", (err) => {
+    logger.error(`[UncaughtException] ${err?.message || String(err)}`);
 });
 
 // ======================================

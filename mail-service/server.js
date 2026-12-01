@@ -35,9 +35,46 @@ const LOGO_PATH = path.resolve(__dirname, "assets/herbsgreen-logo.png");
 const INTERNAL_TEMPLATE_PATH = path.resolve(__dirname, "templates/internalNotification.html");
 const CUSTOMER_TEMPLATE_PATH = path.resolve(__dirname, "templates/customerAcknowledgement.html");
 
+const MAIL_LOG_DIR = path.resolve(__dirname, "logs");
+if (!fs.existsSync(MAIL_LOG_DIR)) {
+    try {
+        fs.mkdirSync(MAIL_LOG_DIR, { recursive: true });
+    } catch (_) {}
+}
+
+function mailLog(level, message) {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+    }).formatToParts(now);
+    const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    const dateStr = `${m.year}-${m.month}-${m.day}`;
+    const line = `[${dateStr} ${m.hour}:${m.minute}:${m.second} IST] [${level.toUpperCase()}] ${message}\n`;
+    if (level === "error") console.error(line.trimEnd());
+    else console.log(line.trimEnd());
+    try {
+        fs.appendFileSync(path.join(MAIL_LOG_DIR, `mail-${dateStr}.log`), line, "utf8");
+    } catch (_) {}
+}
+
 const app = express();
 app.use(cors({ origin: true }));
 app.use(express.json({ limit: "10mb" }));
+app.use((req, res, next) => {
+    const start = Date.now();
+    res.on("finish", () => {
+        if (req.path === "/health") return;
+        mailLog(res.statusCode >= 500 ? "error" : "info", `${req.method} ${req.originalUrl} ${res.statusCode} (${Date.now() - start}ms)`);
+    });
+    next();
+});
 
 // Deduplication guard: prevent duplicate emails for the same referenceId within 60s
 const recentEnquiries = new Map();
