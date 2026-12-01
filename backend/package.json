@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "r2-service": "node ../r2-service/server.js"
+    "r2-service": "node ../r2-service/server.js",
+    "mail-service": "node ../mail-service/server.js"
   },
   "keywords": [],
   "author": "",

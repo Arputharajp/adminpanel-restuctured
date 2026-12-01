@@ -9,6 +9,7 @@ const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const Investor = require("../models/Investor");
 const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
+const { triggerEnquiryEmailAsync } = require("../utils/mailServiceHelper");
 
 const router = express.Router();
 
@@ -63,6 +64,28 @@ async function handleCreateInvestor(req, res, isPublic = false) {
             company_id: toNullableInt(company_id),
             website_id: resolvedWebsiteId
         });
+
+        if (isPublic) {
+            const fullPhone = [country_code ? String(country_code).trim() : "", rawMobile ? String(rawMobile).trim() : ""].filter(Boolean).join(" ");
+            const fullWa = [country_code ? String(country_code).trim() : "", whatsapp ? String(whatsapp).trim() : ""].filter(Boolean).join(" ");
+            triggerEnquiryEmailAsync({
+                formType: "investor",
+                websiteId: resolvedWebsiteId,
+                referenceId: `INV-${created.id}`,
+                submissionDate: now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+                contactName: created.name,
+                contactEmail: created.email,
+                companyName: created.investor_company_name || "",
+                fields: [
+                    { label: "Name", value: created.name },
+                    { label: "Company", value: created.investor_company_name || "" },
+                    { label: "Email", value: created.email },
+                    { label: "Mobile", value: fullPhone },
+                    { label: "WhatsApp", value: fullWa },
+                    { label: "City", value: req.body?.city_name || req.body?.city || "" },
+                ],
+            });
+        }
 
         return res.status(201).json({
             success: true,

@@ -154,6 +154,24 @@ app.get("/api/storage/status", authMiddleware, async (req, res) => {
     }
 });
 
+app.get("/api/mail/status", authMiddleware, async (req, res) => {
+    const serviceUrl = (configService.get("MAIL_SERVICE_URL") || process.env.MAIL_SERVICE_URL || "http://127.0.0.1:5006").replace(/\/$/, "");
+    try {
+        const response = await fetch(`${serviceUrl}/health`, { signal: AbortSignal.timeout(3000) });
+        if (response.ok) {
+            const data = await response.json();
+            return res.json({ success: true, mode: "http_microservice", data });
+        }
+        return res.status(502).json({ success: false, mode: "http_microservice", status: response.status });
+    } catch (err) {
+        return res.status(503).json({
+            success: false,
+            mode: "http_microservice",
+            message: "Mail microservice is not reachable. Start it with: npm run mail-service"
+        });
+    }
+});
+
 app.get("/api/current-ip", (req, res) => {
     const rawIp =
         req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
