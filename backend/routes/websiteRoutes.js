@@ -22,11 +22,12 @@ const authMiddleware = require("../middleware/authMiddleware");
 const { adminOnly } = authMiddleware;
 const Website = require("../models/Website");
 const configService = require("../utils/configHelper");
+const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
-// Protected website routes
-router.get("/", authMiddleware, async (req, res) => {
+// Get All Websites
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const { search, status, updated_date } = req.query;
 
@@ -36,9 +37,11 @@ router.get("/", authMiddleware, async (req, res) => {
             updated_date
         });
 
-        return res.json({
+        return res.status(200).json({
             success: true,
+            message: "Websites retrieved successfully",
             metrics: result.metrics,
+            totalRecords: result.total,
             total: result.total,
             data: result.data
         });
@@ -51,9 +54,13 @@ router.get("/", authMiddleware, async (req, res) => {
     }
 });
 
+// Get Website by ID
 router.get("/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid website ID" });
+        }
         const website = await Website.findByPk(id, { raw: true });
 
         if (!website) {
@@ -76,8 +83,8 @@ router.get("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-// Protected routes (Admin)
-router.post("/", authMiddleware, adminOnly, async (req, res) => {
+// Add Website
+router.post("/add", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const { website_name, domain, api_key, logo, description, status } = req.body;
 
@@ -122,9 +129,13 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
+// Update Website
+router.put("/update/:id", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid website ID" });
+        }
         const { website_name, domain, api_key, logo, description, status } = req.body;
 
         const existing = await Website.findByPk(id, { raw: true });

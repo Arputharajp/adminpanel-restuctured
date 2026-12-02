@@ -7,6 +7,7 @@
 const express = require("express");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
+const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
@@ -31,7 +32,8 @@ function calculatePricing(price = 0, discountPercentage = 0, taxPercentage = 0) 
     };
 }
 
-router.get("/", authMiddleware, async (req, res) => {
+// Get All Items
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
         let query = `
@@ -84,8 +86,10 @@ router.get("/", authMiddleware, async (req, res) => {
         }));
 
         if (params.all === "true" || params.pagination === "false") {
-            return res.json({
+            return res.status(200).json({
                 success: true,
+                message: "Items retrieved successfully",
+                totalRecords: total,
                 total,
                 data: enhancedRows
             });
@@ -96,8 +100,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const startIndex = (page - 1) * pageSize;
         const paginatedRows = enhancedRows.slice(startIndex, startIndex + pageSize);
 
-        return res.json({
+        return res.status(200).json({
             success: true,
+            message: "Items retrieved successfully",
+            totalRecords: total,
             total,
             page,
             pageSize,
@@ -113,9 +119,13 @@ router.get("/", authMiddleware, async (req, res) => {
     }
 });
 
+// Get Item by ID
 router.get("/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid item ID" });
+        }
         const [rows] = await sequelize.query(
             `SELECT 
                 i.*, 
@@ -152,7 +162,8 @@ router.get("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.post("/", authMiddleware, async (req, res) => {
+// Add Item
+router.post("/add", authMiddleware, uploadNone, async (req, res) => {
     try {
         const data = req.body || {};
         const userId = req.user?.id || null;
@@ -226,9 +237,13 @@ router.post("/", authMiddleware, async (req, res) => {
     }
 });
 
-router.put("/:id", authMiddleware, async (req, res) => {
+// Update Item
+router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid item ID" });
+        }
         const data = req.body || {};
         const userId = req.user?.id || null;
 
@@ -310,9 +325,13 @@ router.put("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.delete("/:id", authMiddleware, async (req, res) => {
+// Delete Item
+router.delete("/delete/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid item ID" });
+        }
         const [existing] = await sequelize.query("SELECT * FROM item WHERE id = ?", { replacements: [id] });
         if (!existing || existing.length === 0) {
             return res.status(404).json({

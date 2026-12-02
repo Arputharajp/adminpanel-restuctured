@@ -9,7 +9,7 @@ const getAuthHeaders = () => {
 // Fetch companies with search, status filter, and pagination
 const GetCompanies = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "companies", {
+        const response = await axios.get(config.apiUrl + "companies/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -56,7 +56,7 @@ const GetCompanyById = async (id) => {
 // Create a new company
 const CreateCompany = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "companies", data, {
+        const response = await axios.post(config.apiUrl + "companies/add", data, {
             headers: getAuthHeaders()
         });
 
@@ -77,7 +77,7 @@ const CreateCompany = async (data) => {
 // Update an existing company
 const UpdateCompany = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `companies/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `companies/update/${id}`, data, {
             headers: getAuthHeaders()
         });
 
@@ -98,7 +98,7 @@ const UpdateCompany = async (id, data) => {
 // Delete a company
 const DeleteCompany = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `companies/${id}`, {
+        const response = await axios.delete(config.apiUrl + `companies/delete/${id}`, {
             headers: getAuthHeaders()
         });
 
@@ -175,7 +175,7 @@ export const companyService = {
         if (params.status && params.status !== "all") query.append("status", params.status);
         if (params.all) query.append("all", params.all);
 
-        const url = config.apiUrl + `companies${query.toString() ? `?${query.toString()}` : ""}`;
+        const url = config.apiUrl + `companies/list${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
@@ -184,15 +184,15 @@ export const companyService = {
         return res.data;
     },
     createCompany: async (data) => {
-        const res = await axios.post(config.apiUrl + "companies", data, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "companies/add", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateCompany: async (id, data) => {
-        const res = await axios.put(config.apiUrl + `companies/${id}`, data, { headers: getAuthHeaders() });
+        const res = await axios.put(config.apiUrl + `companies/update/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteCompany: async (id) => {
-        const res = await axios.delete(config.apiUrl + `companies/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `companies/delete/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     getAdminUsers: async () => {

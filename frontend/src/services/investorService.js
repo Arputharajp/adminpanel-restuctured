@@ -8,7 +8,7 @@ const getAuthHeaders = () => {
 
 const GetInvestors = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "investors", {
+        const response = await axios.get(config.apiUrl + "investors/list", {
             params,
             headers: getAuthHeaders(),
         });
@@ -47,7 +47,7 @@ const GetInvestorById = async (id) => {
 
 const CreateInvestor = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "investors", data, {
+        const response = await axios.post(config.apiUrl + "investors/add", data, {
             headers: getAuthHeaders(),
         });
         return {
@@ -66,7 +66,7 @@ const CreateInvestor = async (data) => {
 
 const UpdateInvestor = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `investors/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `investors/update/${id}`, data, {
             headers: getAuthHeaders(),
         });
         return {
@@ -85,7 +85,7 @@ const UpdateInvestor = async (id, data) => {
 
 const DeleteInvestor = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `investors/${id}`, {
+        const response = await axios.delete(config.apiUrl + `investors/delete/${id}`, {
             headers: getAuthHeaders(),
         });
         return {

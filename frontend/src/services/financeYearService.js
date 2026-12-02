@@ -9,7 +9,7 @@ const getAuthHeaders = () => {
 // Fetch financial years with search, filters, pagination
 const GetFinanceYears = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "finance-years", {
+        const response = await axios.get(config.apiUrl + "finance-years/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -56,7 +56,7 @@ const GetFinanceYearById = async (id) => {
 // Create a new financial year
 const CreateFinanceYear = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "finance-years", data, {
+        const response = await axios.post(config.apiUrl + "finance-years/add", data, {
             headers: getAuthHeaders()
         });
 
@@ -77,7 +77,7 @@ const CreateFinanceYear = async (data) => {
 // Update an existing financial year
 const UpdateFinanceYear = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `finance-years/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `finance-years/update/${id}`, data, {
             headers: getAuthHeaders()
         });
 
@@ -98,7 +98,7 @@ const UpdateFinanceYear = async (id, data) => {
 // Delete financial year
 const DeleteFinanceYear = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `finance-years/${id}`, {
+        const response = await axios.delete(config.apiUrl + `finance-years/delete/${id}`, {
             headers: getAuthHeaders()
         });
 
@@ -126,7 +126,7 @@ export const financeYearService = {
         if (params.closed && params.closed !== "all") query.append("closed", params.closed);
         if (params.all) query.append("all", params.all);
 
-        const url = config.apiUrl + `finance-years${query.toString() ? `?${query.toString()}` : ""}`;
+        const url = config.apiUrl + `finance-years/list${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
@@ -135,11 +135,11 @@ export const financeYearService = {
         return res.data;
     },
     createFinanceYear: async (data) => {
-        const res = await axios.post(config.apiUrl + "finance-years", data, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "finance-years/add", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateFinanceYear: async (id, data) => {
-        const res = await axios.put(config.apiUrl + `finance-years/${id}`, data, { headers: getAuthHeaders() });
+        const res = await axios.put(config.apiUrl + `finance-years/update/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     setCurrentYear: async (id) => {
@@ -151,7 +151,7 @@ export const financeYearService = {
         return res.data;
     },
     deleteFinanceYear: async (id) => {
-        const res = await axios.delete(config.apiUrl + `finance-years/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `finance-years/delete/${id}`, { headers: getAuthHeaders() });
         return res.data;
     }
 };

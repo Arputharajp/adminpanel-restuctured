@@ -8,11 +8,12 @@ const express = require("express");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const CompanyJob = require("../models/CompanyJob");
+const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
 // 1. List company-job mappings with company, job & country details
-router.get("/", authMiddleware, async (req, res) => {
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query || {};
         let query = `
@@ -70,8 +71,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
-            return res.json({
+            return res.status(200).json({
                 success: true,
+                message: "Company jobs retrieved successfully",
+                totalRecords: total,
                 total,
                 data: allRows
             });
@@ -82,8 +85,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const startIndex = (page - 1) * pageSize;
         const paginatedRows = allRows.slice(startIndex, startIndex + pageSize);
 
-        return res.json({
+        return res.status(200).json({
             success: true,
+            message: "Company jobs retrieved successfully",
+            totalRecords: total,
             total,
             page,
             pageSize,
@@ -103,6 +108,9 @@ router.get("/", authMiddleware, async (req, res) => {
 router.get("/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid company job ID" });
+        }
         const [rows] = await sequelize.query(
             `SELECT
                 cj.*,
@@ -146,7 +154,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
 });
 
 // 3. Assign job to company (or multiple companies): deletes old company_job records for that job_id and inserts the new ones
-router.post("/", authMiddleware, async (req, res) => {
+router.post("/add", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { company_id, company_ids, job_id, status } = req.body || {};
         const jobIdNum = Number(job_id);
@@ -227,9 +235,12 @@ router.post("/", authMiddleware, async (req, res) => {
 });
 
 // 4. Update company_job mapping
-router.put("/:id", authMiddleware, async (req, res) => {
+router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid company job ID" });
+        }
         const existing = await CompanyJob.findByPk(id, { raw: true });
         if (!existing) {
             return res.status(404).json({ success: false, message: "Company job mapping not found" });
@@ -345,9 +356,12 @@ router.put("/:id", authMiddleware, async (req, res) => {
 });
 
 // 5. Delete company_job mapping
-router.delete("/:id", authMiddleware, async (req, res) => {
+router.delete("/delete/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid company job ID" });
+        }
         const existing = await CompanyJob.findByPk(id, { raw: true });
         if (!existing) {
             return res.status(404).json({ success: false, message: "Company job mapping not found" });

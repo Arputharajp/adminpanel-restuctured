@@ -9,7 +9,7 @@ const getAuthHeaders = () => {
 // Fetch list of websites with metrics and filters
 const GetWebsites = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "websites", {
+        const response = await axios.get(config.apiUrl + "websites/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -56,7 +56,7 @@ const GetWebsiteById = async (id) => {
 // Create new website
 const CreateWebsite = async (payload) => {
     try {
-        const response = await axios.post(config.apiUrl + "websites", payload, {
+        const response = await axios.post(config.apiUrl + "websites/add", payload, {
             headers: getAuthHeaders()
         });
 
@@ -77,7 +77,7 @@ const CreateWebsite = async (payload) => {
 // Update existing website
 const UpdateWebsite = async (id, payload) => {
     try {
-        const response = await axios.put(config.apiUrl + `websites/${id}`, payload, {
+        const response = await axios.put(config.apiUrl + `websites/update/${id}`, payload, {
             headers: getAuthHeaders()
         });
 
@@ -124,7 +124,7 @@ export const websiteService = {
         if (params.updated_date) query.append("updated_date", params.updated_date);
 
         const queryString = query.toString();
-        const url = config.apiUrl + (queryString ? `websites?${queryString}` : "websites");
+        const url = config.apiUrl + (queryString ? `websites/list?${queryString}` : "websites/list");
         const response = await axios.get(url, { headers: getAuthHeaders() });
         return response.data;
     },
@@ -133,11 +133,11 @@ export const websiteService = {
         return response.data;
     },
     createWebsite: async (payload) => {
-        const response = await axios.post(config.apiUrl + "websites", payload, { headers: getAuthHeaders() });
+        const response = await axios.post(config.apiUrl + "websites/add", payload, { headers: getAuthHeaders() });
         return response.data;
     },
     updateWebsite: async (id, payload) => {
-        const response = await axios.put(config.apiUrl + `websites/${id}`, payload, { headers: getAuthHeaders() });
+        const response = await axios.put(config.apiUrl + `websites/update/${id}`, payload, { headers: getAuthHeaders() });
         return response.data;
     },
     getWebsiteContent: async (id) => {

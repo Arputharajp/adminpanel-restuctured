@@ -10,7 +10,7 @@ const getAuthHeaders = () => {
 // Fetch users with search, role, status filters, and pagination
 const GetUsers = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "users", {
+        const response = await axios.get(config.apiUrl + "users/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -34,7 +34,7 @@ const GetUsers = async (params = {}) => {
 // Add new user
 const CreateUser = async (userData) => {
     try {
-        const response = await axios.post(config.apiUrl + "users", userData, {
+        const response = await axios.post(config.apiUrl + "users/add", userData, {
             headers: getAuthHeaders()
         });
 
@@ -55,7 +55,7 @@ const CreateUser = async (userData) => {
 // Edit existing user
 const UpdateUser = async (id, userData) => {
     try {
-        const response = await axios.put(config.apiUrl + `users/${id}`, userData, {
+        const response = await axios.put(config.apiUrl + `users/update/${id}`, userData, {
             headers: getAuthHeaders()
         });
         if (response.data?.success && response.data.user && authService.isSelf(id)) {
@@ -129,16 +129,16 @@ export const userService = {
         if (params.status && params.status !== "all") query.append("status", params.status);
         if (params.all) query.append("all", params.all);
 
-        const url = config.apiUrl + `users${query.toString() ? `?${query.toString()}` : ""}`;
+        const url = config.apiUrl + `users/list${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
     addUser: async (userData) => {
-        const res = await axios.post(config.apiUrl + "users", userData, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "users/add", userData, { headers: getAuthHeaders() });
         return res.data;
     },
     editUser: async (id, userData) => {
-        const res = await axios.put(config.apiUrl + `users/${id}`, userData, { headers: getAuthHeaders() });
+        const res = await axios.put(config.apiUrl + `users/update/${id}`, userData, { headers: getAuthHeaders() });
         if (res.data?.success && res.data.user && authService.isSelf(id)) {
             authService.setCurrentUser(res.data.user);
         }

@@ -18,6 +18,7 @@ const Country = require("../models/Country");
 const State = require("../models/State");
 const City = require("../models/City");
 const authMiddleware = require("../middleware/authMiddleware");
+const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
@@ -201,7 +202,7 @@ router.post("/seed", authMiddleware, async (req, res) => {
 // 2. COUNTRIES CRUD
 // ============================================================================
 
-router.get("/countries", authMiddleware, async (req, res) => {
+router.get("/countries/list", authMiddleware, async (req, res) => {
     try {
         const { search, status, page, pageSize, all } = req.query;
 
@@ -270,6 +271,9 @@ router.get("/countries", authMiddleware, async (req, res) => {
 router.get("/countries/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid country ID" });
+        }
         const [rows] = await sequelize.query(
             `SELECT c.*, COUNT(s.id) AS state_count
              FROM country c
@@ -290,7 +294,7 @@ router.get("/countries/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.post("/countries", authMiddleware, async (req, res) => {
+router.post("/countries/add", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { name, code, description, status } = req.body;
         if (!name || !name.trim()) {
@@ -324,9 +328,12 @@ router.post("/countries", authMiddleware, async (req, res) => {
     }
 });
 
-router.put("/countries/:id", authMiddleware, async (req, res) => {
+router.put("/countries/update/:id", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid country ID" });
+        }
         const { name, code, description, status } = req.body;
 
         const country = await Country.findByPk(id, { raw: true });
@@ -365,9 +372,12 @@ router.put("/countries/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.delete("/countries/:id", authMiddleware, async (req, res) => {
+router.delete("/countries/delete/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid country ID" });
+        }
         const country = await Country.findByPk(id, { raw: true });
         if (!country) {
             return res.status(404).json({ success: false, message: "Country not found" });
@@ -400,7 +410,7 @@ router.delete("/countries/:id", authMiddleware, async (req, res) => {
 // 3. STATES CRUD
 // ============================================================================
 
-router.get("/states", authMiddleware, async (req, res) => {
+router.get("/states/list", authMiddleware, async (req, res) => {
     try {
         const { country_id, search, status, page, pageSize, all } = req.query;
 
@@ -476,6 +486,9 @@ router.get("/states", authMiddleware, async (req, res) => {
 router.get("/states/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid state ID" });
+        }
         const [rows] = await sequelize.query(
             `SELECT s.*, c.name AS country_name, COUNT(ci.id) AS city_count
              FROM state s
@@ -497,7 +510,7 @@ router.get("/states/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.post("/states", authMiddleware, async (req, res) => {
+router.post("/states/add", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { country_id, name, code, description, status } = req.body;
         if (!country_id) {
@@ -540,9 +553,12 @@ router.post("/states", authMiddleware, async (req, res) => {
     }
 });
 
-router.put("/states/:id", authMiddleware, async (req, res) => {
+router.put("/states/update/:id", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid state ID" });
+        }
         const { country_id, name, code, description, status } = req.body;
 
         const state = await State.findByPk(id, { raw: true });
@@ -592,9 +608,12 @@ router.put("/states/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.delete("/states/:id", authMiddleware, async (req, res) => {
+router.delete("/states/delete/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid state ID" });
+        }
         const state = await State.findByPk(id, { raw: true });
         if (!state) {
             return res.status(404).json({ success: false, message: "State not found" });
@@ -627,7 +646,7 @@ router.delete("/states/:id", authMiddleware, async (req, res) => {
 // 4. CITIES CRUD
 // ============================================================================
 
-router.get("/cities", authMiddleware, async (req, res) => {
+router.get("/cities/list", authMiddleware, async (req, res) => {
     try {
         const { state_id, country_id, search, status, page, pageSize, all } = req.query;
 
@@ -714,6 +733,9 @@ router.get("/cities", authMiddleware, async (req, res) => {
 router.get("/cities/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid city ID" });
+        }
         const [rows] = await sequelize.query(
             `SELECT ci.*, s.name AS state_name, s.country_id, c.name AS country_name
              FROM city ci
@@ -734,7 +756,7 @@ router.get("/cities/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.post("/cities", authMiddleware, async (req, res) => {
+router.post("/cities/add", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { state_id, name, code, description, status } = req.body;
         if (!state_id) {
@@ -777,9 +799,12 @@ router.post("/cities", authMiddleware, async (req, res) => {
     }
 });
 
-router.put("/cities/:id", authMiddleware, async (req, res) => {
+router.put("/cities/update/:id", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid city ID" });
+        }
         const { state_id, name, code, description, status } = req.body;
 
         const city = await City.findByPk(id, { raw: true });
@@ -829,9 +854,12 @@ router.put("/cities/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.delete("/cities/:id", authMiddleware, async (req, res) => {
+router.delete("/cities/delete/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid city ID" });
+        }
         const city = await City.findByPk(id, { raw: true });
         if (!city) {
             return res.status(404).json({ success: false, message: "City not found" });

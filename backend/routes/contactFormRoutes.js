@@ -12,6 +12,7 @@ const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/web
 const { triggerEnquiryEmailAsync } = require("../utils/mailServiceHelper");
 const { notifyAdmins } = require("../utils/notificationHelper");
 const logger = require("../middleware/services/logger/logger");
+const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
@@ -132,7 +133,7 @@ router.post("/public", async (req, res) => {
 });
 
 // 1. List contact form submissions with search, filters & pagination
-router.get("/", authMiddleware, async (req, res) => {
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query || {};
         let query = `
@@ -199,8 +200,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
-            return res.json({
+            return res.status(200).json({
                 success: true,
+                message: "Contacts retrieved successfully",
+                totalRecords: total,
                 total,
                 data: allRows
             });
@@ -211,8 +214,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const startIndex = (page - 1) * pageSize;
         const paginatedRows = allRows.slice(startIndex, startIndex + pageSize);
 
-        return res.json({
+        return res.status(200).json({
             success: true,
+            message: "Contacts retrieved successfully",
+            totalRecords: total,
             total,
             page,
             pageSize,
@@ -232,6 +237,9 @@ router.get("/", authMiddleware, async (req, res) => {
 router.get("/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid contact ID" });
+        }
         const [rows] = await sequelize.query(
             `SELECT
                 cf.*,
@@ -272,14 +280,17 @@ router.get("/:id", authMiddleware, async (req, res) => {
 });
 
 // 3. Admin create contact form record
-router.post("/", authMiddleware, async (req, res) => {
+router.post("/add", authMiddleware, uploadNone, async (req, res) => {
     return handleCreateContactForm(req, res, false);
 });
 
 // 4. Update contact form record
-router.put("/:id", authMiddleware, async (req, res) => {
+router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid contact ID" });
+        }
         const existing = await ContactForm.findByPk(id, { raw: true });
         if (!existing) {
             return res.status(404).json({ success: false, message: "Contact form record not found" });
@@ -350,9 +361,12 @@ router.put("/:id", authMiddleware, async (req, res) => {
 });
 
 // 5. Delete contact form record
-router.delete("/:id", authMiddleware, async (req, res) => {
+router.delete("/delete/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid contact ID" });
+        }
         const existing = await ContactForm.findByPk(id, { raw: true });
         if (!existing) {
             return res.status(404).json({ success: false, message: "Contact form record not found" });

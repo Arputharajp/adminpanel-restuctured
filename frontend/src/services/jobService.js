@@ -8,7 +8,7 @@ const getAuthHeaders = () => {
 
 const GetJobs = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "jobs", {
+        const response = await axios.get(config.apiUrl + "jobs/list", {
             params,
             headers: getAuthHeaders(),
         });
@@ -47,7 +47,7 @@ const GetJobById = async (id) => {
 
 const CreateJob = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "jobs", data, {
+        const response = await axios.post(config.apiUrl + "jobs/add", data, {
             headers: getAuthHeaders(),
         });
         return {
@@ -66,7 +66,7 @@ const CreateJob = async (data) => {
 
 const UpdateJob = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `jobs/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `jobs/update/${id}`, data, {
             headers: getAuthHeaders(),
         });
         return {
@@ -85,7 +85,7 @@ const UpdateJob = async (id, data) => {
 
 const DeleteJob = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `jobs/${id}`, {
+        const response = await axios.delete(config.apiUrl + `jobs/delete/${id}`, {
             headers: getAuthHeaders(),
         });
         return {
@@ -104,7 +104,7 @@ const DeleteJob = async (id) => {
 
 const GetCompanyJobs = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "company-jobs", {
+        const response = await axios.get(config.apiUrl + "company-jobs/list", {
             params,
             headers: getAuthHeaders(),
         });
@@ -124,7 +124,7 @@ const GetCompanyJobs = async (params = {}) => {
 
 const AssignCompanyJobs = async (payload) => {
     try {
-        const response = await axios.post(config.apiUrl + "company-jobs", payload, {
+        const response = await axios.post(config.apiUrl + "company-jobs/add", payload, {
             headers: getAuthHeaders(),
         });
         return {
@@ -143,7 +143,7 @@ const AssignCompanyJobs = async (payload) => {
 
 export const jobService = {
     getJobs: async (params = {}) => {
-        const res = await axios.get(config.apiUrl + "jobs", { params, headers: getAuthHeaders() });
+        const res = await axios.get(config.apiUrl + "jobs/list", { params, headers: getAuthHeaders() });
         return res.data;
     },
     getJobById: async (id) => {
@@ -151,27 +151,27 @@ export const jobService = {
         return res.data;
     },
     createJob: async (data) => {
-        const res = await axios.post(config.apiUrl + "jobs", data, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "jobs/add", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateJob: async (id, data) => {
-        const res = await axios.put(config.apiUrl + `jobs/${id}`, data, { headers: getAuthHeaders() });
+        const res = await axios.put(config.apiUrl + `jobs/update/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteJob: async (id) => {
-        const res = await axios.delete(config.apiUrl + `jobs/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `jobs/delete/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     getCompanyJobs: async (params = {}) => {
-        const res = await axios.get(config.apiUrl + "company-jobs", { params, headers: getAuthHeaders() });
+        const res = await axios.get(config.apiUrl + "company-jobs/list", { params, headers: getAuthHeaders() });
         return res.data;
     },
     assignCompanyJobs: async (payload) => {
-        const res = await axios.post(config.apiUrl + "company-jobs", payload, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "company-jobs/add", payload, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteCompanyJob: async (id) => {
-        const res = await axios.delete(config.apiUrl + `company-jobs/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `company-jobs/delete/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
 };

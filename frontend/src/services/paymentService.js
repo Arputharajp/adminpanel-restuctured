@@ -9,7 +9,7 @@ const getAuthHeaders = () => {
 // Fetch all transactions from Stripe and local ledger
 const GetPayments = async (limit = 50) => {
     try {
-        const response = await axios.get(config.apiUrl + `payments?limit=${limit}`, {
+        const response = await axios.get(config.apiUrl + `payments/list?limit=${limit}`, {
             headers: getAuthHeaders()
         });
 
@@ -117,7 +117,7 @@ const RefundPayment = async (payload) => {
 
 export const paymentService = {
     getPayments: async (limit = 50) => {
-        const response = await axios.get(config.apiUrl + `payments?limit=${limit}`, { headers: getAuthHeaders() });
+        const response = await axios.get(config.apiUrl + `payments/list?limit=${limit}`, { headers: getAuthHeaders() });
         return response.data;
     },
     getConfig: async () => {

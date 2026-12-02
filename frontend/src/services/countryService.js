@@ -24,7 +24,7 @@ const buildCountryResponse = (response) => {
 const GetCountries = async (page = 1, limit = config.pageSize) => {
     try {
         const response = await axios.get(
-            config.apiUrl + `geo/countries?page=${page}&pageSize=${limit}`,
+            config.apiUrl + `geo/countries/list?page=${page}&pageSize=${limit}`,
             { headers: getAuthHeaders() }
         );
 
@@ -48,7 +48,7 @@ const GetCountriesByStatus = async (status, page = 1, limit = config.pageSize) =
     try {
         const response = await axios.get(
             config.apiUrl +
-                `geo/countries?status=${encodeURIComponent(status)}&page=${page}&pageSize=${limit}`,
+                `geo/countries/list?status=${encodeURIComponent(status)}&page=${page}&pageSize=${limit}`,
             { headers: getAuthHeaders() }
         );
 
@@ -72,7 +72,7 @@ const SearchCountries = async (name, page = 1, limit = config.pageSize) => {
     try {
         const response = await axios.get(
             config.apiUrl +
-                `geo/countries?search=${encodeURIComponent(name)}&page=${page}&pageSize=${limit}`,
+                `geo/countries/list?search=${encodeURIComponent(name)}&page=${page}&pageSize=${limit}`,
             { headers: getAuthHeaders() }
         );
 

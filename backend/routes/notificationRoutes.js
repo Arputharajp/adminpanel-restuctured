@@ -7,6 +7,7 @@
 const express = require("express");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
+const { validId } = require("../utils/routeHelper");
 
 const router = express.Router();
 
@@ -29,8 +30,8 @@ function formatRelativeTime(date) {
     });
 }
 
-// GET /api/notifications
-router.get("/", authMiddleware, async (req, res) => {
+// GET /api/notifications/list
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const userId = req.user?.id || null;
         const params = req.query;
@@ -184,10 +185,13 @@ router.put("/:id/read", authMiddleware, async (req, res) => {
     }
 });
 
-// DELETE /api/notifications/:id
-router.delete("/:id", authMiddleware, async (req, res) => {
+// DELETE /api/notifications/delete/:id
+router.delete("/delete/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid notification ID" });
+        }
         const userId = req.user?.id || null;
         await sequelize.query(
             "DELETE FROM notification WHERE id = ? AND (userId IS NULL OR userId = ?)",

@@ -9,7 +9,7 @@ const getAuthHeaders = () => {
 // Get all categories with optional filters and pagination
 const GetCategories = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "categories", {
+        const response = await axios.get(config.apiUrl + "categories/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -56,7 +56,7 @@ const GetCategoryById = async (id) => {
 // Create a new category
 const CreateCategory = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "categories", data, {
+        const response = await axios.post(config.apiUrl + "categories/add", data, {
             headers: getAuthHeaders()
         });
 
@@ -77,7 +77,7 @@ const CreateCategory = async (data) => {
 // Update an existing category
 const UpdateCategory = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `categories/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `categories/update/${id}`, data, {
             headers: getAuthHeaders()
         });
 
@@ -98,7 +98,7 @@ const UpdateCategory = async (id, data) => {
 // Delete a category
 const DeleteCategory = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `categories/${id}`, {
+        const response = await axios.delete(config.apiUrl + `categories/delete/${id}`, {
             headers: getAuthHeaders()
         });
 
@@ -118,7 +118,7 @@ const DeleteCategory = async (id) => {
 
 export const categoryService = {
     list: async (params = {}) => {
-        const response = await axios.get(config.apiUrl + "categories", {
+        const response = await axios.get(config.apiUrl + "categories/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -131,19 +131,19 @@ export const categoryService = {
         return response.data;
     },
     create: async (data) => {
-        const response = await axios.post(config.apiUrl + "categories", data, {
+        const response = await axios.post(config.apiUrl + "categories/add", data, {
             headers: getAuthHeaders()
         });
         return response.data;
     },
     update: async (id, data) => {
-        const response = await axios.put(config.apiUrl + `categories/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `categories/update/${id}`, data, {
             headers: getAuthHeaders()
         });
         return response.data;
     },
     delete: async (id) => {
-        const response = await axios.delete(config.apiUrl + `categories/${id}`, {
+        const response = await axios.delete(config.apiUrl + `categories/delete/${id}`, {
             headers: getAuthHeaders()
         });
         return response.data;

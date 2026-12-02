@@ -9,7 +9,7 @@ const getAuthHeaders = () => {
 // List voucher heads with search, status, and pagination
 const GetVoucherHeads = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "voucher-heads", {
+        const response = await axios.get(config.apiUrl + "voucher-heads/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -56,7 +56,7 @@ const GetVoucherHeadById = async (id) => {
 // Create a new voucher head
 const CreateVoucherHead = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "voucher-heads", data, {
+        const response = await axios.post(config.apiUrl + "voucher-heads/add", data, {
             headers: getAuthHeaders()
         });
 
@@ -77,7 +77,7 @@ const CreateVoucherHead = async (data) => {
 // Update an existing voucher head
 const UpdateVoucherHead = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `voucher-heads/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `voucher-heads/update/${id}`, data, {
             headers: getAuthHeaders()
         });
 
@@ -98,7 +98,7 @@ const UpdateVoucherHead = async (id, data) => {
 // Delete a voucher head
 const DeleteVoucherHead = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `voucher-heads/${id}`, {
+        const response = await axios.delete(config.apiUrl + `voucher-heads/delete/${id}`, {
             headers: getAuthHeaders()
         });
 
@@ -125,7 +125,7 @@ export const voucherHeadService = {
         if (params.status && params.status !== "all") query.append("status", params.status);
         if (params.all) query.append("all", params.all);
 
-        const url = config.apiUrl + `voucher-heads${query.toString() ? `?${query.toString()}` : ""}`;
+        const url = config.apiUrl + `voucher-heads/list${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
@@ -134,15 +134,15 @@ export const voucherHeadService = {
         return res.data;
     },
     createVoucherHead: async (data) => {
-        const res = await axios.post(config.apiUrl + "voucher-heads", data, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "voucher-heads/add", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateVoucherHead: async (id, data) => {
-        const res = await axios.put(config.apiUrl + `voucher-heads/${id}`, data, { headers: getAuthHeaders() });
+        const res = await axios.put(config.apiUrl + `voucher-heads/update/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteVoucherHead: async (id) => {
-        const res = await axios.delete(config.apiUrl + `voucher-heads/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `voucher-heads/delete/${id}`, { headers: getAuthHeaders() });
         return res.data;
     }
 };

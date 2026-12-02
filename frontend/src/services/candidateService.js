@@ -8,7 +8,7 @@ const getAuthHeaders = () => {
 
 const GetCandidates = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "candidates", {
+        const response = await axios.get(config.apiUrl + "candidates/list", {
             params,
             headers: getAuthHeaders(),
         });
@@ -66,7 +66,7 @@ const GetGenders = async () => {
 
 const CreateCandidate = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "candidates", data, {
+        const response = await axios.post(config.apiUrl + "candidates/add", data, {
             headers: getAuthHeaders(),
         });
         return {
@@ -85,7 +85,7 @@ const CreateCandidate = async (data) => {
 
 const UpdateCandidate = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `candidates/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `candidates/update/${id}`, data, {
             headers: getAuthHeaders(),
         });
         return {
@@ -104,7 +104,7 @@ const UpdateCandidate = async (id, data) => {
 
 const DeleteCandidate = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `candidates/${id}`, {
+        const response = await axios.delete(config.apiUrl + `candidates/delete/${id}`, {
             headers: getAuthHeaders(),
         });
         return {

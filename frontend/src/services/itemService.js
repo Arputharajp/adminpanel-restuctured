@@ -9,7 +9,7 @@ const getAuthHeaders = () => {
 // Get all items/products with optional filters and pagination
 const GetItems = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "items", {
+        const response = await axios.get(config.apiUrl + "items/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -56,7 +56,7 @@ const GetItemById = async (id) => {
 // Create a new item
 const CreateItem = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "items", data, {
+        const response = await axios.post(config.apiUrl + "items/add", data, {
             headers: getAuthHeaders()
         });
 
@@ -77,7 +77,7 @@ const CreateItem = async (data) => {
 // Update an item
 const UpdateItem = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `items/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `items/update/${id}`, data, {
             headers: getAuthHeaders()
         });
 
@@ -98,7 +98,7 @@ const UpdateItem = async (id, data) => {
 // Delete an item
 const DeleteItem = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `items/${id}`, {
+        const response = await axios.delete(config.apiUrl + `items/delete/${id}`, {
             headers: getAuthHeaders()
         });
 
@@ -118,7 +118,7 @@ const DeleteItem = async (id) => {
 
 export const itemService = {
     list: async (params = {}) => {
-        const response = await axios.get(config.apiUrl + "items", {
+        const response = await axios.get(config.apiUrl + "items/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -131,19 +131,19 @@ export const itemService = {
         return response.data;
     },
     create: async (data) => {
-        const response = await axios.post(config.apiUrl + "items", data, {
+        const response = await axios.post(config.apiUrl + "items/add", data, {
             headers: getAuthHeaders()
         });
         return response.data;
     },
     update: async (id, data) => {
-        const response = await axios.put(config.apiUrl + `items/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `items/update/${id}`, data, {
             headers: getAuthHeaders()
         });
         return response.data;
     },
     delete: async (id) => {
-        const response = await axios.delete(config.apiUrl + `items/${id}`, {
+        const response = await axios.delete(config.apiUrl + `items/delete/${id}`, {
             headers: getAuthHeaders()
         });
         return response.data;

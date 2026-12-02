@@ -21,6 +21,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 const Document = require("../models/Document");
 const { DOCUMENT_TYPE, DOCUMENT_STATUS } = Document;
 const { notifyAdmins } = require("../utils/notificationHelper");
+const { validId, uploadNone } = require("../utils/routeHelper");
 const {
     getFinancialYearDateRange,
     isDateInFinancialYear
@@ -219,7 +220,7 @@ router.get("/items/calculate", authMiddleware, handleCalculateLineTotal);
 router.post("/items/calculate", authMiddleware, handleCalculateLineTotal);
 
 // 2. Standard Document CRUD (list ASC, get, create, update, delete)
-router.get("/", authMiddleware, async (req, res) => {
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
         let query = `
@@ -393,8 +394,8 @@ router.get("/", authMiddleware, async (req, res) => {
 router.get("/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
-        if (!id) {
-            return res.status(400).json({ success: false, message: "Document ID is required" });
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid document ID" });
         }
         const data = await fetchDocumentById(id);
         return res.json({
@@ -410,7 +411,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.post("/", authMiddleware, async (req, res) => {
+router.post("/add", authMiddleware, uploadNone, async (req, res) => {
     try {
         const data = req.body || {};
         const currentUser = req.user || {};
@@ -823,15 +824,15 @@ const handleUpdateDocument = async (req, res) => {
     }
 };
 
-router.put("/:id", authMiddleware, handleUpdateDocument);
-router.patch("/:id", authMiddleware, handleUpdateDocument);
+router.put("/update/:id", authMiddleware, uploadNone, handleUpdateDocument);
+router.patch("/update/:id", authMiddleware, uploadNone, handleUpdateDocument);
 
-router.delete("/:id", authMiddleware, async (req, res) => {
+router.delete("/delete/:id", authMiddleware, async (req, res) => {
     const doc_id = req.params.doc_id || req.params.id || req.body?.doc_id || req.query?.doc_id;
-    if (!doc_id) {
+    if (!validId(doc_id)) {
         return res.status(400).json({
             success: false,
-            message: "Document ID (doc_id) is required"
+            message: "Invalid document ID"
         });
     }
 

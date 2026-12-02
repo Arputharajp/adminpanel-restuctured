@@ -8,11 +8,12 @@ const express = require("express");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const { adminOnly } = authMiddleware;
+const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
-// Accountant and Admin can view voucher heads
-router.get("/", authMiddleware, async (req, res) => {
+// Get All Voucher Heads
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
         let query = "SELECT * FROM voucherhead WHERE 1=1";
@@ -35,8 +36,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
-            return res.json({
+            return res.status(200).json({
                 success: true,
+                message: "Voucher heads retrieved successfully",
+                totalRecords: total,
                 total,
                 data: allRows
             });
@@ -48,8 +51,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const startIndex = (page - 1) * pageSize;
         const paginatedData = allRows.slice(startIndex, startIndex + pageSize);
 
-        return res.json({
+        return res.status(200).json({
             success: true,
+            message: "Voucher heads retrieved successfully",
+            totalRecords: total,
             total,
             page,
             pageSize,
@@ -65,9 +70,13 @@ router.get("/", authMiddleware, async (req, res) => {
     }
 });
 
+// Get Voucher Head by ID
 router.get("/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid voucher head ID" });
+        }
         const [rows] = await sequelize.query("SELECT * FROM voucherhead WHERE id = ?", { replacements: [id] });
         if (!rows || rows.length === 0) {
             return res.status(404).json({
@@ -88,8 +97,8 @@ router.get("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-// Only Admins can create, modify or delete voucher heads
-router.post("/", authMiddleware, adminOnly, async (req, res) => {
+// Add Voucher Head
+router.post("/add", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const data = req.body || {};
         const userId = req.user?.id;
@@ -134,9 +143,13 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
+// Update Voucher Head
+router.put("/update/:id", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid voucher head ID" });
+        }
         const data = req.body || {};
         const userId = req.user?.id;
 
@@ -205,9 +218,13 @@ router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
+// Delete Voucher Head
+router.delete("/delete/:id", authMiddleware, adminOnly, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid voucher head ID" });
+        }
         const [target] = await sequelize.query("SELECT * FROM voucherhead WHERE id = ?", { replacements: [id] });
         if (!target || target.length === 0) {
             return res.status(404).json({

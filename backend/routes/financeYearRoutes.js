@@ -20,6 +20,7 @@ const FinanceYear = require("../models/FinanceYear");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const { adminOnly } = authMiddleware;
+const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
@@ -70,7 +71,7 @@ async function seedIfEmpty() {
 }
 
 // 1. List financial years with search, filters, pagination
-router.get("/", authMiddleware, async (req, res) => {
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
         await seedIfEmpty();
@@ -105,8 +106,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const total = filtered.length;
 
         if (params.all === "true" || params.pagination === "false") {
-            return res.json({
+            return res.status(200).json({
                 success: true,
+                message: "Financial years retrieved successfully",
+                totalRecords: total,
                 total,
                 data: filtered
             });
@@ -118,8 +121,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const startIndex = (page - 1) * pageSize;
         const paginatedData = filtered.slice(startIndex, startIndex + pageSize);
 
-        return res.json({
+        return res.status(200).json({
             success: true,
+            message: "Financial years retrieved successfully",
+            totalRecords: total,
             total,
             page,
             pageSize,
@@ -138,6 +143,9 @@ router.get("/", authMiddleware, async (req, res) => {
 // 2. Get single financial year
 router.get("/:id", authMiddleware, async (req, res) => {
     try {
+        if (!validId(req.params.id)) {
+            return res.status(400).json({ success: false, message: "Invalid financial year ID" });
+        }
         const item = await FinanceYear.findByPk(req.params.id, { raw: true });
         if (!item) {
             return res.status(404).json({
@@ -156,7 +164,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
 });
 
 // 3. Create new financial year (Admin only)
-router.post("/", authMiddleware, adminOnly, async (req, res) => {
+router.post("/add", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const { name, code, description, currentYear, closed, status } = req.body || {};
         const userId = req.user?.id || null;
@@ -230,9 +238,12 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // 4. Update financial year (Admin only)
-router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
+router.put("/update/:id", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid financial year ID" });
+        }
         const userId = req.user?.id || null;
         const existing = await FinanceYear.findByPk(id, { raw: true });
         if (!existing) {
@@ -386,9 +397,12 @@ router.put("/:id/toggle-closed", authMiddleware, adminOnly, async (req, res) => 
 });
 
 // 7. Delete financial year (Admin only)
-router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
+router.delete("/delete/:id", authMiddleware, adminOnly, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid financial year ID" });
+        }
         const target = await FinanceYear.findByPk(id, { raw: true });
         if (!target) {
             return res.status(404).json({

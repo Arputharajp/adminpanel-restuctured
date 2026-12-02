@@ -23,6 +23,7 @@ const Company = require("../models/Company");
 const User = require("../models/User");
 const { uploadCompanyLogo } = require("../utils/r2Helper");
 const authMiddleware = require("../middleware/authMiddleware");
+const { validId, uploadNone } = require("../utils/routeHelper");
 const { adminOnly } = authMiddleware;
 const { companyLogoUpload } = require("../middleware/uploadMiddleware");
 
@@ -108,7 +109,7 @@ router.post("/upload-logo", authMiddleware, adminOnly, companyLogoUpload, async 
 });
 
 // Company CRUD endpoints (GET list is available to all authenticated users for dropdowns/filters)
-router.get("/", authMiddleware, async (req, res) => {
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
         await seedIfEmpty();
@@ -155,8 +156,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const total = filtered.length;
 
         if (params.all === "true" || params.pagination === "false") {
-            return res.json({
+            return res.status(200).json({
                 success: true,
+                message: "Companies retrieved successfully",
+                totalRecords: total,
                 total,
                 data: filtered
             });
@@ -168,8 +171,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const startIndex = (page - 1) * pageSize;
         const paginatedData = filtered.slice(startIndex, startIndex + pageSize);
 
-        return res.json({
+        return res.status(200).json({
             success: true,
+            message: "Companies retrieved successfully",
+            totalRecords: total,
             total,
             page,
             pageSize,
@@ -188,6 +193,9 @@ router.get("/", authMiddleware, async (req, res) => {
 router.get("/:id", authMiddleware, adminOnly, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid company ID" });
+        }
         const company = await Company.findByPk(id, { raw: true });
         if (!company) {
             return res.status(404).json({
@@ -226,7 +234,7 @@ router.get("/:id", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-router.post("/", authMiddleware, adminOnly, async (req, res) => {
+router.post("/add", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const data = req.body || {};
         const currentUserId = req.user?.id;
@@ -286,9 +294,12 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
+router.put("/update/:id", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid company ID" });
+        }
         const data = req.body || {};
 
         const target = await Company.findByPk(id, { raw: true });
@@ -359,9 +370,12 @@ router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
+router.delete("/delete/:id", authMiddleware, adminOnly, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid company ID" });
+        }
         const target = await Company.findByPk(id, { raw: true });
         if (!target) {
             return res.status(404).json({

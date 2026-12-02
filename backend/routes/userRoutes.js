@@ -22,11 +22,12 @@ const User = require("../models/User");
 const { createNotification } = require("../utils/notificationHelper");
 const authMiddleware = require("../middleware/authMiddleware");
 const { adminOnly } = authMiddleware;
+const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
-// 1. List all users (ADMIN ONLY - BACKEND FILTERING & PAGINATION)
-router.get("/", authMiddleware, adminOnly, async (req, res) => {
+// Get All Users (ADMIN ONLY)
+router.get("/list", authMiddleware, adminOnly, async (req, res) => {
     try {
         const { search, role, status, page, pageSize, limit, all, pagination } = req.query;
 
@@ -85,10 +86,13 @@ router.get("/", authMiddleware, adminOnly, async (req, res) => {
         const total = filtered.length;
 
         if (all === "true" || pagination === "false") {
-            return res.json({
+            return res.status(200).json({
                 success: true,
+                message: "Users retrieved successfully",
+                totalRecords: total,
                 total,
-                users: filtered
+                users: filtered,
+                data: filtered
             });
         }
 
@@ -98,13 +102,16 @@ router.get("/", authMiddleware, adminOnly, async (req, res) => {
         const startIndex = (currentPage - 1) * size;
         const paginatedUsers = filtered.slice(startIndex, startIndex + size);
 
-        return res.json({
+        return res.status(200).json({
             success: true,
+            message: "Users retrieved successfully",
+            totalRecords: total,
             total,
             page: currentPage,
             pageSize: size,
             totalPages,
-            users: paginatedUsers
+            users: paginatedUsers,
+            data: paginatedUsers
         });
     } catch (error) {
         console.error("List users error:", error);
@@ -115,8 +122,8 @@ router.get("/", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-// 2. Add new user (ADMIN ONLY)
-router.post("/", authMiddleware, adminOnly, async (req, res) => {
+// Add User (ADMIN ONLY)
+router.post("/add", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const { name, email, mobile, password, role, status, allowed_pages } = req.body || {};
         const adminUser = req.user;
@@ -204,10 +211,13 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
     }
 });
 
-// 3. Edit user (ADMIN ONLY)
-router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
+// Update User (ADMIN ONLY)
+router.put("/update/:id", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid user ID" });
+        }
         const { name, email, mobile, role, status, allowed_pages } = req.body || {};
         const currentUser = req.user;
 

@@ -9,7 +9,7 @@ const getAuthHeaders = () => {
 // List documents with filters, search, and pagination
 const GetDocuments = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "documents", {
+        const response = await axios.get(config.apiUrl + "documents/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -56,7 +56,7 @@ const GetDocumentById = async (id) => {
 // Create document
 const CreateDocument = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "documents", data, {
+        const response = await axios.post(config.apiUrl + "documents/add", data, {
             headers: getAuthHeaders()
         });
 
@@ -77,7 +77,7 @@ const CreateDocument = async (data) => {
 // Update document
 const UpdateDocument = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `documents/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `documents/update/${id}`, data, {
             headers: getAuthHeaders()
         });
 
@@ -98,7 +98,7 @@ const UpdateDocument = async (id, data) => {
 // Delete document
 const DeleteDocument = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `documents/${id}`, {
+        const response = await axios.delete(config.apiUrl + `documents/delete/${id}`, {
             headers: getAuthHeaders()
         });
 
@@ -153,7 +153,7 @@ export const documentService = {
         if (params.all) query.append("all", "true");
         if (params.includeItems) query.append("includeItems", "true");
 
-        const url = config.apiUrl + `documents${query.toString() ? `?${query.toString()}` : ""}`;
+        const url = config.apiUrl + `documents/list${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
@@ -162,15 +162,15 @@ export const documentService = {
         return res.data;
     },
     createDocument: async (data) => {
-        const res = await axios.post(config.apiUrl + "documents", data, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "documents/add", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateDocument: async (id, data) => {
-        const res = await axios.put(config.apiUrl + `documents/${id}`, data, { headers: getAuthHeaders() });
+        const res = await axios.put(config.apiUrl + `documents/update/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteDocument: async (id) => {
-        const res = await axios.delete(config.apiUrl + `documents/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `documents/delete/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     getMetadata: async () => {

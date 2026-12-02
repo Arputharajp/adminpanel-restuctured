@@ -278,7 +278,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
 
         // 1. Fetch Companies
         try {
-          const compRes = await api.get('/companies?all=true');
+          const compRes = await api.get('/companies/list?all=true');
           const companies = compRes.data?.data || compRes.data?.companies || [];
           if (Array.isArray(companies)) {
             companies.forEach((c) => {
@@ -300,7 +300,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
 
         // 2. Fetch Users
         try {
-          const usersRes = await api.get('/users?all=true');
+          const usersRes = await api.get('/users/list?all=true');
           const users = usersRes.data?.users || usersRes.data?.data || [];
           if (Array.isArray(users)) {
             users.forEach((u) => {
@@ -322,7 +322,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
 
         // 3. Fetch Voucher Heads
         try {
-          const headsRes = await api.get('/voucher-heads?all=true');
+          const headsRes = await api.get('/voucher-heads/list?all=true');
           const heads = headsRes.data?.data || headsRes.data?.voucherHeads || [];
           if (Array.isArray(heads)) {
             heads.forEach((h) => {
@@ -344,7 +344,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
 
         // 4. Fetch Recent Vouchers
         try {
-          const vchRes = await api.get('/vouchers?pageSize=40');
+          const vchRes = await api.get('/vouchers/list?pageSize=40');
           const vouchers = vchRes.data?.data || [];
           if (Array.isArray(vouchers)) {
             vouchers.forEach((v) => {
@@ -366,7 +366,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
 
         // 5. Fetch Recent Documents
         try {
-          const docRes = await api.get('/documents?limit=50');
+          const docRes = await api.get('/documents/list?limit=50');
           const docs = docRes.data?.data || [];
           if (Array.isArray(docs)) {
             docs.forEach((d) => {
@@ -391,7 +391,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
 
         // 5. Fetch Jobs & Candidates
         try {
-          const jobsRes = await api.get('/jobs?all=true');
+          const jobsRes = await api.get('/jobs/list?all=true');
           const jobs = jobsRes.data?.data || [];
           if (Array.isArray(jobs)) {
             jobs.forEach((j) => {
@@ -412,7 +412,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
         }
 
         try {
-          const candRes = await api.get('/candidates?all=true');
+          const candRes = await api.get('/candidates/list?all=true');
           const candidates = candRes.data?.data || [];
           if (Array.isArray(candidates)) {
             candidates.forEach((ca) => {
@@ -434,7 +434,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
 
         // 6. Fetch Contact Forms & Investors
         try {
-          const cfRes = await api.get('/contacts?all=true');
+          const cfRes = await api.get('/contacts/list?all=true');
           const contacts = cfRes.data?.data || [];
           if (Array.isArray(contacts)) {
             contacts.forEach((cf) => {
@@ -455,7 +455,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
         }
 
         try {
-          const invRes = await api.get('/investors?all=true');
+          const invRes = await api.get('/investors/list?all=true');
           const investors = invRes.data?.data || [];
           if (Array.isArray(investors)) {
             investors.forEach((inv) => {

@@ -29,7 +29,7 @@ const GetGeoStats = async () => {
 // Countries
 const GetCountries = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "geo/countries", {
+        const response = await axios.get(config.apiUrl + "geo/countries/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -68,7 +68,7 @@ const GetCountryById = async (id) => {
 
 const CreateCountry = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "geo/countries", data, {
+        const response = await axios.post(config.apiUrl + "geo/countries/add", data, {
             headers: getAuthHeaders()
         });
         return {
@@ -87,7 +87,7 @@ const CreateCountry = async (data) => {
 
 const UpdateCountry = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `geo/countries/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `geo/countries/update/${id}`, data, {
             headers: getAuthHeaders()
         });
         return {
@@ -106,7 +106,7 @@ const UpdateCountry = async (id, data) => {
 
 const DeleteCountry = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `geo/countries/${id}`, {
+        const response = await axios.delete(config.apiUrl + `geo/countries/delete/${id}`, {
             headers: getAuthHeaders()
         });
         return {
@@ -126,7 +126,7 @@ const DeleteCountry = async (id) => {
 // States
 const GetStates = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "geo/states", {
+        const response = await axios.get(config.apiUrl + "geo/states/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -146,7 +146,7 @@ const GetStates = async (params = {}) => {
 
 const CreateState = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "geo/states", data, {
+        const response = await axios.post(config.apiUrl + "geo/states/add", data, {
             headers: getAuthHeaders()
         });
         return {
@@ -165,7 +165,7 @@ const CreateState = async (data) => {
 
 const UpdateState = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `geo/states/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `geo/states/update/${id}`, data, {
             headers: getAuthHeaders()
         });
         return {
@@ -184,7 +184,7 @@ const UpdateState = async (id, data) => {
 
 const DeleteState = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `geo/states/${id}`, {
+        const response = await axios.delete(config.apiUrl + `geo/states/delete/${id}`, {
             headers: getAuthHeaders()
         });
         return {
@@ -204,7 +204,7 @@ const DeleteState = async (id) => {
 // Cities
 const GetCities = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "geo/cities", {
+        const response = await axios.get(config.apiUrl + "geo/cities/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -224,7 +224,7 @@ const GetCities = async (params = {}) => {
 
 const CreateCity = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "geo/cities", data, {
+        const response = await axios.post(config.apiUrl + "geo/cities/add", data, {
             headers: getAuthHeaders()
         });
         return {
@@ -243,7 +243,7 @@ const CreateCity = async (data) => {
 
 const UpdateCity = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `geo/cities/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `geo/cities/update/${id}`, data, {
             headers: getAuthHeaders()
         });
         return {
@@ -262,7 +262,7 @@ const UpdateCity = async (id, data) => {
 
 const DeleteCity = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `geo/cities/${id}`, {
+        const response = await axios.delete(config.apiUrl + `geo/cities/delete/${id}`, {
             headers: getAuthHeaders()
         });
         return {
@@ -296,7 +296,7 @@ export const geoService = {
         if (params.status && params.status !== "all") query.append("status", params.status);
         if (params.all) query.append("all", params.all);
 
-        const url = config.apiUrl + `geo/countries${query.toString() ? `?${query.toString()}` : ""}`;
+        const url = config.apiUrl + `geo/countries/list${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
@@ -305,15 +305,15 @@ export const geoService = {
         return res.data;
     },
     createCountry: async (data) => {
-        const res = await axios.post(config.apiUrl + "geo/countries", data, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "geo/countries/add", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateCountry: async (id, data) => {
-        const res = await axios.put(config.apiUrl + `geo/countries/${id}`, data, { headers: getAuthHeaders() });
+        const res = await axios.put(config.apiUrl + `geo/countries/update/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteCountry: async (id) => {
-        const res = await axios.delete(config.apiUrl + `geo/countries/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `geo/countries/delete/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     getStates: async (params = {}) => {
@@ -325,7 +325,7 @@ export const geoService = {
         if (params.status && params.status !== "all") query.append("status", params.status);
         if (params.all) query.append("all", params.all);
 
-        const url = config.apiUrl + `geo/states${query.toString() ? `?${query.toString()}` : ""}`;
+        const url = config.apiUrl + `geo/states/list${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
@@ -334,15 +334,15 @@ export const geoService = {
         return res.data;
     },
     createState: async (data) => {
-        const res = await axios.post(config.apiUrl + "geo/states", data, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "geo/states/add", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateState: async (id, data) => {
-        const res = await axios.put(config.apiUrl + `geo/states/${id}`, data, { headers: getAuthHeaders() });
+        const res = await axios.put(config.apiUrl + `geo/states/update/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteState: async (id) => {
-        const res = await axios.delete(config.apiUrl + `geo/states/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `geo/states/delete/${id}`, { headers: getAuthHeaders() });
         return res.data;
     },
     getCities: async (params = {}) => {
@@ -355,7 +355,7 @@ export const geoService = {
         if (params.status && params.status !== "all") query.append("status", params.status);
         if (params.all) query.append("all", params.all);
 
-        const url = config.apiUrl + `geo/cities${query.toString() ? `?${query.toString()}` : ""}`;
+        const url = config.apiUrl + `geo/cities/list${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
@@ -364,15 +364,15 @@ export const geoService = {
         return res.data;
     },
     createCity: async (data) => {
-        const res = await axios.post(config.apiUrl + "geo/cities", data, { headers: getAuthHeaders() });
+        const res = await axios.post(config.apiUrl + "geo/cities/add", data, { headers: getAuthHeaders() });
         return res.data;
     },
     updateCity: async (id, data) => {
-        const res = await axios.put(config.apiUrl + `geo/cities/${id}`, data, { headers: getAuthHeaders() });
+        const res = await axios.put(config.apiUrl + `geo/cities/update/${id}`, data, { headers: getAuthHeaders() });
         return res.data;
     },
     deleteCity: async (id) => {
-        const res = await axios.delete(config.apiUrl + `geo/cities/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `geo/cities/delete/${id}`, { headers: getAuthHeaders() });
         return res.data;
     }
 };

@@ -9,7 +9,7 @@ const getAuthHeaders = () => {
 // List notifications with filters and pagination
 const GetNotifications = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "notifications", {
+        const response = await axios.get(config.apiUrl + "notifications/list", {
             params,
             headers: getAuthHeaders()
         });
@@ -100,7 +100,7 @@ const MarkAllAsRead = async () => {
 // Delete a notification
 const DeleteNotification = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `notifications/${id}`, {
+        const response = await axios.delete(config.apiUrl + `notifications/delete/${id}`, {
             headers: getAuthHeaders()
         });
         if (typeof window !== "undefined") {
@@ -129,7 +129,7 @@ export const notificationService = {
         if (params.type && params.type !== "all") query.append("type", params.type);
         if (params.search) query.append("search", params.search.trim());
 
-        const url = config.apiUrl + `notifications${query.toString() ? `?${query.toString()}` : ""}`;
+        const url = config.apiUrl + `notifications/list${query.toString() ? `?${query.toString()}` : ""}`;
         const res = await axios.get(url, { headers: getAuthHeaders() });
         return res.data;
     },
@@ -152,7 +152,7 @@ export const notificationService = {
         return res.data;
     },
     deleteNotification: async (id) => {
-        const res = await axios.delete(config.apiUrl + `notifications/${id}`, { headers: getAuthHeaders() });
+        const res = await axios.delete(config.apiUrl + `notifications/delete/${id}`, { headers: getAuthHeaders() });
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("notification-deleted", { detail: { id } }));
         }

@@ -150,7 +150,7 @@ router.get("/config", authMiddleware, async (req, res) => {
 });
 
 // Protected routes (admin & accountant)
-router.get("/", authMiddleware, async (req, res) => {
+router.get("/list", authMiddleware, async (req, res) => {
   try {
     const limit = Number(req.query?.limit) || 50;
     const isConfigured = isStripeConfigured();

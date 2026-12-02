@@ -21,6 +21,7 @@ const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const { adminOnly } = authMiddleware;
 const { notifyAdmins } = require("../utils/notificationHelper");
+const { validId, uploadNone } = require("../utils/routeHelper");
 const {
     findAmountValues,
     roundMoney,
@@ -603,7 +604,7 @@ router.post("/currencies", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // CRUD
-router.get("/", authMiddleware, async (req, res) => {
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
         const currentUser = req.user || {};
@@ -954,6 +955,9 @@ router.get("/", authMiddleware, async (req, res) => {
 router.get("/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid voucher ID" });
+        }
         const data = await fetchVoucherById(id);
         const currentUser = req.user || {};
         if (!isAdminUser(currentUser)) {
@@ -978,7 +982,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.post("/", authMiddleware, async (req, res) => {
+router.post("/add", authMiddleware, uploadNone, async (req, res) => {
     try {
         const data = req.body || {};
         const currentUser = req.user || {};
@@ -1168,9 +1172,12 @@ router.post("/", authMiddleware, async (req, res) => {
     }
 });
 
-router.put("/:id", authMiddleware, async (req, res) => {
+router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid voucher ID" });
+        }
         const data = req.body || {};
         const currentUser = req.user || {};
 
@@ -1361,9 +1368,12 @@ router.put("/:id", authMiddleware, async (req, res) => {
     }
 });
 
-router.delete("/:id", authMiddleware, async (req, res) => {
+router.delete("/delete/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid voucher ID" });
+        }
         const currentUser = req.user || {};
 
         const existing = await fetchVoucherById(id);

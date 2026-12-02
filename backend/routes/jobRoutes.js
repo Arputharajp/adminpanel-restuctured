@@ -9,11 +9,12 @@ const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const Job = require("../models/Job");
 const CompanyJob = require("../models/CompanyJob");
+const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
 // 1. List jobs with search, status, country filter & pagination
-router.get("/", authMiddleware, async (req, res) => {
+router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query || {};
         let query = `
@@ -62,8 +63,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
-            return res.json({
+            return res.status(200).json({
                 success: true,
+                message: "Jobs retrieved successfully",
+                totalRecords: total,
                 total,
                 data: allRows
             });
@@ -74,8 +77,10 @@ router.get("/", authMiddleware, async (req, res) => {
         const startIndex = (page - 1) * pageSize;
         const paginatedRows = allRows.slice(startIndex, startIndex + pageSize);
 
-        return res.json({
+        return res.status(200).json({
             success: true,
+            message: "Jobs retrieved successfully",
+            totalRecords: total,
             total,
             page,
             pageSize,
@@ -95,6 +100,9 @@ router.get("/", authMiddleware, async (req, res) => {
 router.get("/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid job ID" });
+        }
         const [rows] = await sequelize.query(
             `SELECT
                 j.*,
@@ -140,7 +148,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
 });
 
 // 3. Create new job
-router.post("/", authMiddleware, async (req, res) => {
+router.post("/add", authMiddleware, uploadNone, async (req, res) => {
     try {
         const {
             title,
@@ -235,9 +243,12 @@ router.post("/", authMiddleware, async (req, res) => {
 });
 
 // 4. Update job
-router.put("/:id", authMiddleware, async (req, res) => {
+router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid job ID" });
+        }
         const existing = await Job.findByPk(id, { raw: true });
         if (!existing) {
             return res.status(404).json({ success: false, message: "Job not found" });
@@ -343,9 +354,12 @@ router.put("/:id", authMiddleware, async (req, res) => {
 });
 
 // 5. Delete job
-router.delete("/:id", authMiddleware, async (req, res) => {
+router.delete("/delete/:id", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid job ID" });
+        }
         const existing = await Job.findByPk(id, { raw: true });
         if (!existing) {
             return res.status(404).json({ success: false, message: "Job not found" });
