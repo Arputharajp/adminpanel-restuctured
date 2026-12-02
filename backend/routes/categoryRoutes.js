@@ -5,7 +5,9 @@
  */
 
 const express = require("express");
-const sequelize = require("../config/database");
+const { Op } = require("sequelize");
+const Category = require("../models/Category");
+const Item = require("../models/Item");
 const authMiddleware = require("../middleware/authMiddleware");
 const { validId, uploadNone } = require("../utils/routeHelper");
 
@@ -15,37 +17,38 @@ const router = express.Router();
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
-        let query = `
-            SELECT 
-                c.id,
-                c.name,
-                c.description,
-                c.created_date_time,
-                c.created_by,
-                c.update_date_time,
-                c.updated_by,
-                c.status,
-                COUNT(i.id) AS itemCount
-            FROM category c
-            LEFT JOIN item i ON i.category_id = c.id
-            WHERE 1=1
-        `;
-        const queryParams = [];
+        const where = {};
 
         if (params.search && params.search.trim()) {
-            query += " AND (c.name LIKE ? OR c.description LIKE ?)";
             const s = `%${params.search.trim()}%`;
-            queryParams.push(s, s);
+            where[Op.or] = [
+                { name: { [Op.like]: s } },
+                { description: { [Op.like]: s } }
+            ];
         }
 
         if (params.status && params.status !== "all") {
-            query += " AND c.status = ?";
-            queryParams.push(params.status.trim().toLowerCase());
+            where.status = params.status.trim().toLowerCase();
         }
 
-        query += " GROUP BY c.id ORDER BY c.id DESC";
+        const [categories, items] = await Promise.all([
+            Category.findAll({ where, order: [["id", "DESC"]], raw: true }),
+            Item.findAll({ attributes: ["category_id"], raw: true })
+        ]);
 
-        const [allRows] = await sequelize.query(query, { replacements: queryParams });
+        const countMap = new Map();
+        for (const it of items) {
+            if (it.category_id) {
+                const cid = Number(it.category_id);
+                countMap.set(cid, (countMap.get(cid) || 0) + 1);
+            }
+        }
+
+        const allRows = categories.map((c) => ({
+            ...c,
+            itemCount: countMap.get(Number(c.id)) || 0
+        }));
+
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
@@ -89,23 +92,23 @@ router.get("/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid category ID" });
         }
-        const [rows] = await sequelize.query(
-            `SELECT c.*, COUNT(i.id) AS itemCount 
-             FROM category c 
-             LEFT JOIN item i ON i.category_id = c.id 
-             WHERE c.id = ? 
-             GROUP BY c.id`,
-            { replacements: [id] }
-        );
-        if (!rows || rows.length === 0) {
+
+        const category = await Category.findByPk(id, { raw: true });
+        if (!category) {
             return res.status(404).json({
                 success: false,
                 message: "Category not found"
             });
         }
+
+        const itemCount = await Item.count({ where: { category_id: id } });
+
         return res.json({
             success: true,
-            data: rows[0]
+            data: {
+                ...category,
+                itemCount
+            }
         });
     } catch (error) {
         console.error("Get category error:", error.message);
@@ -129,26 +132,24 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
             });
         }
 
+        const now = new Date();
         const description = data.description ? data.description.trim() : null;
         const status = data.status === "inactive" ? "inactive" : "active";
 
-        const [insertId] = await sequelize.query(
-            `INSERT INTO category (name, description, status, created_by, updated_by, created_date_time, update_date_time)
-             VALUES (?, ?, ?, ?, ?, NOW(), NOW())`,
-            { replacements: [name, description, status, userId, userId] }
-        );
+        const created = await Category.create({
+            name,
+            description,
+            status,
+            created_by: userId,
+            updated_by: userId,
+            created_date_time: now,
+            update_date_time: now
+        });
 
         return res.status(201).json({
             success: true,
             message: "Category created successfully",
-            data: {
-                id: insertId,
-                name,
-                description,
-                status,
-                created_by: userId,
-                updated_by: userId
-            }
+            data: created.get({ plain: true })
         });
     } catch (error) {
         console.error("Create category error:", error.message);
@@ -169,15 +170,15 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
         const data = req.body || {};
         const userId = req.user?.id || null;
 
-        const [existing] = await sequelize.query("SELECT * FROM category WHERE id = ?", { replacements: [id] });
-        if (!existing || existing.length === 0) {
+        const existing = await Category.findByPk(id, { raw: true });
+        if (!existing) {
             return res.status(404).json({
                 success: false,
                 message: "Category not found"
             });
         }
 
-        const name = data.name !== undefined ? data.name.trim() : existing[0].name;
+        const name = data.name !== undefined ? data.name.trim() : existing.name;
         if (!name) {
             return res.status(400).json({
                 success: false,
@@ -185,26 +186,26 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
             });
         }
 
-        const description = data.description !== undefined ? data.description : existing[0].description;
-        const status = data.status !== undefined ? (data.status === "inactive" ? "inactive" : "active") : existing[0].status;
+        const description = data.description !== undefined ? data.description : existing.description;
+        const status = data.status !== undefined ? (data.status === "inactive" ? "inactive" : "active") : existing.status;
 
-        await sequelize.query(
-            `UPDATE category 
-             SET name = ?, description = ?, status = ?, updated_by = ?, update_date_time = NOW()
-             WHERE id = ?`,
-            { replacements: [name, description, status, userId, id] }
+        await Category.update(
+            {
+                name,
+                description,
+                status,
+                updated_by: userId,
+                update_date_time: new Date()
+            },
+            { where: { id } }
         );
+
+        const updated = await Category.findByPk(id, { raw: true });
 
         return res.json({
             success: true,
             message: "Category updated successfully",
-            data: {
-                id: Number(id),
-                name,
-                description,
-                status,
-                updated_by: userId
-            }
+            data: updated
         });
     } catch (error) {
         console.error("Update category error:", error.message);
@@ -222,16 +223,17 @@ router.delete("/delete/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid category ID" });
         }
-        const [existing] = await sequelize.query("SELECT * FROM category WHERE id = ?", { replacements: [id] });
-        if (!existing || existing.length === 0) {
+
+        const existing = await Category.findByPk(id, { raw: true });
+        if (!existing) {
             return res.status(404).json({
                 success: false,
                 message: "Category not found"
             });
         }
 
-        await sequelize.query("UPDATE item SET category_id = NULL WHERE category_id = ?", { replacements: [id] });
-        await sequelize.query("DELETE FROM category WHERE id = ?", { replacements: [id] });
+        await Item.update({ category_id: null }, { where: { category_id: id } });
+        await Category.destroy({ where: { id } });
 
         return res.json({
             success: true,

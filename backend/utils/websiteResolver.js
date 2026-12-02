@@ -8,7 +8,9 @@
  * ============================================================================
  */
 
-const sequelize = require("../config/database");
+const { Op } = require("sequelize");
+const Website = require("../models/Website");
+const City = require("../models/City");
 
 const toNullableInt = (val) => {
     if (val === undefined || val === null || val === "") return null;
@@ -27,11 +29,12 @@ async function resolveWebsiteId(req) {
         null;
 
     if (apiKey && String(apiKey).trim()) {
-        const [rows] = await sequelize.query(
-            "SELECT id FROM `website` WHERE api_key = ? LIMIT 1",
-            { replacements: [String(apiKey).trim()] }
-        );
-        if (rows?.length) return Number(rows[0].id);
+        const site = await Website.findOne({
+            where: { api_key: String(apiKey).trim() },
+            attributes: ["id"],
+            raw: true
+        });
+        if (site) return Number(site.id);
     }
 
     const originHeader = req.headers.origin || req.headers.referer || "";
@@ -40,9 +43,13 @@ async function resolveWebsiteId(req) {
             const parsed = new URL(originHeader);
             const hostWithPort = parsed.host.toLowerCase();
             const hostOnly = parsed.hostname.toLowerCase();
-            const [websites] = await sequelize.query(
-                "SELECT id, domain FROM `website` WHERE domain IS NOT NULL AND domain <> ''"
-            );
+            const websites = await Website.findAll({
+                where: {
+                    domain: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: "" }] }
+                },
+                attributes: ["id", "domain"],
+                raw: true
+            });
             for (const w of websites || []) {
                 const rawDomain = String(w.domain || "").trim().toLowerCase();
                 if (!rawDomain) continue;
@@ -71,11 +78,13 @@ async function resolveCityId(body = {}) {
 
     const cityName = body.city_name || body.city;
     if (cityName && String(cityName).trim()) {
-        const [rows] = await sequelize.query(
-            "SELECT id FROM `city` WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1",
-            { replacements: [String(cityName).trim()] }
-        );
-        if (rows?.length) return Number(rows[0].id);
+        const target = String(cityName).trim().toLowerCase();
+        const cities = await City.findAll({
+            attributes: ["id", "name"],
+            raw: true
+        });
+        const match = cities.find((c) => String(c.name || "").trim().toLowerCase() === target);
+        if (match) return Number(match.id);
     }
 
     return null;

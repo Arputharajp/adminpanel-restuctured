@@ -17,7 +17,6 @@
 const express = require("express");
 const { Op } = require("sequelize");
 const FinanceYear = require("../models/FinanceYear");
-const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const { adminOnly } = authMiddleware;
 const { validId, uploadNone } = require("../utils/routeHelper");
@@ -28,41 +27,18 @@ async function seedIfEmpty() {
     try {
         const count = await FinanceYear.count();
         if (count === 0) {
-            const [legacyYears] = await sequelize.query("SELECT * FROM `year` ORDER BY `id` ASC");
-            if (legacyYears && legacyYears.length > 0) {
-                const now = new Date();
-                for (let i = 0; i < legacyYears.length; i++) {
-                    const y = legacyYears[i];
-                    const isLast = i === legacyYears.length - 1;
-                    const cleanName = y.name.startsWith("FY") ? y.name : `FY ${y.name}`;
-                    const code = `FY${y.name.replace(/\s+/g, "")}`;
-
-                    await FinanceYear.create({
-                        name: cleanName,
-                        code,
-                        description: y.description ? y.description.trim() : `Financial Year ${y.name}`,
-                        currentYear: isLast ? 1 : 0,
-                        closed: isLast ? 0 : 1,
-                        status: y.status || "active",
-                        createdAt: now,
-                        updatedAt: now
-                    });
-                }
-                console.log(`Seeded ${legacyYears.length} financial years into financeyear table.`);
-            } else {
-                const defaults = [
-                    { name: "FY 2023-24", code: "FY23-24", description: "Financial Year 2023-2024", currentYear: 0, closed: 1 },
-                    { name: "FY 2024-25", code: "FY24-25", description: "Financial Year 2024-2025", currentYear: 1, closed: 0 },
-                    { name: "FY 2025-26", code: "FY25-26", description: "Financial Year 2025-2026", currentYear: 0, closed: 0 }
-                ];
-                for (const d of defaults) {
-                    await FinanceYear.create({
-                        ...d,
-                        status: "active",
-                        createdAt: new Date(),
-                        updatedAt: new Date()
-                    });
-                }
+            const defaults = [
+                { name: "FY 2023-24", code: "FY23-24", description: "Financial Year 2023-2024", currentYear: 0, closed: 1 },
+                { name: "FY 2024-25", code: "FY24-25", description: "Financial Year 2024-2025", currentYear: 1, closed: 0 },
+                { name: "FY 2025-26", code: "FY25-26", description: "Financial Year 2025-2026", currentYear: 0, closed: 0 }
+            ];
+            for (const d of defaults) {
+                await FinanceYear.create({
+                    ...d,
+                    status: "active",
+                    createdAt: new Date(),
+                    updatedAt: new Date()
+                });
             }
         }
     } catch (e) {
@@ -204,7 +180,7 @@ router.post("/add", authMiddleware, adminOnly, uploadNone, async (req, res) => {
 
         const isCurrent = currentYear === 1 || currentYear === true || currentYear === "1" ? 1 : 0;
         if (isCurrent === 1) {
-            await sequelize.query("UPDATE `financeyear` SET `currentYear` = 0");
+            await FinanceYear.update({ currentYear: 0 }, { where: {} });
         }
 
         const now = new Date();
@@ -301,7 +277,7 @@ router.put("/update/:id", authMiddleware, adminOnly, uploadNone, async (req, res
         if (currentYear !== undefined) {
             const isCurrent = currentYear === 1 || currentYear === true || currentYear === "1" ? 1 : 0;
             if (isCurrent === 1) {
-                await sequelize.query("UPDATE `financeyear` SET `currentYear` = 0");
+                await FinanceYear.update({ currentYear: 0 }, { where: {} });
             }
             updatePayload.currentYear = isCurrent;
         }
@@ -335,7 +311,7 @@ router.put("/:id/current", authMiddleware, adminOnly, async (req, res) => {
             });
         }
 
-        await sequelize.query("UPDATE `financeyear` SET `currentYear` = 0");
+        await FinanceYear.update({ currentYear: 0 }, { where: {} });
         await FinanceYear.update({
             currentYear: 1,
             updatedAt: new Date()

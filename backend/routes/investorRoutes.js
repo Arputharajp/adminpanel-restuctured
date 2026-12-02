@@ -5,9 +5,13 @@
  */
 
 const express = require("express");
-const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const Investor = require("../models/Investor");
+const City = require("../models/City");
+const State = require("../models/State");
+const Country = require("../models/Country");
+const Company = require("../models/Company");
+const Website = require("../models/Website");
 const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
 const { triggerEnquiryEmailAsync } = require("../utils/mailServiceHelper");
 const { notifyAdmins } = require("../utils/notificationHelper");
@@ -80,10 +84,8 @@ async function handleCreateInvestor(req, res, isPublic = false) {
 
         let resolvedCityName = req.body?.city_name || req.body?.city || "";
         if (!resolvedCityName && resolvedCityId) {
-            const [cityRows] = await sequelize.query("SELECT name FROM `city` WHERE id = ? LIMIT 1", {
-                replacements: [resolvedCityId]
-            });
-            if (cityRows?.length) resolvedCityName = cityRows[0].name;
+            const cityRow = await City.findByPk(resolvedCityId, { attributes: ["name"], raw: true });
+            if (cityRow?.name) resolvedCityName = cityRow.name;
         }
 
         res.status(201).json({
@@ -137,67 +139,65 @@ router.post("/public", async (req, res) => {
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query || {};
-        let query = `
-            SELECT
-                inv.id,
-                inv.name,
-                inv.investor_company_name,
-                inv.email,
-                inv.city_id,
-                ci.name AS city_name,
-                st.name AS state_name,
-                co.name AS country_name,
-                inv.country_code,
-                inv.mobile,
-                inv.whatsapp,
-                inv.created_by,
-                inv.created_at,
-                inv.updated_by,
-                inv.updated_at,
-                inv.status,
-                inv.company_id,
-                c.name AS company_name,
-                inv.website_id,
-                w.website_name AS website_name
-            FROM \`investor\` inv
-            LEFT JOIN \`city\` ci ON ci.id = inv.city_id
-            LEFT JOIN \`state\` st ON st.id = ci.state_id
-            LEFT JOIN \`country\` co ON co.id = st.country_id
-            LEFT JOIN \`company\` c ON c.id = inv.company_id
-            LEFT JOIN \`website\` w ON w.id = inv.website_id
-            WHERE 1=1
-        `;
-        const queryParams = [];
-
-        if (params.search && String(params.search).trim()) {
-            query += " AND (inv.name LIKE ? OR inv.investor_company_name LIKE ? OR inv.email LIKE ? OR inv.mobile LIKE ? OR inv.whatsapp LIKE ? OR ci.name LIKE ? OR c.name LIKE ? OR w.website_name LIKE ?)";
-            const s = `%${String(params.search).trim()}%`;
-            queryParams.push(s, s, s, s, s, s, s, s);
-        }
+        const where = {};
 
         if (params.status && params.status !== "all") {
-            query += " AND inv.status = ?";
-            queryParams.push(String(params.status).trim().toLowerCase());
+            where.status = String(params.status).trim().toLowerCase();
         }
-
         if (params.company_id && params.company_id !== "all") {
-            query += " AND inv.company_id = ?";
-            queryParams.push(Number(params.company_id));
+            where.company_id = Number(params.company_id);
         }
-
         if (params.website_id && params.website_id !== "all") {
-            query += " AND inv.website_id = ?";
-            queryParams.push(Number(params.website_id));
+            where.website_id = Number(params.website_id);
         }
-
         if (params.city_id && params.city_id !== "all") {
-            query += " AND inv.city_id = ?";
-            queryParams.push(Number(params.city_id));
+            where.city_id = Number(params.city_id);
         }
 
-        query += " ORDER BY inv.id DESC";
+        const [rows, cities, states, countries, companies, websites] = await Promise.all([
+            Investor.findAll({ where, order: [["id", "DESC"]], raw: true }),
+            City.findAll({ attributes: ["id", "name", "state_id"], raw: true }),
+            State.findAll({ attributes: ["id", "name", "country_id"], raw: true }),
+            Country.findAll({ attributes: ["id", "name"], raw: true }),
+            Company.findAll({ attributes: ["id", "name"], raw: true }),
+            Website.findAll({ attributes: ["id", "website_name"], raw: true })
+        ]);
 
-        const [allRows] = await sequelize.query(query, { replacements: queryParams });
+        const cityMap = new Map(cities.map((ci) => [Number(ci.id), ci]));
+        const stateMap = new Map(states.map((st) => [Number(st.id), st]));
+        const countryMap = new Map(countries.map((co) => [Number(co.id), co.name]));
+        const companyMap = new Map(companies.map((c) => [Number(c.id), c.name]));
+        const websiteMap = new Map(websites.map((w) => [Number(w.id), w.website_name]));
+
+        let allRows = rows.map((inv) => {
+            const ci = inv.city_id ? cityMap.get(Number(inv.city_id)) : null;
+            const st = ci?.state_id ? stateMap.get(Number(ci.state_id)) : null;
+            const coName = st?.country_id ? countryMap.get(Number(st.country_id)) || null : null;
+            return {
+                ...inv,
+                city_name: ci?.name || null,
+                state_name: st?.name || null,
+                country_name: coName,
+                company_name: inv.company_id ? companyMap.get(Number(inv.company_id)) || null : null,
+                website_name: inv.website_id ? websiteMap.get(Number(inv.website_id)) || null : null
+            };
+        });
+
+        if (params.search && String(params.search).trim()) {
+            const q = String(params.search).trim().toLowerCase();
+            allRows = allRows.filter(
+                (r) =>
+                    (r.name && r.name.toLowerCase().includes(q)) ||
+                    (r.investor_company_name && r.investor_company_name.toLowerCase().includes(q)) ||
+                    (r.email && r.email.toLowerCase().includes(q)) ||
+                    (r.mobile && String(r.mobile).toLowerCase().includes(q)) ||
+                    (r.whatsapp && String(r.whatsapp).toLowerCase().includes(q)) ||
+                    (r.city_name && r.city_name.toLowerCase().includes(q)) ||
+                    (r.company_name && r.company_name.toLowerCase().includes(q)) ||
+                    (r.website_name && r.website_name.toLowerCase().includes(q))
+            );
+        }
+
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
@@ -241,35 +241,32 @@ router.get("/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid investor ID" });
         }
-        const [rows] = await sequelize.query(
-            `SELECT
-                inv.*,
-                ci.name AS city_name,
-                st.name AS state_name,
-                co.name AS country_name,
-                c.name AS company_name,
-                w.website_name AS website_name
-             FROM \`investor\` inv
-             LEFT JOIN \`city\` ci ON ci.id = inv.city_id
-             LEFT JOIN \`state\` st ON st.id = ci.state_id
-             LEFT JOIN \`country\` co ON co.id = st.country_id
-             LEFT JOIN \`company\` c ON c.id = inv.company_id
-             LEFT JOIN \`website\` w ON w.id = inv.website_id
-             WHERE inv.id = ?
-             LIMIT 1`,
-            { replacements: [id] }
-        );
-
-        if (!rows || rows.length === 0) {
+        const inv = await Investor.findByPk(id, { raw: true });
+        if (!inv) {
             return res.status(404).json({
                 success: false,
                 message: "Investor record not found"
             });
         }
 
+        const [ci, co, ws] = await Promise.all([
+            inv.city_id ? City.findByPk(inv.city_id, { attributes: ["name", "state_id"], raw: true }) : null,
+            inv.company_id ? Company.findByPk(inv.company_id, { attributes: ["name"], raw: true }) : null,
+            inv.website_id ? Website.findByPk(inv.website_id, { attributes: ["website_name"], raw: true }) : null
+        ]);
+        const st = ci?.state_id ? await State.findByPk(ci.state_id, { attributes: ["name", "country_id"], raw: true }) : null;
+        const country = st?.country_id ? await Country.findByPk(st.country_id, { attributes: ["name"], raw: true }) : null;
+
         return res.json({
             success: true,
-            data: rows[0]
+            data: {
+                ...inv,
+                city_name: ci?.name || null,
+                state_name: st?.name || null,
+                country_name: country?.name || null,
+                company_name: co?.name || null,
+                website_name: ws?.website_name || null
+            }
         });
     } catch (error) {
         console.error("Get investor error:", error.message);

@@ -71,6 +71,11 @@ const financeYearRoutes = require("./routes/financeYearRoutes");
 const voucherHeadRoutes = require("./routes/voucherHeadRoutes");
 const voucherRoutes = require("./routes/voucherRoutes");
 const companyRoutes = require("./routes/companyRoutes");
+const companyBankRoutes = require("./routes/companyBankRoutes");
+const companyUserRoutes = require("./routes/companyUserRoutes");
+const currencyRoutes = require("./routes/currencyRoutes");
+const genderRoutes = require("./routes/genderRoutes");
+const scaleRoutes = require("./routes/scaleRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const itemRoutes = require("./routes/itemRoutes");
 const documentRoutes = require("./routes/documentRoutes");
@@ -105,6 +110,11 @@ app.use("/api/vouchers", voucherRoutes);
 // Companies
 app.use("/api/companies", companyRoutes);
 app.use("/api/company", companyRoutes);
+app.use("/api/company-banks", companyBankRoutes);
+app.use("/api/company-users", companyUserRoutes);
+app.use("/api/currencies", currencyRoutes);
+app.use("/api/genders", genderRoutes);
+app.use("/api/scales", scaleRoutes);
 
 // Categories & Items / Products
 app.use("/api/categories", categoryRoutes);
@@ -202,8 +212,7 @@ app.get("/api/logs", authMiddleware, authMiddleware.adminOnly, (req, res) => {
 const healthHandler = async (req, res) => {
     let dbStatus = "connected";
     try {
-        const [rows] = await sequelize.query("SELECT 1 AS ok");
-        if (!rows || rows[0]?.ok !== 1) dbStatus = "degraded";
+        await sequelize.authenticate();
     } catch (err) {
         dbStatus = `disconnected (${err.message})`;
     }

@@ -1,5 +1,6 @@
-const { DataTypes } = require("sequelize");
+const { DataTypes, Op } = require("sequelize");
 const sequelize = require("../config/database");
+const Config = require("./Config");
 
 const WEBSITE_STATUS = Object.freeze({
     ACTIVE: "active",
@@ -29,43 +30,51 @@ const Website = sequelize.define(
 );
 
 Website.getMetrics = async () => {
-    const [metricRows] = await sequelize.query(
-        "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS activeCount, SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) AS inactiveCount, SUM(CASE WHEN domain IS NOT NULL AND domain != '' THEN 1 ELSE 0 END) AS customDomainsCount FROM `website`"
-    );
+    const allSites = await Website.findAll({
+        attributes: ["status", "domain"],
+        raw: true
+    });
 
     return {
-        totalWebsites: Number(metricRows[0]?.total || 0),
-        activeSites: Number(metricRows[0]?.activeCount || 0),
-        inactiveSites: Number(metricRows[0]?.inactiveCount || 0),
-        customDomains: Number(metricRows[0]?.customDomainsCount || 0)
+        totalWebsites: allSites.length,
+        activeSites: allSites.filter((s) => s.status === "active").length,
+        inactiveSites: allSites.filter((s) => s.status === "inactive").length,
+        customDomains: allSites.filter((s) => s.domain && String(s.domain).trim() !== "").length
     };
 };
 
 Website.findWithMetrics = async (filters = {}) => {
     const { search, status, updated_date } = filters;
-
-    let query = "SELECT id, website_name, domain, api_key, logo, description, status, created_date_time, updated_date_time FROM `website` WHERE 1=1";
-    const params = [];
+    const where = {};
 
     if (status && status !== "all" && (status === "active" || status === "inactive")) {
-        query += " AND status = ?";
-        params.push(status);
+        where.status = status;
     }
 
     if (search && search.trim()) {
         const term = `%${search.trim()}%`;
-        query += " AND (website_name LIKE ? OR domain LIKE ? OR description LIKE ?)";
-        params.push(term, term, term);
+        where[Op.or] = [
+            { website_name: { [Op.like]: term } },
+            { domain: { [Op.like]: term } },
+            { description: { [Op.like]: term } }
+        ];
     }
+
+    let rows = await Website.findAll({
+        where,
+        attributes: ["id", "website_name", "domain", "api_key", "logo", "description", "status", "created_date_time", "updated_date_time"],
+        order: [["id", "ASC"]],
+        raw: true
+    });
 
     if (updated_date && updated_date.trim()) {
-        query += " AND DATE(updated_date_time) = ?";
-        params.push(updated_date.trim());
+        const targetDate = updated_date.trim();
+        rows = rows.filter((r) => {
+            if (!r.updated_date_time) return false;
+            return new Date(r.updated_date_time).toISOString().slice(0, 10) === targetDate;
+        });
     }
 
-    query += " ORDER BY id ASC";
-
-    const [rows] = await sequelize.query(query, { replacements: params });
     const metrics = await Website.getMetrics();
 
     return {
@@ -79,10 +88,12 @@ Website.getContent = async (websiteId) => {
     const website = await Website.findByPk(websiteId, { raw: true });
     if (!website) return null;
 
-    const [rows] = await sequelize.query(
-        "SELECT id, website_id, section, config_key, config_value, value_type, description, status, updated_date_time FROM `config` WHERE website_id = ? ORDER BY section ASC, id ASC",
-        { replacements: [websiteId] }
-    );
+    const rows = await Config.findAll({
+        where: { website_id: websiteId },
+        attributes: ["id", "website_id", "section", "config_key", "config_value", "value_type", "description", "status", "updated_date_time"],
+        order: [["section", "ASC"], ["id", "ASC"]],
+        raw: true
+    });
 
     const sectionsMap = new Map();
 
@@ -186,31 +197,39 @@ Website.saveSection = async (websiteId, sectionName, entries, status = "active",
             const desc = item.description || "";
             const itemStatus = item.status || normSectionStatus;
 
-            const [existing] = await sequelize.query(
-                "SELECT id FROM `config` WHERE website_id = ? AND config_key = ?",
-                { replacements: [websiteId, key] }
-            );
+            const existing = await Config.findOne({
+                where: { website_id: websiteId, config_key: key },
+                attributes: ["id"],
+                raw: true
+            });
 
-            if (existing.length) {
-                await sequelize.query(
-                    `UPDATE \`config\` SET
-                        section = ?,
-                        config_value = ?,
-                        value_type = ?,
-                        description = ?,
-                        status = ?,
-                        updated_date_time = ?,
-                        updated_by = ?
-                    WHERE id = ?`,
-                    { replacements: [cleanSection, val, valType, desc, itemStatus, now, userId, existing[0].id] }
+            if (existing) {
+                await Config.update(
+                    {
+                        section: cleanSection,
+                        config_value: val,
+                        value_type: valType,
+                        description: desc,
+                        status: itemStatus,
+                        updated_date_time: now,
+                        updated_by: userId
+                    },
+                    { where: { id: existing.id } }
                 );
             } else {
-                await sequelize.query(
-                    `INSERT INTO \`config\` (
-                        website_id, section, config_key, config_value, value_type, description, status, created_date_time, created_by, updated_date_time, updated_by
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                    { replacements: [websiteId, cleanSection, key, val, valType, desc, itemStatus, now, userId, now, userId] }
-                );
+                await Config.create({
+                    website_id: websiteId,
+                    section: cleanSection,
+                    config_key: key,
+                    config_value: val,
+                    value_type: valType,
+                    description: desc,
+                    status: itemStatus,
+                    created_date_time: now,
+                    created_by: userId,
+                    updated_date_time: now,
+                    updated_by: userId
+                });
             }
         }
     }
@@ -219,40 +238,29 @@ Website.saveSection = async (websiteId, sectionName, entries, status = "active",
 };
 
 Website.updateContentEntry = async (websiteId, configId, entryData = {}, userId = null) => {
-    const [existing] = await sequelize.query(
-        "SELECT * FROM `config` WHERE id = ? AND website_id = ?",
-        { replacements: [configId, websiteId] }
-    );
+    const existing = await Config.findOne({
+        where: { id: configId, website_id: websiteId },
+        raw: true
+    });
 
-    if (!existing.length) {
+    if (!existing) {
         throw new Error("Content entry not found");
     }
 
     const now = new Date();
     const { key, value, type, description, status } = entryData;
 
-    await sequelize.query(
-        `UPDATE \`config\` SET
-            config_key = ?,
-            config_value = ?,
-            value_type = ?,
-            description = ?,
-            status = ?,
-            updated_date_time = ?,
-            updated_by = ?
-        WHERE id = ?`,
+    await Config.update(
         {
-            replacements: [
-                key !== undefined ? key : existing[0].config_key,
-                value !== undefined ? value : existing[0].config_value,
-                type !== undefined ? type : existing[0].value_type,
-                description !== undefined ? description : existing[0].description,
-                status !== undefined ? status : existing[0].status,
-                now,
-                userId,
-                configId
-            ]
-        }
+            config_key: key !== undefined ? key : existing.config_key,
+            config_value: value !== undefined ? value : existing.config_value,
+            value_type: type !== undefined ? type : existing.value_type,
+            description: description !== undefined ? description : existing.description,
+            status: status !== undefined ? status : existing.status,
+            updated_date_time: now,
+            updated_by: userId
+        },
+        { where: { id: configId } }
     );
 
     return { success: true, id: configId };

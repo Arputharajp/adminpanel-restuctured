@@ -7,7 +7,8 @@
  * ============================================================================
  */
 
-const sequelize = require("../config/database");
+const Config = require("../models/Config");
+const Website = require("../models/Website");
 
 // In-memory cache for zero-latency synchronous access
 const cache = new Map();
@@ -28,9 +29,11 @@ const configService = {
     },
 
     reload: async () => {
-        const [rows] = await sequelize.query(
-            "SELECT website_id, config_key, config_value FROM `config` WHERE status = 'active'"
-        );
+        const rows = await Config.findAll({
+            where: { status: "active" },
+            attributes: ["website_id", "config_key", "config_value"],
+            raw: true
+        });
 
         cache.clear();
         websiteCaches.clear();
@@ -51,10 +54,11 @@ const configService = {
     },
 
     getWebsites: async () => {
-        const [rows] = await sequelize.query(
-            "SELECT id, website_name, description, status, created_date_time, updated_date_time FROM `website` ORDER BY id ASC"
-        );
-        return rows;
+        return Website.findAll({
+            attributes: ["id", "website_name", "description", "status", "created_date_time", "updated_date_time"],
+            order: [["id", "ASC"]],
+            raw: true
+        });
     },
 
     get: (key, defaultValue = null) => {
@@ -90,38 +94,62 @@ const configService = {
     },
 
     getAll: async (websiteId = 1) => {
-        if (websiteId === null || websiteId === "all" || websiteId === 0 || websiteId === "0") {
-            const [rows] = await sequelize.query(`
-                SELECT c.id, c.website_id, w.website_name, c.config_key, c.config_value, c.description, c.status, c.updated_date_time
-                FROM \`config\` c
-                LEFT JOIN \`website\` w ON c.website_id = w.id
-                ORDER BY c.website_id ASC, c.config_key ASC
-            `);
-            return rows;
+        const where = {};
+        if (websiteId !== null && websiteId !== "all" && websiteId !== 0 && websiteId !== "0") {
+            where.website_id = Number(websiteId);
         }
 
-        const [rows] = await sequelize.query(`
-            SELECT c.id, c.website_id, w.website_name, c.config_key, c.config_value, c.description, c.status, c.updated_date_time
-            FROM \`config\` c
-            LEFT JOIN \`website\` w ON c.website_id = w.id
-            WHERE c.website_id = ?
-            ORDER BY c.config_key ASC
-        `, { replacements: [Number(websiteId)] });
-        return rows;
+        const [configs, websites] = await Promise.all([
+            Config.findAll({
+                where,
+                attributes: ["id", "website_id", "config_key", "config_value", "description", "status", "updated_date_time"],
+                order: [["website_id", "ASC"], ["config_key", "ASC"]],
+                raw: true
+            }),
+            Website.findAll({ attributes: ["id", "website_name"], raw: true })
+        ]);
+
+        const siteMap = new Map(websites.map((w) => [Number(w.id), w.website_name]));
+        return configs.map((c) => ({
+            ...c,
+            website_name: siteMap.get(Number(c.website_id)) || null
+        }));
     },
 
     set: async (key, value, description = null, websiteId = 1, userId = null) => {
         const targetSiteId = Number(websiteId) || 1;
         const strVal = value !== null && value !== undefined ? String(value) : "";
-        await sequelize.query(`
-            INSERT INTO \`config\` (\`website_id\`, \`config_key\`, \`config_value\`, \`description\`, \`status\`, \`updated_by\`)
-            VALUES (?, ?, ?, ?, 'active', ?)
-            ON DUPLICATE KEY UPDATE 
-                \`config_value\` = VALUES(\`config_value\`),
-                \`description\` = COALESCE(VALUES(\`description\`), \`description\`),
-                \`status\` = 'active',
-                \`updated_by\` = VALUES(\`updated_by\`)
-        `, { replacements: [targetSiteId, key, strVal, description, userId] });
+        const now = new Date();
+
+        const existing = await Config.findOne({
+            where: { website_id: targetSiteId, config_key: key },
+            raw: true
+        });
+
+        if (existing) {
+            await Config.update(
+                {
+                    config_value: strVal,
+                    description: description !== null ? description : existing.description,
+                    status: "active",
+                    updated_by: userId,
+                    updated_date_time: now
+                },
+                { where: { id: existing.id } }
+            );
+        } else {
+            await Config.create({
+                website_id: targetSiteId,
+                config_key: key,
+                config_value: strVal,
+                description,
+                status: "active",
+                created_by: userId,
+                updated_by: userId,
+                created_date_time: now,
+                updated_date_time: now
+            });
+        }
 
         if (!websiteCaches.has(targetSiteId)) {
             websiteCaches.set(targetSiteId, new Map());
@@ -137,9 +165,9 @@ const configService = {
 
     delete: async (key, websiteId = 1) => {
         const targetSiteId = Number(websiteId) || 1;
-        await sequelize.query(
-            "UPDATE `config` SET status = 'inactive' WHERE website_id = ? AND config_key = ?",
-            { replacements: [targetSiteId, key] }
+        await Config.update(
+            { status: "inactive", updated_date_time: new Date() },
+            { where: { website_id: targetSiteId, config_key: key } }
         );
         if (websiteCaches.has(targetSiteId)) {
             websiteCaches.get(targetSiteId).delete(key);

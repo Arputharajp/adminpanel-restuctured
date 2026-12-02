@@ -4,7 +4,9 @@
  * ============================================================================
  */
 
-const sequelize = require("../config/database");
+const { Op } = require("sequelize");
+const Notification = require("../models/Notification");
+const User = require("../models/User");
 
 async function createNotification({
     userId = null,
@@ -16,22 +18,19 @@ async function createNotification({
 }) {
     try {
         if (!title || !body) return null;
-        const [insertId] = await sequelize.query(
-            `INSERT INTO notification (userId, title, body, type, severity, link, isRead, createdAt, updatedAt)
-             VALUES (?, ?, ?, ?, ?, ?, 0, NOW(), NOW())`,
-            { replacements: [userId, title.trim(), body.trim(), type, severity, link] }
-        );
-        return {
-            id: insertId,
+        const now = new Date();
+        const created = await Notification.create({
             userId,
-            title,
-            body,
+            title: title.trim(),
+            body: body.trim(),
             type,
             severity,
             link,
             isRead: false,
-            createdAt: new Date().toISOString()
-        };
+            createdAt: now,
+            updatedAt: now
+        });
+        return created.get({ plain: true });
     } catch (error) {
         console.error("Failed to insert notification:", error.message);
         return null;
@@ -48,9 +47,14 @@ async function notifyAdmins({
     try {
         if (!title || !body) return [];
 
-        const [admins] = await sequelize.query(
-            "SELECT id, name, email FROM user WHERE LOWER(role) = 'admin' AND status = 'active'"
-        );
+        const admins = await User.findAll({
+            where: {
+                status: "active",
+                role: { [Op.in]: ["admin", "Admin", "ADMIN"] }
+            },
+            attributes: ["id", "name", "email"],
+            raw: true
+        });
 
         if (!admins || admins.length === 0) {
             const fallback = await createNotification({

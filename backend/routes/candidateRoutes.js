@@ -7,12 +7,14 @@
 const express = require("express");
 const { Readable } = require("stream");
 const { randomUUID } = require("crypto");
-const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const { resumeUpload } = require("../middleware/uploadMiddleware");
 const { uploadResumeToR2, getResumeStreamFromR2 } = require("../utils/r2Helper");
 const Candidate = require("../models/Candidate");
 const Gender = require("../models/Gender");
+const Country = require("../models/Country");
+const City = require("../models/City");
+const Job = require("../models/Job");
 const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
@@ -189,68 +191,59 @@ router.get("/resume/view", async (req, res) => {
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query || {};
-        let query = `
-            SELECT
-                ca.id,
-                ca.full_name,
-                ca.email,
-                ca.mobile,
-                ca.whatsapp_number,
-                DATE_FORMAT(ca.date_of_birth, '%Y-%m-%d') AS date_of_birth,
-                ca.gender_id,
-                g.name AS gender_name,
-                ca.education,
-                ca.experience,
-                ca.country_id,
-                co.name AS country_name,
-                ca.city_id,
-                ci.name AS city_name,
-                ca.job_id,
-                j.title AS job_title,
-                ca.address,
-                ca.resume,
-                ca.remarks,
-                ca.first_call,
-                DATE_FORMAT(ca.first_call_date, '%Y-%m-%d %H:%i:%s') AS first_call_date,
-                ca.first_call_remark,
-                ca.created_by,
-                ca.created_time,
-                ca.updated_by,
-                ca.updated_time,
-                ca.status
-            FROM \`candidate\` ca
-            LEFT JOIN \`gender\` g ON g.id = ca.gender_id
-            LEFT JOIN \`country\` co ON co.id = ca.country_id
-            LEFT JOIN \`city\` ci ON ci.id = ca.city_id
-            LEFT JOIN \`job\` j ON j.id = ca.job_id
-            WHERE 1=1
-        `;
-        const queryParams = [];
-
-        if (params.search && String(params.search).trim()) {
-            query += " AND (ca.full_name LIKE ? OR ca.email LIKE ? OR ca.mobile LIKE ? OR ca.whatsapp_number LIKE ? OR ca.education LIKE ? OR co.name LIKE ? OR ci.name LIKE ? OR j.title LIKE ?)";
-            const s = `%${String(params.search).trim()}%`;
-            queryParams.push(s, s, s, s, s, s, s, s);
-        }
+        const where = {};
 
         if (params.status && params.status !== "all") {
-            query += " AND ca.status = ?";
-            queryParams.push(String(params.status).trim().toLowerCase());
+            where.status = String(params.status).trim().toLowerCase();
         }
-
         if (params.country_id && params.country_id !== "all") {
-            query += " AND ca.country_id = ?";
-            queryParams.push(Number(params.country_id));
+            where.country_id = Number(params.country_id);
         }
-
         if (params.job_id && params.job_id !== "all") {
-            query += " AND ca.job_id = ?";
-            queryParams.push(Number(params.job_id));
+            where.job_id = Number(params.job_id);
         }
 
-        query += " ORDER BY ca.id DESC";
+        const [candidates, genders, countries, cities, jobs] = await Promise.all([
+            Candidate.findAll({ where, order: [["id", "DESC"]], raw: true }),
+            Gender.findAll({ attributes: ["id", "name"], raw: true }),
+            Country.findAll({ attributes: ["id", "name"], raw: true }),
+            City.findAll({ attributes: ["id", "name"], raw: true }),
+            Job.findAll({ attributes: ["id", "title"], raw: true })
+        ]);
 
-        const [allRows] = await sequelize.query(query, { replacements: queryParams });
+        const genderMap = new Map(genders.map((g) => [Number(g.id), g.name]));
+        const countryMap = new Map(countries.map((co) => [Number(co.id), co.name]));
+        const cityMap = new Map(cities.map((ci) => [Number(ci.id), ci.name]));
+        const jobMap = new Map(jobs.map((j) => [Number(j.id), j.title]));
+
+        const fmtDate = (d) => (d ? (typeof d === "string" ? d.slice(0, 10) : new Date(d).toISOString().slice(0, 10)) : null);
+        const fmtDateTime = (d) => (d ? (typeof d === "string" ? d.replace("T", " ").slice(0, 19) : new Date(d).toISOString().replace("T", " ").slice(0, 19)) : null);
+
+        let allRows = candidates.map((ca) => ({
+            ...ca,
+            date_of_birth: fmtDate(ca.date_of_birth),
+            first_call_date: fmtDateTime(ca.first_call_date),
+            gender_name: ca.gender_id ? genderMap.get(Number(ca.gender_id)) || null : null,
+            country_name: ca.country_id ? countryMap.get(Number(ca.country_id)) || null : null,
+            city_name: ca.city_id ? cityMap.get(Number(ca.city_id)) || null : null,
+            job_title: ca.job_id ? jobMap.get(Number(ca.job_id)) || null : null
+        }));
+
+        if (params.search && String(params.search).trim()) {
+            const q = String(params.search).trim().toLowerCase();
+            allRows = allRows.filter(
+                (r) =>
+                    (r.full_name && r.full_name.toLowerCase().includes(q)) ||
+                    (r.email && r.email.toLowerCase().includes(q)) ||
+                    (r.mobile && String(r.mobile).toLowerCase().includes(q)) ||
+                    (r.whatsapp_number && String(r.whatsapp_number).toLowerCase().includes(q)) ||
+                    (r.education && r.education.toLowerCase().includes(q)) ||
+                    (r.country_name && r.country_name.toLowerCase().includes(q)) ||
+                    (r.city_name && r.city_name.toLowerCase().includes(q)) ||
+                    (r.job_title && r.job_title.toLowerCase().includes(q))
+            );
+        }
+
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
@@ -294,35 +287,39 @@ router.get("/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid candidate ID" });
         }
-        const [rows] = await sequelize.query(
-            `SELECT
-                ca.*,
-                g.name AS gender_name,
-                co.name AS country_name,
-                ci.name AS city_name,
-                j.title AS job_title,
-                DATE_FORMAT(ca.date_of_birth, '%Y-%m-%d') AS date_of_birth,
-                DATE_FORMAT(ca.first_call_date, '%Y-%m-%dT%H:%i') AS first_call_date_input
-             FROM \`candidate\` ca
-             LEFT JOIN \`gender\` g ON g.id = ca.gender_id
-             LEFT JOIN \`country\` co ON co.id = ca.country_id
-             LEFT JOIN \`city\` ci ON ci.id = ca.city_id
-             LEFT JOIN \`job\` j ON j.id = ca.job_id
-             WHERE ca.id = ?
-             LIMIT 1`,
-            { replacements: [id] }
-        );
-
-        if (!rows || rows.length === 0) {
+        const ca = await Candidate.findByPk(id, { raw: true });
+        if (!ca) {
             return res.status(404).json({
                 success: false,
                 message: "Candidate not found"
             });
         }
 
+        const [g, co, ci, jb] = await Promise.all([
+            ca.gender_id ? Gender.findByPk(ca.gender_id, { attributes: ["name"], raw: true }) : null,
+            ca.country_id ? Country.findByPk(ca.country_id, { attributes: ["name"], raw: true }) : null,
+            ca.city_id ? City.findByPk(ca.city_id, { attributes: ["name"], raw: true }) : null,
+            ca.job_id ? Job.findByPk(ca.job_id, { attributes: ["title"], raw: true }) : null
+        ]);
+
+        const dobStr = ca.date_of_birth
+            ? (typeof ca.date_of_birth === "string" ? ca.date_of_birth.slice(0, 10) : new Date(ca.date_of_birth).toISOString().slice(0, 10))
+            : null;
+        const firstCallInput = ca.first_call_date
+            ? (typeof ca.first_call_date === "string" ? ca.first_call_date.replace(" ", "T").slice(0, 16) : new Date(ca.first_call_date).toISOString().slice(0, 16))
+            : null;
+
         return res.json({
             success: true,
-            data: rows[0]
+            data: {
+                ...ca,
+                gender_name: g?.name || null,
+                country_name: co?.name || null,
+                city_name: ci?.name || null,
+                job_title: jb?.title || null,
+                date_of_birth: dobStr,
+                first_call_date_input: firstCallInput
+            }
         });
     } catch (error) {
         console.error("Get candidate error:", error.message);

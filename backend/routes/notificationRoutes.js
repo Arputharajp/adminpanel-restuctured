@@ -5,7 +5,8 @@
  */
 
 const express = require("express");
-const sequelize = require("../config/database");
+const { Op } = require("sequelize");
+const Notification = require("../models/Notification");
 const authMiddleware = require("../middleware/authMiddleware");
 const { validId } = require("../utils/routeHelper");
 
@@ -30,37 +31,45 @@ function formatRelativeTime(date) {
     });
 }
 
+function userScope(userId) {
+    return { [Op.or]: [{ userId: null }, { userId }] };
+}
+
 // GET /api/notifications/list
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const userId = req.user?.id || null;
         const params = req.query;
-        let query = "SELECT * FROM notification WHERE (userId IS NULL OR userId = ?)";
-        const queryParams = [userId];
+
+        const conditions = [userScope(userId)];
 
         if (params.unreadOnly === "true" || params.unreadOnly === true) {
-            query += " AND isRead = 0";
+            conditions.push({ isRead: false });
         }
 
         if (params.type && params.type !== "all") {
-            query += " AND type = ?";
-            queryParams.push(params.type);
+            conditions.push({ type: params.type });
         }
 
         if (params.search && params.search.trim()) {
-            query += " AND (title LIKE ? OR body LIKE ?)";
             const s = `%${params.search.trim()}%`;
-            queryParams.push(s, s);
+            conditions.push({
+                [Op.or]: [{ title: { [Op.like]: s } }, { body: { [Op.like]: s } }]
+            });
         }
 
-        query += " ORDER BY createdAt DESC";
-
-        const [rows] = await sequelize.query(query, { replacements: queryParams });
-
-        const [[{ unreadCount }]] = await sequelize.query(
-            "SELECT COUNT(*) as unreadCount FROM notification WHERE (userId IS NULL OR userId = ?) AND isRead = 0",
-            { replacements: [userId] }
-        );
+        const [rows, unreadCount] = await Promise.all([
+            Notification.findAll({
+                where: { [Op.and]: conditions },
+                order: [["createdAt", "DESC"]],
+                raw: true
+            }),
+            Notification.count({
+                where: {
+                    [Op.and]: [userScope(userId), { isRead: false }]
+                }
+            })
+        ]);
 
         const mapped = rows.map((r) => ({
             id: r.id,
@@ -70,7 +79,7 @@ router.get("/list", authMiddleware, async (req, res) => {
             type: r.type,
             severity: r.severity,
             link: r.link,
-            unread: r.isRead === 0,
+            unread: !r.isRead,
             isRead: Boolean(r.isRead),
             createdAt: r.createdAt,
             time: formatRelativeTime(r.createdAt)
@@ -104,10 +113,9 @@ router.get("/list", authMiddleware, async (req, res) => {
 router.get("/unread-count", authMiddleware, async (req, res) => {
     try {
         const userId = req.user?.id || null;
-        const [[{ unreadCount }]] = await sequelize.query(
-            "SELECT COUNT(*) as unreadCount FROM notification WHERE (userId IS NULL OR userId = ?) AND isRead = 0",
-            { replacements: [userId] }
-        );
+        const unreadCount = await Notification.count({
+            where: { [Op.and]: [userScope(userId), { isRead: false }] }
+        });
         return res.status(200).json({
             success: true,
             unreadCount: Number(unreadCount || 0)
@@ -125,9 +133,9 @@ router.get("/unread-count", authMiddleware, async (req, res) => {
 router.put("/mark-all-read", authMiddleware, async (req, res) => {
     try {
         const userId = req.user?.id || null;
-        await sequelize.query(
-            "UPDATE notification SET isRead = 1, updatedAt = NOW() WHERE (userId IS NULL OR userId = ?) AND isRead = 0",
-            { replacements: [userId] }
+        await Notification.update(
+            { isRead: true, updatedAt: new Date() },
+            { where: { [Op.and]: [userScope(userId), { isRead: false }] } }
         );
         return res.status(200).json({
             success: true,
@@ -146,10 +154,9 @@ router.put("/mark-all-read", authMiddleware, async (req, res) => {
 router.delete("/clear-read", authMiddleware, async (req, res) => {
     try {
         const userId = req.user?.id || null;
-        await sequelize.query(
-            "DELETE FROM notification WHERE (userId IS NULL OR userId = ?) AND isRead = 1",
-            { replacements: [userId] }
-        );
+        await Notification.destroy({
+            where: { [Op.and]: [userScope(userId), { isRead: true }] }
+        });
         return res.status(200).json({
             success: true,
             message: "All read notifications cleared"
@@ -167,10 +174,13 @@ router.delete("/clear-read", authMiddleware, async (req, res) => {
 router.put("/:id/read", authMiddleware, async (req, res) => {
     try {
         const { id } = req.params;
+        if (!validId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid notification ID" });
+        }
         const userId = req.user?.id || null;
-        await sequelize.query(
-            "UPDATE notification SET isRead = 1, updatedAt = NOW() WHERE id = ? AND (userId IS NULL OR userId = ?)",
-            { replacements: [id, userId] }
+        await Notification.update(
+            { isRead: true, updatedAt: new Date() },
+            { where: { [Op.and]: [{ id }, userScope(userId)] } }
         );
         return res.status(200).json({
             success: true,
@@ -193,10 +203,9 @@ router.delete("/delete/:id", authMiddleware, async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid notification ID" });
         }
         const userId = req.user?.id || null;
-        await sequelize.query(
-            "DELETE FROM notification WHERE id = ? AND (userId IS NULL OR userId = ?)",
-            { replacements: [id, userId] }
-        );
+        await Notification.destroy({
+            where: { [Op.and]: [{ id }, userScope(userId)] }
+        });
         return res.status(200).json({
             success: true,
             message: "Notification removed"

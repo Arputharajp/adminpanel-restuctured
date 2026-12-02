@@ -8,58 +8,64 @@ const express = require("express");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const Job = require("../models/Job");
+const Country = require("../models/Country");
 const CompanyJob = require("../models/CompanyJob");
+const Company = require("../models/Company");
 const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
+
+const formatDateOnly = (val) => {
+    if (!val) return null;
+    if (typeof val === "string") return val.slice(0, 10);
+    return new Date(val).toISOString().slice(0, 10);
+};
 
 // 1. List jobs with search, status, country filter & pagination
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query || {};
-        let query = `
-            SELECT
-                j.id,
-                j.title,
-                j.description,
-                j.opening_count,
-                j.education,
-                j.min_experience,
-                j.country_id,
-                co.name AS country_name,
-                DATE_FORMAT(j.closing_date, '%Y-%m-%d') AS closing_date,
-                j.created_by,
-                j.created_time,
-                j.updated_by,
-                j.updated_time,
-                j.status,
-                COUNT(DISTINCT cj.id) AS companyCount
-            FROM \`job\` j
-            LEFT JOIN \`country\` co ON co.id = j.country_id
-            LEFT JOIN \`company_job\` cj ON cj.job_id = j.id
-            WHERE 1=1
-        `;
-        const queryParams = [];
-
-        if (params.search && String(params.search).trim()) {
-            query += " AND (j.title LIKE ? OR j.description LIKE ? OR j.education LIKE ? OR co.name LIKE ?)";
-            const s = `%${String(params.search).trim()}%`;
-            queryParams.push(s, s, s, s);
-        }
+        const where = {};
 
         if (params.status && params.status !== "all") {
-            query += " AND j.status = ?";
-            queryParams.push(String(params.status).trim().toLowerCase());
+            where.status = String(params.status).trim().toLowerCase();
         }
 
         if (params.country_id && params.country_id !== "all") {
-            query += " AND j.country_id = ?";
-            queryParams.push(Number(params.country_id));
+            where.country_id = Number(params.country_id);
         }
 
-        query += " GROUP BY j.id ORDER BY j.id DESC";
+        const [jobs, countries, companyJobs] = await Promise.all([
+            Job.findAll({ where, order: [["id", "DESC"]], raw: true }),
+            Country.findAll({ attributes: ["id", "name"], raw: true }),
+            CompanyJob.findAll({ attributes: ["id", "job_id"], raw: true })
+        ]);
 
-        const [allRows] = await sequelize.query(query, { replacements: queryParams });
+        const countryMap = new Map(countries.map((c) => [Number(c.id), c.name]));
+        const cjCountMap = new Map();
+        for (const cj of companyJobs) {
+            const jid = Number(cj.job_id);
+            cjCountMap.set(jid, (cjCountMap.get(jid) || 0) + 1);
+        }
+
+        let allRows = jobs.map((j) => ({
+            ...j,
+            closing_date: formatDateOnly(j.closing_date),
+            country_name: j.country_id ? countryMap.get(Number(j.country_id)) || null : null,
+            companyCount: cjCountMap.get(Number(j.id)) || 0
+        }));
+
+        if (params.search && String(params.search).trim()) {
+            const q = String(params.search).trim().toLowerCase();
+            allRows = allRows.filter(
+                (r) =>
+                    (r.title && r.title.toLowerCase().includes(q)) ||
+                    (r.description && r.description.toLowerCase().includes(q)) ||
+                    (r.education && r.education.toLowerCase().includes(q)) ||
+                    (r.country_name && r.country_name.toLowerCase().includes(q))
+            );
+        }
+
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
@@ -103,39 +109,40 @@ router.get("/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid job ID" });
         }
-        const [rows] = await sequelize.query(
-            `SELECT
-                j.*,
-                co.name AS country_name,
-                DATE_FORMAT(j.closing_date, '%Y-%m-%d') AS closing_date
-             FROM \`job\` j
-             LEFT JOIN \`country\` co ON co.id = j.country_id
-             WHERE j.id = ?
-             LIMIT 1`,
-            { replacements: [id] }
-        );
 
-        if (!rows || rows.length === 0) {
+        const job = await Job.findByPk(id, { raw: true });
+        if (!job) {
             return res.status(404).json({
                 success: false,
                 message: "Job not found"
             });
         }
 
-        const [companies] = await sequelize.query(
-            `SELECT cj.id AS company_job_id, cj.company_id, cj.status AS assignment_status, c.name AS company_name, c.logo AS company_logo
-             FROM \`company_job\` cj
-             LEFT JOIN \`company\` c ON c.id = cj.company_id
-             WHERE cj.job_id = ?
-             ORDER BY cj.id DESC`,
-            { replacements: [id] }
-        );
+        const [country, cjRows, companies] = await Promise.all([
+            job.country_id ? Country.findByPk(job.country_id, { attributes: ["name"], raw: true }) : null,
+            CompanyJob.findAll({ where: { job_id: id }, order: [["id", "DESC"]], raw: true }),
+            Company.findAll({ attributes: ["id", "name", "logo"], raw: true })
+        ]);
+
+        const companyMap = new Map(companies.map((c) => [Number(c.id), c]));
+        const linkedCompanies = cjRows.map((cj) => {
+            const co = companyMap.get(Number(cj.company_id));
+            return {
+                company_job_id: cj.id,
+                company_id: cj.company_id,
+                assignment_status: cj.status,
+                company_name: co?.name || null,
+                company_logo: co?.logo || null
+            };
+        });
 
         return res.json({
             success: true,
             data: {
-                ...rows[0],
-                companies: companies || []
+                ...job,
+                closing_date: formatDateOnly(job.closing_date),
+                country_name: country?.name || null,
+                companies: linkedCompanies
             }
         });
     } catch (error) {
@@ -172,11 +179,8 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
             return res.status(400).json({ success: false, message: "Valid country_id is required" });
         }
 
-        const [countryRows] = await sequelize.query(
-            "SELECT id FROM `country` WHERE id = ? LIMIT 1",
-            { replacements: [countryIdNum] }
-        );
-        if (!countryRows || countryRows.length === 0) {
+        const countryRow = await Country.findByPk(countryIdNum, { attributes: ["id"], raw: true });
+        if (!countryRow) {
             return res.status(400).json({ success: false, message: "Selected country does not exist" });
         }
 
@@ -277,11 +281,8 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
             if (!countryIdNum || !Number.isInteger(countryIdNum) || countryIdNum <= 0) {
                 return res.status(400).json({ success: false, message: "Valid country_id is required" });
             }
-            const [countryRows] = await sequelize.query(
-                "SELECT id FROM `country` WHERE id = ? LIMIT 1",
-                { replacements: [countryIdNum] }
-            );
-            if (!countryRows || countryRows.length === 0) {
+            const countryRow = await Country.findByPk(countryIdNum, { attributes: ["id"], raw: true });
+            if (!countryRow) {
                 return res.status(400).json({ success: false, message: "Selected country does not exist" });
             }
             nextCountryId = countryIdNum;
@@ -316,10 +317,7 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
                         : [];
                 const uniqueCompanyIds = [...new Set(rawCompanyIds.map((c) => Number(c)).filter((c) => Number.isInteger(c) && c > 0))];
 
-                await sequelize.query("DELETE FROM `company_job` WHERE job_id = ?", {
-                    replacements: [id],
-                    transaction: t
-                });
+                await CompanyJob.destroy({ where: { job_id: id }, transaction: t });
 
                 for (const cid of uniqueCompanyIds) {
                     await CompanyJob.create(
@@ -366,8 +364,8 @@ router.delete("/delete/:id", authMiddleware, async (req, res) => {
         }
 
         await sequelize.transaction(async (t) => {
-            await sequelize.query("DELETE FROM `company_job` WHERE job_id = ?", { replacements: [id], transaction: t });
-            await sequelize.query("DELETE FROM `job` WHERE id = ?", { replacements: [id], transaction: t });
+            await CompanyJob.destroy({ where: { job_id: id }, transaction: t });
+            await Job.destroy({ where: { id }, transaction: t });
         });
 
         return res.json({

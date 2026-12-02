@@ -5,7 +5,8 @@
  */
 
 const express = require("express");
-const sequelize = require("../config/database");
+const { Op } = require("sequelize");
+const VoucherHead = require("../models/VoucherHead");
 const authMiddleware = require("../middleware/authMiddleware");
 const { adminOnly } = authMiddleware;
 const { validId, uploadNone } = require("../utils/routeHelper");
@@ -16,23 +17,26 @@ const router = express.Router();
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
-        let query = "SELECT * FROM voucherhead WHERE 1=1";
-        const queryParams = [];
+        const where = {};
 
         if (params.search && params.search.trim()) {
-            query += " AND (name LIKE ? OR description LIKE ?)";
             const s = `%${params.search.trim()}%`;
-            queryParams.push(s, s);
+            where[Op.or] = [
+                { name: { [Op.like]: s } },
+                { description: { [Op.like]: s } }
+            ];
         }
 
         if (params.status && params.status !== "all") {
-            query += " AND status = ?";
-            queryParams.push(params.status.trim().toLowerCase());
+            where.status = params.status.trim().toLowerCase();
         }
 
-        query += " ORDER BY id ASC";
+        const allRows = await VoucherHead.findAll({
+            where,
+            order: [["id", "ASC"]],
+            raw: true
+        });
 
-        const [allRows] = await sequelize.query(query, { replacements: queryParams });
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
@@ -77,8 +81,9 @@ router.get("/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid voucher head ID" });
         }
-        const [rows] = await sequelize.query("SELECT * FROM voucherhead WHERE id = ?", { replacements: [id] });
-        if (!rows || rows.length === 0) {
+
+        const head = await VoucherHead.findByPk(id, { raw: true });
+        if (!head) {
             return res.status(404).json({
                 success: false,
                 message: "Voucher head not found"
@@ -86,7 +91,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
         }
         return res.json({
             success: true,
-            data: rows[0]
+            data: head
         });
     } catch (error) {
         console.error("Get voucher head error:", error.message);
@@ -101,7 +106,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
 router.post("/add", authMiddleware, adminOnly, uploadNone, async (req, res) => {
     try {
         const data = req.body || {};
-        const userId = req.user?.id;
+        const userId = req.user?.id || null;
         if (!data.name || !data.name.trim()) {
             return res.status(400).json({
                 success: false,
@@ -110,29 +115,32 @@ router.post("/add", authMiddleware, adminOnly, uploadNone, async (req, res) => {
         }
 
         const cleanName = data.name.trim();
-
-        const [existing] = await sequelize.query("SELECT id FROM voucherhead WHERE name = ?", { replacements: [cleanName] });
-        if (existing.length > 0) {
+        const existing = await VoucherHead.findOne({ where: { name: cleanName }, attributes: ["id"], raw: true });
+        if (existing) {
             return res.status(400).json({
                 success: false,
                 message: `A voucher head with name "${cleanName}" already exists`
             });
         }
 
+        const now = new Date();
         const desc = data.description ? data.description.trim() : "";
         const status = data.status && data.status.toLowerCase() === "inactive" ? "inactive" : "active";
 
-        const [insertId] = await sequelize.query(
-            "INSERT INTO voucherhead (name, description, status, createdBy, updatedBy) VALUES (?, ?, ?, ?, ?)",
-            { replacements: [cleanName, desc, status, userId || null, userId || null] }
-        );
-
-        const [created] = await sequelize.query("SELECT * FROM voucherhead WHERE id = ?", { replacements: [insertId] });
+        const created = await VoucherHead.create({
+            name: cleanName,
+            description: desc,
+            status,
+            createdBy: userId,
+            updatedBy: userId,
+            createdAt: now,
+            updatedAt: now
+        });
 
         return res.status(201).json({
             success: true,
             message: `Voucher head "${cleanName}" created successfully`,
-            data: created[0]
+            data: created.get({ plain: true })
         });
     } catch (error) {
         console.error("Create voucher head error:", error.message);
@@ -151,17 +159,16 @@ router.put("/update/:id", authMiddleware, adminOnly, uploadNone, async (req, res
             return res.status(400).json({ success: false, message: "Invalid voucher head ID" });
         }
         const data = req.body || {};
-        const userId = req.user?.id;
+        const userId = req.user?.id || null;
 
-        const [target] = await sequelize.query("SELECT * FROM voucherhead WHERE id = ?", { replacements: [id] });
-        if (!target || target.length === 0) {
+        const current = await VoucherHead.findByPk(id, { raw: true });
+        if (!current) {
             return res.status(404).json({
                 success: false,
                 message: "Voucher head not found"
             });
         }
 
-        const current = target[0];
         let nextName = current.name;
         let nextDesc = current.description || "";
         let nextStatus = current.status || "active";
@@ -175,12 +182,13 @@ router.put("/update/:id", authMiddleware, adminOnly, uploadNone, async (req, res
                 });
             }
 
-            const [conflict] = await sequelize.query(
-                "SELECT id FROM voucherhead WHERE name = ? AND id != ?",
-                { replacements: [cleanName, id] }
-            );
+            const conflict = await VoucherHead.findOne({
+                where: { name: cleanName, id: { [Op.ne]: Number(id) } },
+                attributes: ["id"],
+                raw: true
+            });
 
-            if (conflict.length > 0) {
+            if (conflict) {
                 return res.status(400).json({
                     success: false,
                     message: `Another voucher head named "${cleanName}" already exists`
@@ -197,17 +205,23 @@ router.put("/update/:id", authMiddleware, adminOnly, uploadNone, async (req, res
             nextStatus = String(data.status).toLowerCase() === "inactive" ? "inactive" : "active";
         }
 
-        await sequelize.query(
-            "UPDATE voucherhead SET name = ?, description = ?, status = ?, updatedBy = ?, updatedAt = NOW() WHERE id = ?",
-            { replacements: [nextName, nextDesc, nextStatus, userId || null, id] }
+        await VoucherHead.update(
+            {
+                name: nextName,
+                description: nextDesc,
+                status: nextStatus,
+                updatedBy: userId,
+                updatedAt: new Date()
+            },
+            { where: { id } }
         );
 
-        const [updated] = await sequelize.query("SELECT * FROM voucherhead WHERE id = ?", { replacements: [id] });
+        const updated = await VoucherHead.findByPk(id, { raw: true });
 
         return res.json({
             success: true,
             message: `Voucher head "${nextName}" updated successfully`,
-            data: updated[0]
+            data: updated
         });
     } catch (error) {
         console.error("Update voucher head error:", error.message);
@@ -225,19 +239,20 @@ router.delete("/delete/:id", authMiddleware, adminOnly, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid voucher head ID" });
         }
-        const [target] = await sequelize.query("SELECT * FROM voucherhead WHERE id = ?", { replacements: [id] });
-        if (!target || target.length === 0) {
+
+        const target = await VoucherHead.findByPk(id, { raw: true });
+        if (!target) {
             return res.status(404).json({
                 success: false,
                 message: "Voucher head not found"
             });
         }
 
-        await sequelize.query("DELETE FROM voucherhead WHERE id = ?", { replacements: [id] });
+        await VoucherHead.destroy({ where: { id } });
 
         return res.json({
             success: true,
-            message: `Voucher head "${target[0].name}" deleted successfully`
+            message: `Voucher head "${target.name}" deleted successfully`
         });
     } catch (error) {
         console.error("Delete voucher head error:", error.message);

@@ -5,7 +5,9 @@
  */
 
 const express = require("express");
-const sequelize = require("../config/database");
+const { Op } = require("sequelize");
+const Item = require("../models/Item");
+const Category = require("../models/Category");
 const authMiddleware = require("../middleware/authMiddleware");
 const { validId, uploadNone } = require("../utils/routeHelper");
 
@@ -36,50 +38,39 @@ function calculatePricing(price = 0, discountPercentage = 0, taxPercentage = 0) 
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
-        let query = `
-            SELECT 
-                i.id,
-                i.name,
-                i.description,
-                i.image,
-                i.category_id,
-                c.name AS category_name,
-                i.price,
-                i.discountPercentage,
-                i.taxPercentage,
-                i.stockCount,
-                i.created_date_time,
-                i.created_by,
-                i.update_date_time,
-                i.updated_by,
-                i.status
-            FROM item i
-            LEFT JOIN category c ON c.id = i.category_id
-            WHERE 1=1
-        `;
-        const queryParams = [];
-
-        if (params.search && params.search.trim()) {
-            query += " AND (i.name LIKE ? OR i.description LIKE ? OR c.name LIKE ?)";
-            const s = `%${params.search.trim()}%`;
-            queryParams.push(s, s, s);
-        }
+        const where = {};
 
         if (params.category_id && params.category_id !== "all") {
-            query += " AND i.category_id = ?";
-            queryParams.push(params.category_id);
+            where.category_id = Number(params.category_id);
         }
 
         if (params.status && params.status !== "all") {
-            query += " AND i.status = ?";
-            queryParams.push(params.status.trim().toLowerCase());
+            where.status = params.status.trim().toLowerCase();
         }
 
-        query += " ORDER BY i.id DESC";
+        const [items, categories] = await Promise.all([
+            Item.findAll({ where, order: [["id", "DESC"]], raw: true }),
+            Category.findAll({ attributes: ["id", "name"], raw: true })
+        ]);
 
-        const [allRows] = await sequelize.query(query, { replacements: queryParams });
+        const catMap = new Map(categories.map((c) => [Number(c.id), c.name]));
+
+        let allRows = items.map((row) => ({
+            ...row,
+            category_name: row.category_id ? catMap.get(Number(row.category_id)) || null : null
+        }));
+
+        if (params.search && params.search.trim()) {
+            const q = params.search.trim().toLowerCase();
+            allRows = allRows.filter(
+                (r) =>
+                    (r.name && r.name.toLowerCase().includes(q)) ||
+                    (r.description && r.description.toLowerCase().includes(q)) ||
+                    (r.category_name && r.category_name.toLowerCase().includes(q))
+            );
+        }
+
         const total = allRows.length;
-
         const enhancedRows = allRows.map((row) => ({
             ...row,
             ...calculatePricing(row.price, row.discountPercentage, row.taxPercentage)
@@ -126,30 +117,28 @@ router.get("/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid item ID" });
         }
-        const [rows] = await sequelize.query(
-            `SELECT 
-                i.*, 
-                c.name AS category_name 
-             FROM item i 
-             LEFT JOIN category c ON c.id = i.category_id 
-             WHERE i.id = ?`,
-            { replacements: [id] }
-        );
 
-        if (!rows || rows.length === 0) {
+        const item = await Item.findByPk(id, { raw: true });
+        if (!item) {
             return res.status(404).json({
                 success: false,
                 message: "Item not found"
             });
         }
 
-        const item = rows[0];
+        let category_name = null;
+        if (item.category_id) {
+            const cat = await Category.findByPk(item.category_id, { attributes: ["name"], raw: true });
+            category_name = cat?.name || null;
+        }
+
         const pricing = calculatePricing(item.price, item.discountPercentage, item.taxPercentage);
 
         return res.json({
             success: true,
             data: {
                 ...item,
+                category_name,
                 ...pricing
             }
         });
@@ -175,6 +164,7 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
             });
         }
 
+        const now = new Date();
         const description = data.description ? data.description.trim() : null;
         const image = data.image ? data.image.trim() : null;
         const category_id = data.category_id ? Number(data.category_id) : null;
@@ -184,28 +174,21 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
         const stockCount = Math.max(0, parseInt(data.stockCount, 10) || 0);
         const status = data.status === "inactive" ? "inactive" : "active";
 
-        const [insertId] = await sequelize.query(
-            `INSERT INTO item (
-                name, description, image, category_id, price, 
-                discountPercentage, taxPercentage, stockCount, status, 
-                created_by, updated_by, created_date_time, update_date_time
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
-            {
-                replacements: [
-                    name,
-                    description,
-                    image,
-                    category_id,
-                    price,
-                    discountPercentage,
-                    taxPercentage,
-                    stockCount,
-                    status,
-                    userId,
-                    userId
-                ]
-            }
-        );
+        const created = await Item.create({
+            name,
+            description,
+            image,
+            category_id,
+            price,
+            discountPercentage,
+            taxPercentage,
+            stockCount,
+            status,
+            created_by: userId,
+            updated_by: userId,
+            created_date_time: now,
+            update_date_time: now
+        });
 
         const pricing = calculatePricing(price, discountPercentage, taxPercentage);
 
@@ -213,19 +196,8 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
             success: true,
             message: "Item created successfully",
             data: {
-                id: insertId,
-                name,
-                description,
-                image,
-                category_id,
-                price,
-                discountPercentage,
-                taxPercentage,
-                stockCount,
-                status,
-                ...pricing,
-                created_by: userId,
-                updated_by: userId
+                ...created.get({ plain: true }),
+                ...pricing
             }
         });
     } catch (error) {
@@ -247,15 +219,14 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
         const data = req.body || {};
         const userId = req.user?.id || null;
 
-        const [existing] = await sequelize.query("SELECT * FROM item WHERE id = ?", { replacements: [id] });
-        if (!existing || existing.length === 0) {
+        const current = await Item.findByPk(id, { raw: true });
+        if (!current) {
             return res.status(404).json({
                 success: false,
                 message: "Item not found"
             });
         }
 
-        const current = existing[0];
         const name = data.name !== undefined ? data.name.trim() : current.name;
         if (!name) {
             return res.status(400).json({
@@ -273,36 +244,8 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
         const stockCount = data.stockCount !== undefined ? Math.max(0, parseInt(data.stockCount, 10) || 0) : current.stockCount;
         const status = data.status !== undefined ? (data.status === "inactive" ? "inactive" : "active") : current.status;
 
-        await sequelize.query(
-            `UPDATE item 
-             SET name = ?, description = ?, image = ?, category_id = ?, price = ?,
-                 discountPercentage = ?, taxPercentage = ?, stockCount = ?, status = ?,
-                 updated_by = ?, update_date_time = NOW()
-             WHERE id = ?`,
+        await Item.update(
             {
-                replacements: [
-                    name,
-                    description,
-                    image,
-                    category_id,
-                    price,
-                    discountPercentage,
-                    taxPercentage,
-                    stockCount,
-                    status,
-                    userId,
-                    id
-                ]
-            }
-        );
-
-        const pricing = calculatePricing(price, discountPercentage, taxPercentage);
-
-        return res.json({
-            success: true,
-            message: "Item updated successfully",
-            data: {
-                id: Number(id),
                 name,
                 description,
                 image,
@@ -312,8 +255,21 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
                 taxPercentage,
                 stockCount,
                 status,
-                ...pricing,
-                updated_by: userId
+                updated_by: userId,
+                update_date_time: new Date()
+            },
+            { where: { id } }
+        );
+
+        const pricing = calculatePricing(price, discountPercentage, taxPercentage);
+        const updated = await Item.findByPk(id, { raw: true });
+
+        return res.json({
+            success: true,
+            message: "Item updated successfully",
+            data: {
+                ...updated,
+                ...pricing
             }
         });
     } catch (error) {
@@ -332,15 +288,16 @@ router.delete("/delete/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid item ID" });
         }
-        const [existing] = await sequelize.query("SELECT * FROM item WHERE id = ?", { replacements: [id] });
-        if (!existing || existing.length === 0) {
+
+        const existing = await Item.findByPk(id, { raw: true });
+        if (!existing) {
             return res.status(404).json({
                 success: false,
                 message: "Item not found"
             });
         }
 
-        await sequelize.query("DELETE FROM item WHERE id = ?", { replacements: [id] });
+        await Item.destroy({ where: { id } });
 
         return res.json({
             success: true,

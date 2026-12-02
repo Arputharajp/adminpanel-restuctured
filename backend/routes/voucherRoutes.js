@@ -17,7 +17,14 @@
  */
 
 const express = require("express");
-const sequelize = require("../config/database");
+const { Op, fn, col, where } = require("sequelize");
+const Voucher = require("../models/Voucher");
+const CompanyBank = require("../models/CompanyBank");
+const FinanceYear = require("../models/FinanceYear");
+const User = require("../models/User");
+const VoucherHead = require("../models/VoucherHead");
+const Company = require("../models/Company");
+const Currency = require("../models/Currency");
 const authMiddleware = require("../middleware/authMiddleware");
 const { adminOnly } = authMiddleware;
 const { notifyAdmins } = require("../utils/notificationHelper");
@@ -49,9 +56,11 @@ async function getUserDisplayName(currentUser = {}) {
     }
     if (currentUser.id) {
         try {
-            const [rows] = await sequelize.query("SELECT name, email, role FROM user WHERE id = ? LIMIT 1", { replacements: [currentUser.id] });
-            if (rows.length > 0) {
-                const u = rows[0];
+            const u = await User.findByPk(currentUser.id, {
+                attributes: ["id", "name", "email", "role"],
+                raw: true
+            });
+            if (u) {
                 const displayName = u.name || (u.email ? u.email.split("@")[0] : `User #${u.id}`);
                 const displayRole = u.role || currentUser.role || "Accountant";
                 return `${displayName} (${displayRole})`;
@@ -214,25 +223,30 @@ async function resolveCurrency(currencyInput, currencyIdInput, fallbackCode = "I
         if (!Number.isInteger(parsedId) || parsedId <= 0) {
             throw createHttpError("Invalid currency selection");
         }
-        const [cRows] = await sequelize.query("SELECT id, code FROM currency WHERE id = ?", { replacements: [parsedId] });
-        if (cRows.length === 0) {
+        const cur = await Currency.findByPk(parsedId, { attributes: ["id", "code"], raw: true });
+        if (!cur) {
             throw createHttpError("Selected currency does not exist in records");
         }
-        currency = cRows[0].code;
-        currencyId = cRows[0].id;
+        currency = cur.code;
+        currencyId = cur.id;
     } else if (currency) {
-        const [cRows] = await sequelize.query("SELECT id, code FROM currency WHERE UPPER(code) = ? LIMIT 1", { replacements: [currency] });
-        if (cRows.length > 0) {
-            currencyId = cRows[0].id;
-            currency = cRows[0].code;
+        const allCurrencies = await Currency.findAll({ attributes: ["id", "code"], raw: true });
+        const cur = allCurrencies.find((c) => String(c.code || "").toUpperCase() === currency);
+        if (cur) {
+            currencyId = cur.id;
+            currency = cur.code;
         }
     }
 
     if (!currencyId && !hasExplicitCode && !hasExplicitId) {
-        const [baseCur] = await sequelize.query("SELECT id, code FROM currency WHERE isBaseCurrency = 1 LIMIT 1");
-        if (baseCur.length > 0) {
-            currencyId = baseCur[0].id;
-            currency = baseCur[0].code;
+        const baseCur = await Currency.findOne({
+            where: { isBaseCurrency: true },
+            attributes: ["id", "code"],
+            raw: true
+        });
+        if (baseCur) {
+            currencyId = baseCur.id;
+            currency = baseCur.code;
         }
     }
 
@@ -243,7 +257,11 @@ async function generateUniqueVoucherName(startOffset = 0) {
     const yearNum = new Date().getFullYear();
     const prefix = `VCH-${yearNum}-`;
     const seqRegex = new RegExp(`^VCH-${yearNum}-(\\d+)$`);
-    const [existingRows] = await sequelize.query("SELECT name FROM voucher WHERE name LIKE ?", { replacements: [`${prefix}%`] });
+    const existingRows = await Voucher.findAll({
+        where: { name: { [Op.like]: `${prefix}%` } },
+        attributes: ["name"],
+        raw: true
+    });
     let maxSeq = 0;
     for (const row of existingRows || []) {
         const match = seqRegex.exec(String(row.name || "").trim());
@@ -257,8 +275,8 @@ async function generateUniqueVoucherName(startOffset = 0) {
     let nextSeq = maxSeq + 1 + startOffset;
     let candidate = `${prefix}${String(nextSeq).padStart(4, "0")}`;
     while (true) {
-        const [existing] = await sequelize.query("SELECT id FROM voucher WHERE name = ?", { replacements: [candidate] });
-        if (existing.length === 0) return candidate;
+        const existing = await Voucher.findOne({ where: { name: candidate }, attributes: ["id"], raw: true });
+        if (!existing) return candidate;
         nextSeq += 1;
         candidate = `${prefix}${String(nextSeq).padStart(4, "0")}`;
     }
@@ -276,22 +294,21 @@ async function validateVoucherRelations({
     if (!companyBankId || !Number.isInteger(companyBankId) || companyBankId <= 0) {
         throw createHttpError("Company Bank / Cash Mode is required");
     }
-    const [validBank] = await sequelize.query("SELECT id FROM companybank WHERE id = ?", { replacements: [companyBankId] });
-    if (validBank.length === 0) {
+    const validBank = await CompanyBank.findByPk(companyBankId, { attributes: ["id"], raw: true });
+    if (!validBank) {
         throw createHttpError("Selected Company Bank / Cash Mode does not exist in records");
     }
 
     if (!finanaceYearId || !Number.isInteger(finanaceYearId) || finanaceYearId <= 0) {
         throw createHttpError("Financial Year is required");
     }
-    const [validFy] = await sequelize.query(
-        "SELECT id, name, code, description, currentYear, closed, status FROM financeyear WHERE id = ?",
-        { replacements: [finanaceYearId] }
-    );
-    if (validFy.length === 0) {
+    const selectedFy = await FinanceYear.findByPk(finanaceYearId, {
+        attributes: ["id", "name", "code", "description", "currentYear", "closed", "status"],
+        raw: true
+    });
+    if (!selectedFy) {
         throw createHttpError("Selected Financial Year does not exist in records");
     }
-    const selectedFy = validFy[0];
     if (selectedFy.status && String(selectedFy.status).toLowerCase() !== "active") {
         throw createHttpError("Selected Financial Year is inactive");
     }
@@ -315,8 +332,8 @@ async function validateVoucherRelations({
     if (!inchargeUserId || !Number.isInteger(inchargeUserId) || inchargeUserId <= 0) {
         throw createHttpError("Staff In-Charge is required");
     }
-    const [validUser] = await sequelize.query("SELECT id FROM user WHERE id = ?", { replacements: [inchargeUserId] });
-    if (validUser.length === 0) {
+    const validUser = await User.findByPk(inchargeUserId, { attributes: ["id"], raw: true });
+    if (!validUser) {
         throw createHttpError("Selected Staff In-Charge does not exist in records");
     }
 
@@ -324,8 +341,8 @@ async function validateVoucherRelations({
         if (!Number.isInteger(voucherHeadId) || voucherHeadId <= 0) {
             throw createHttpError("Invalid Voucher Head selection");
         }
-        const [validHead] = await sequelize.query("SELECT id FROM voucherhead WHERE id = ?", { replacements: [voucherHeadId] });
-        if (validHead.length === 0) {
+        const validHead = await VoucherHead.findByPk(voucherHeadId, { attributes: ["id"], raw: true });
+        if (!validHead) {
             throw createHttpError("Selected Voucher Head does not exist in records");
         }
     }
@@ -333,40 +350,76 @@ async function validateVoucherRelations({
     return selectedFy;
 }
 
+function enrichVoucherRow(v, maps) {
+    const { userMap, bankMap, companyMap, headMap, fyMap, curByIdMap, curByCodeMap } = maps;
+    const u = v.inchargeUserId ? userMap.get(Number(v.inchargeUserId)) : null;
+    const cu = v.createdBy ? userMap.get(Number(v.createdBy)) : null;
+    const cb = v.companyBankId ? bankMap.get(Number(v.companyBankId)) : null;
+    const c = cb?.companyId ? companyMap.get(Number(cb.companyId)) : null;
+    const vh = v.voucherHeadId ? headMap.get(Number(v.voucherHeadId)) : null;
+    const fy = v.finanaceYearId ? fyMap.get(Number(v.finanaceYearId)) : null;
+    const cur =
+        (v.currencyId ? curByIdMap.get(Number(v.currencyId)) : null) ||
+        (v.currency ? curByCodeMap.get(String(v.currency).toUpperCase()) : null);
+
+    const code = cur?.code || v.currency || "INR";
+    const dateStr = v.date
+        ? (typeof v.date === "string" ? v.date.slice(0, 10) : new Date(v.date).toISOString().slice(0, 10))
+        : null;
+
+    return {
+        ...v,
+        date: dateStr,
+        currency: code,
+        currencyId: cur?.id ?? v.currencyId ?? null,
+        currencyName: cur?.name || (code === "INR" ? "Indian Rupee" : code),
+        currencySymbol: cur?.symbol || (code === "INR" ? "₹" : code),
+        currencyExchangeRate: cur?.exchangeRate ?? 1,
+        exchangeRate: cur?.exchangeRate ?? 1,
+        isBaseCurrency: cur ? Boolean(cur.isBaseCurrency) : code === "INR",
+        inchargeName: u?.name || null,
+        inchargeRole: u?.role || null,
+        inchargeEmail: u?.email || null,
+        createdByName: cu?.name || null,
+        createdByRole: cu?.role || null,
+        bankName: cb?.name || null,
+        companyId: cb?.companyId || null,
+        companyName: c?.name || null,
+        headName: vh?.name || null,
+        headDescription: vh?.description || null,
+        fyName: fy?.name || null,
+        fyCode: fy?.code || null
+    };
+}
+
+async function loadVoucherRelationMaps() {
+    const [users, banks, companies, heads, fys, currencies] = await Promise.all([
+        User.findAll({ attributes: ["id", "name", "role", "email"], raw: true }),
+        CompanyBank.findAll({ attributes: ["id", "name", "companyId"], raw: true }),
+        Company.findAll({ attributes: ["id", "name"], raw: true }),
+        VoucherHead.findAll({ attributes: ["id", "name", "description"], raw: true }),
+        FinanceYear.findAll({ attributes: ["id", "name", "code"], raw: true }),
+        Currency.findAll({ attributes: ["id", "name", "code", "symbol", "exchangeRate", "isBaseCurrency"], raw: true })
+    ]);
+
+    return {
+        userMap: new Map(users.map((u) => [Number(u.id), u])),
+        bankMap: new Map(banks.map((b) => [Number(b.id), b])),
+        companyMap: new Map(companies.map((c) => [Number(c.id), c])),
+        headMap: new Map(heads.map((h) => [Number(h.id), h])),
+        fyMap: new Map(fys.map((f) => [Number(f.id), f])),
+        curByIdMap: new Map(currencies.map((cur) => [Number(cur.id), cur])),
+        curByCodeMap: new Map(currencies.map((cur) => [String(cur.code || "").toUpperCase(), cur]))
+    };
+}
+
 async function fetchVoucherById(id) {
-    const sql = `
-        SELECT 
-            v.*,
-            DATE_FORMAT(v.date, '%Y-%m-%d') as date,
-            COALESCE(cur.code, v.currency, 'INR') as currency,
-            COALESCE(cur.id, v.currencyId) as currencyId,
-            COALESCE(cur.name, CASE WHEN COALESCE(v.currency, 'INR') = 'INR' THEN 'Indian Rupee' ELSE v.currency END) as currencyName,
-            COALESCE(cur.symbol, CASE WHEN COALESCE(v.currency, 'INR') = 'INR' THEN '₹' ELSE v.currency END) as currencySymbol,
-            COALESCE(cur.exchangeRate, 1) as currencyExchangeRate,
-            COALESCE(cur.isBaseCurrency, CASE WHEN COALESCE(cur.code, v.currency, 'INR') = 'INR' THEN 1 ELSE 0 END) as isBaseCurrency,
-            u.name as inchargeName,
-            u.role as inchargeRole,
-            u.email as inchargeEmail,
-            cu.name as createdByName,
-            cb.name as bankName,
-            vh.name as headName,
-            vh.description as headDescription,
-            fy.name as fyName,
-            fy.code as fyCode
-        FROM voucher v
-        LEFT JOIN user u ON v.inchargeUserId = u.id
-        LEFT JOIN user cu ON v.createdBy = cu.id
-        LEFT JOIN companybank cb ON v.companyBankId = cb.id
-        LEFT JOIN voucherhead vh ON v.voucherHeadId = vh.id
-        LEFT JOIN financeyear fy ON v.finanaceYearId = fy.id
-        LEFT JOIN currency cur ON (v.currencyId = cur.id OR (v.currencyId IS NULL AND v.currency = cur.code))
-        WHERE v.id = ?
-    `;
-    const [rows] = await sequelize.query(sql, { replacements: [id] });
-    if (!rows || rows.length === 0) {
+    const v = await Voucher.findByPk(id, { raw: true });
+    if (!v) {
         throw createHttpError("Voucher not found", 404);
     }
-    return normalizeEntryRecord(rows[0]);
+    const maps = await loadVoucherRelationMaps();
+    return normalizeEntryRecord(enrichVoucherRow(v, maps));
 }
 
 // Dropdown metadata
@@ -377,13 +430,47 @@ router.get("/metadata", authMiddleware, async (req, res) => {
         const isAdmin = !currentUser?.role || isAdminUser(currentUser);
         const showAllFinanceYears = isAdmin || Boolean(includeAllFinanceYears);
 
-        const [banks] = await sequelize.query(
-            "SELECT id, name, description FROM companybank WHERE status = 'active' ORDER BY id ASC"
-        );
-        const fySql = showAllFinanceYears
-            ? "SELECT id, name, code, description, currentYear, closed, status FROM financeyear WHERE status = 'active' ORDER BY id DESC"
-            : "SELECT id, name, code, description, currentYear, closed, status FROM financeyear WHERE status = 'active' AND currentYear = 1 ORDER BY id DESC";
-        const [rawFinanceYears] = await sequelize.query(fySql);
+        const fyWhere = showAllFinanceYears ? { status: "active" } : { status: "active", currentYear: 1 };
+
+        const [banks, rawFinanceYears, users, voucherHeads, companies, currencies] = await Promise.all([
+            CompanyBank.findAll({
+                where: { status: "active" },
+                attributes: ["id", "name", "description"],
+                order: [["id", "ASC"]],
+                raw: true
+            }),
+            FinanceYear.findAll({
+                where: fyWhere,
+                attributes: ["id", "name", "code", "description", "currentYear", "closed", "status"],
+                order: [["id", "DESC"]],
+                raw: true
+            }),
+            User.findAll({
+                where: { status: "active" },
+                attributes: ["id", "name", "email", "role", "mobile"],
+                order: [["name", "ASC"]],
+                raw: true
+            }),
+            VoucherHead.findAll({
+                where: { status: "active" },
+                attributes: ["id", "name", "description"],
+                order: [["name", "ASC"]],
+                raw: true
+            }),
+            Company.findAll({
+                where: { status: "active" },
+                attributes: ["id", "name"],
+                order: [["name", "ASC"]],
+                raw: true
+            }),
+            Currency.findAll({
+                where: { status: "active" },
+                attributes: ["id", "name", "code", "symbol", "exchangeRate", "isBaseCurrency", "decimalPlaces"],
+                order: [["isBaseCurrency", "DESC"], ["name", "ASC"]],
+                raw: true
+            })
+        ]);
+
         const financeYears = (rawFinanceYears || []).map((fy) => {
             const range = getFinancialYearDateRange(fy);
             return {
@@ -392,18 +479,6 @@ router.get("/metadata", authMiddleware, async (req, res) => {
                 endDate: range?.endDate || null
             };
         });
-        const [users] = await sequelize.query(
-            "SELECT id, name, email, role, mobile FROM user WHERE status = 'active' ORDER BY name ASC"
-        );
-        const [voucherHeads] = await sequelize.query(
-            "SELECT id, name, description FROM voucherhead WHERE status = 'active' ORDER BY name ASC"
-        );
-        const [companies] = await sequelize.query(
-            "SELECT id, name FROM company WHERE status = 'active' ORDER BY name ASC"
-        );
-        const [currencies] = await sequelize.query(
-            "SELECT id, name, code, symbol, exchangeRate, isBaseCurrency, decimalPlaces FROM currency WHERE status = 'active' ORDER BY isBaseCurrency DESC, name ASC"
-        );
 
         return res.json({
             success: true,
@@ -442,9 +517,12 @@ router.get("/metadata", authMiddleware, async (req, res) => {
 // Bank & Cash mode accounts (Only admin can add new accounts)
 router.get("/banks", authMiddleware, async (req, res) => {
     try {
-        const [banks] = await sequelize.query(
-            "SELECT id, name, description, companyId, status FROM companybank WHERE status = 'active' ORDER BY id ASC"
-        );
+        const banks = await CompanyBank.findAll({
+            attributes: ["id", "name", "description", "companyId", "status"],
+            where: { status: "active" },
+            order: [["id", "ASC"]],
+            raw: true
+        });
         return res.json({
             success: true,
             data: banks
@@ -467,36 +545,42 @@ router.post("/banks", authMiddleware, adminOnly, async (req, res) => {
             return res.status(400).json({ success: false, message: "Account / Bank Name is required" });
         }
 
-        const [existing] = await sequelize.query("SELECT id FROM companybank WHERE LOWER(name) = LOWER(?)", { replacements: [name] });
-        if (existing.length > 0) {
+        const existing = await CompanyBank.findOne({
+            attributes: ["id"],
+            where: where(fn("LOWER", col("name")), name.toLowerCase())
+        });
+        if (existing) {
             return res.status(400).json({ success: false, message: `An account named "${name}" already exists` });
         }
 
         const description = data.description ? data.description.trim() : null;
         let companyId = data.companyId ? Number(data.companyId) : 3;
-        const [companies] = await sequelize.query("SELECT id FROM company WHERE id = ?", { replacements: [companyId] });
-        if (companies.length === 0) {
-            const [firstCo] = await sequelize.query("SELECT id FROM company LIMIT 1");
-            companyId = firstCo.length > 0 ? firstCo[0].id : 3;
+        const company = await Company.findByPk(companyId, { attributes: ["id"] });
+        if (!company) {
+            const firstCo = await Company.findOne({ attributes: ["id"], order: [["id", "ASC"]] });
+            companyId = firstCo ? firstCo.id : 3;
         }
 
         const createdBy = currentUser?.id ? Number(currentUser.id) : 1;
         const status = data.status && data.status.toLowerCase() === "inactive" ? "inactive" : "active";
 
-        const [insertId] = await sequelize.query(
-            "INSERT INTO companybank (name, description, companyId, createdBy, status) VALUES (?, ?, ?, ?, ?)",
-            { replacements: [name, description, companyId, createdBy, status] }
-        );
+        const created = await CompanyBank.create({
+            name,
+            description,
+            companyId,
+            createdBy,
+            status
+        });
 
-        const [newRow] = await sequelize.query(
-            "SELECT id, name, description, companyId, status FROM companybank WHERE id = ?",
-            { replacements: [insertId] }
-        );
+        const newRow = await CompanyBank.findByPk(created.id, {
+            attributes: ["id", "name", "description", "companyId", "status"],
+            raw: true
+        });
 
         return res.status(201).json({
             success: true,
             message: `Bank/Cash account "${name}" created successfully`,
-            data: newRow[0]
+            data: newRow
         });
     } catch (error) {
         console.error("Create bank error:", error.message);
@@ -510,9 +594,12 @@ router.post("/banks", authMiddleware, adminOnly, async (req, res) => {
 // Currencies from database currency table (Only admin can add new currencies)
 router.get("/currencies", authMiddleware, async (req, res) => {
     try {
-        const [currencies] = await sequelize.query(
-            "SELECT id, name, code, symbol, exchangeRate, isBaseCurrency, decimalPlaces, status FROM currency WHERE status = 'active' ORDER BY isBaseCurrency DESC, name ASC"
-        );
+        const currencies = await Currency.findAll({
+            attributes: ["id", "name", "code", "symbol", "exchangeRate", "isBaseCurrency", "decimalPlaces", "status"],
+            where: { status: "active" },
+            order: [["isBaseCurrency", "DESC"], ["name", "ASC"]],
+            raw: true
+        });
         const data = (currencies || []).map((c) => ({
             ...c,
             exchangeRate: Number(c.exchangeRate) || 1,
@@ -552,11 +639,16 @@ router.post("/currencies", authMiddleware, adminOnly, async (req, res) => {
             throw createHttpError("Currency Symbol cannot exceed 10 characters");
         }
 
-        const [existing] = await sequelize.query(
-            "SELECT id FROM currency WHERE LOWER(code) = LOWER(?) OR LOWER(name) = LOWER(?)",
-            { replacements: [code, name] }
-        );
-        if (existing.length > 0) {
+        const existing = await Currency.findOne({
+            attributes: ["id"],
+            where: {
+                [Op.or]: [
+                    where(fn("LOWER", col("code")), code.toLowerCase()),
+                    where(fn("LOWER", col("name")), name.toLowerCase())
+                ]
+            }
+        });
+        if (existing) {
             throw createHttpError(`Currency "${code}" or "${name}" already exists in the currency table`);
         }
 
@@ -575,23 +667,28 @@ router.post("/currencies", authMiddleware, adminOnly, async (req, res) => {
         const isBaseCurrency = data.isBaseCurrency ? 1 : 0;
         const status = data.status && String(data.status).toLowerCase() === "inactive" ? "inactive" : "active";
 
-        const [insertId] = await sequelize.query(
-            "INSERT INTO currency (name, code, symbol, exchangeRate, decimalPlaces, isBaseCurrency, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            { replacements: [name, code, symbol, exchangeRate, decimalPlaces, isBaseCurrency, status] }
-        );
+        const created = await Currency.create({
+            name,
+            code,
+            symbol,
+            exchangeRate,
+            decimalPlaces,
+            isBaseCurrency,
+            status
+        });
 
-        const [newRow] = await sequelize.query(
-            "SELECT id, name, code, symbol, exchangeRate, decimalPlaces, isBaseCurrency, status FROM currency WHERE id = ?",
-            { replacements: [insertId] }
-        );
+        const newRow = await Currency.findByPk(created.id, {
+            attributes: ["id", "name", "code", "symbol", "exchangeRate", "decimalPlaces", "isBaseCurrency", "status"],
+            raw: true
+        });
 
         return res.status(201).json({
             success: true,
             message: `Currency "${code} — ${name}" created successfully in database`,
             data: {
-                ...newRow[0],
-                value: newRow[0].code,
-                label: `${newRow[0].code} — ${newRow[0].name} (${newRow[0].symbol})`
+                ...newRow,
+                value: newRow.code,
+                label: `${newRow.code} — ${newRow.name} (${newRow.symbol})`
             }
         });
     } catch (error) {
@@ -609,8 +706,6 @@ router.get("/list", authMiddleware, async (req, res) => {
         const params = req.query;
         const currentUser = req.user || {};
         const isAccountant = !isAdminUser(currentUser);
-        let whereClause = "WHERE 1=1";
-        const queryParams = [];
 
         const parseIds = (val) => {
             if (!val) return [];
@@ -624,143 +719,129 @@ router.get("/list", authMiddleware, async (req, res) => {
         const normalizedScope = String(params.scope || "").trim().toLowerCase();
         const currentUserId = Number(currentUser?.id);
 
+        if ((isAccountant || normalizedScope === "my") && (!Number.isInteger(currentUserId) || currentUserId <= 0)) {
+            return res.json({
+                success: true,
+                total: 0,
+                activeCount: 0,
+                baseCurrency: "INR",
+                baseCurrencySymbol: "₹",
+                totalIn: 0,
+                totalOut: 0,
+                totalAmount: 0,
+                totalDiscount: 0,
+                totalTax: 0,
+                totalVolume: 0,
+                totalPaid: 0,
+                totalBalance: 0,
+                netAmount: 0,
+                inSummary: { count: 0, totalAmount: 0, totalDiscount: 0, totalTax: 0, total: 0, totalPaid: 0, totalBalance: 0 },
+                outSummary: { count: 0, totalAmount: 0, totalDiscount: 0, totalTax: 0, total: 0, totalPaid: 0, totalBalance: 0 },
+                byCurrency: {},
+                page: 1,
+                pageSize: 15,
+                totalPages: 1,
+                data: []
+            });
+        }
+
+        const [rawVouchers, maps] = await Promise.all([
+            Voucher.findAll({ raw: true }),
+            loadVoucherRelationMaps()
+        ]);
+
+        let filtered = rawVouchers.map((v) => enrichVoucherRow(v, maps));
+
         if (isAccountant || normalizedScope === "my") {
-            if (Number.isInteger(currentUserId) && currentUserId > 0) {
-                whereClause += " AND (v.inchargeUserId = ? OR v.createdBy = ?)";
-                queryParams.push(currentUserId, currentUserId);
-            } else {
-                whereClause += " AND 1=0";
-            }
+            filtered = filtered.filter(
+                (v) => Number(v.inchargeUserId) === currentUserId || Number(v.createdBy) === currentUserId
+            );
         }
 
         if (params.inchargeUserId && params.inchargeUserId !== "all") {
-            whereClause += " AND v.inchargeUserId = ?";
-            queryParams.push(params.inchargeUserId);
+            filtered = filtered.filter((v) => Number(v.inchargeUserId) === Number(params.inchargeUserId));
         }
 
         const inchargeUserIds = parseIds(params.inchargeUserIds);
         if (inchargeUserIds.length > 0) {
-            whereClause += ` AND v.inchargeUserId IN (${inchargeUserIds.map(() => "?").join(",")})`;
-            queryParams.push(...inchargeUserIds);
+            const set = new Set(inchargeUserIds);
+            filtered = filtered.filter((v) => set.has(Number(v.inchargeUserId)));
         }
 
         if (params.type && params.type !== "all") {
-            whereClause += " AND v.type = ?";
-            queryParams.push(params.type.toUpperCase());
+            const t = params.type.toUpperCase();
+            filtered = filtered.filter((v) => String(v.type || "").toUpperCase() === t);
         }
 
         const bankFilterId = params.bankId || params.companyBankId;
         if (bankFilterId && bankFilterId !== "all") {
-            whereClause += " AND v.companyBankId = ?";
-            queryParams.push(bankFilterId);
+            filtered = filtered.filter((v) => Number(v.companyBankId) === Number(bankFilterId));
         }
         const bankIds = parseIds(params.bankIds);
         if (bankIds.length > 0) {
-            whereClause += ` AND v.companyBankId IN (${bankIds.map(() => "?").join(",")})`;
-            queryParams.push(...bankIds);
+            const set = new Set(bankIds);
+            filtered = filtered.filter((v) => set.has(Number(v.companyBankId)));
         }
 
         const companyIds = parseIds(params.companyIds || params.companyId);
         if (companyIds.length > 0) {
-            whereClause += ` AND cb.companyId IN (${companyIds.map(() => "?").join(",")})`;
-            queryParams.push(...companyIds);
+            const set = new Set(companyIds);
+            filtered = filtered.filter((v) => set.has(Number(v.companyId)));
         }
 
         const fyIds = parseIds(params.financeYearIds || params.financeYearId || params.finanaceYearId);
         if (fyIds.length > 0) {
-            whereClause += ` AND v.finanaceYearId IN (${fyIds.map(() => "?").join(",")})`;
-            queryParams.push(...fyIds);
+            const set = new Set(fyIds);
+            filtered = filtered.filter((v) => set.has(Number(v.finanaceYearId)));
         }
 
         const headFilterId = params.headId || params.voucherHeadId;
         if (headFilterId && headFilterId !== "all") {
-            whereClause += " AND v.voucherHeadId = ?";
-            queryParams.push(headFilterId);
+            filtered = filtered.filter((v) => Number(v.voucherHeadId) === Number(headFilterId));
         }
         const headIds = parseIds(params.headIds);
         if (headIds.length > 0) {
-            whereClause += ` AND v.voucherHeadId IN (${headIds.map(() => "?").join(",")})`;
-            queryParams.push(...headIds);
+            const set = new Set(headIds);
+            filtered = filtered.filter((v) => set.has(Number(v.voucherHeadId)));
         }
 
         if (params.status && params.status !== "all") {
-            whereClause += " AND v.status = ?";
-            queryParams.push(params.status.toLowerCase());
+            const st = params.status.toLowerCase();
+            filtered = filtered.filter((v) => String(v.status || "").toLowerCase() === st);
         }
 
+        const getEffectiveDate = (v) =>
+            v.date || (v.createdAt ? new Date(v.createdAt).toISOString().slice(0, 10) : "");
+
         if (params.startDate) {
-            whereClause += " AND COALESCE(v.date, DATE(v.createdAt)) >= ?";
-            queryParams.push(params.startDate);
+            filtered = filtered.filter((v) => getEffectiveDate(v) >= params.startDate);
         }
         if (params.endDate) {
-            whereClause += " AND COALESCE(v.date, DATE(v.createdAt)) <= ?";
-            queryParams.push(params.endDate);
+            filtered = filtered.filter((v) => getEffectiveDate(v) <= params.endDate);
         }
 
         if (params.search && params.search.trim()) {
-            const q = `%${params.search.trim()}%`;
-            whereClause += ` AND (
-                v.name LIKE ? OR
-                v.description LIKE ? OR
-                u.name LIKE ? OR
-                cu.name LIKE ? OR
-                cb.name LIKE ? OR
-                c.name LIKE ? OR
-                vh.name LIKE ? OR
-                fy.name LIKE ? OR
-                CAST(v.total AS CHAR) LIKE ? OR
-                CAST(v.amount AS CHAR) LIKE ?
-            )`;
-            queryParams.push(q, q, q, q, q, q, q, q, q, q);
+            const q = params.search.trim().toLowerCase();
+            filtered = filtered.filter((v) =>
+                (v.name && v.name.toLowerCase().includes(q)) ||
+                (v.description && v.description.toLowerCase().includes(q)) ||
+                (v.inchargeName && v.inchargeName.toLowerCase().includes(q)) ||
+                (v.createdByName && v.createdByName.toLowerCase().includes(q)) ||
+                (v.bankName && v.bankName.toLowerCase().includes(q)) ||
+                (v.companyName && v.companyName.toLowerCase().includes(q)) ||
+                (v.headName && v.headName.toLowerCase().includes(q)) ||
+                (v.fyName && v.fyName.toLowerCase().includes(q)) ||
+                String(v.total ?? "").toLowerCase().includes(q) ||
+                String(v.amount ?? "").toLowerCase().includes(q)
+            );
         }
 
         const hasExplicitStatus = Boolean(params.status && String(params.status).toLowerCase() !== "all");
-        const aggWhereClause = hasExplicitStatus
-            ? whereClause
-            : `${whereClause} AND LOWER(COALESCE(v.status, 'active')) = 'active'`;
+        const aggRows = hasExplicitStatus
+            ? filtered
+            : filtered.filter((v) => String(v.status || "active").toLowerCase() === "active");
 
-        const countSql = `
-            SELECT COUNT(*) as totalCount
-            FROM voucher v
-            LEFT JOIN user u ON v.inchargeUserId = u.id
-            LEFT JOIN user cu ON v.createdBy = cu.id
-            LEFT JOIN companybank cb ON v.companyBankId = cb.id
-            LEFT JOIN company c ON cb.companyId = c.id
-            LEFT JOIN voucherhead vh ON v.voucherHeadId = vh.id
-            LEFT JOIN financeyear fy ON v.finanaceYearId = fy.id
-            ${whereClause}
-        `;
-
-        const aggSql = `
-            SELECT 
-                v.id,
-                v.type,
-                v.status,
-                v.amount,
-                v.discount,
-                v.tax,
-                v.total,
-                v.paid,
-                v.balance,
-                COALESCE(cur.code, v.currency, 'INR') as currency,
-                COALESCE(cur.symbol, CASE WHEN COALESCE(v.currency, 'INR') = 'INR' THEN '₹' ELSE v.currency END) as currencySymbol,
-                COALESCE(cur.exchangeRate, 1) as exchangeRate
-            FROM voucher v
-            LEFT JOIN user u ON v.inchargeUserId = u.id
-            LEFT JOIN user cu ON v.createdBy = cu.id
-            LEFT JOIN companybank cb ON v.companyBankId = cb.id
-            LEFT JOIN company c ON cb.companyId = c.id
-            LEFT JOIN voucherhead vh ON v.voucherHeadId = vh.id
-            LEFT JOIN financeyear fy ON v.finanaceYearId = fy.id
-            LEFT JOIN currency cur ON (v.currencyId = cur.id OR (v.currencyId IS NULL AND v.currency = cur.code))
-            ${aggWhereClause}
-        `;
-
-        const [[countResult], [aggRows]] = await Promise.all([
-            sequelize.query(countSql, { replacements: queryParams }),
-            sequelize.query(aggSql, { replacements: queryParams })
-        ]);
-        const total = Number(countResult?.[0]?.totalCount) || 0;
+        const total = filtered.length;
 
         const createEmptySummary = () => ({
             count: 0,
@@ -843,19 +924,25 @@ router.get("/list", authMiddleware, async (req, res) => {
         const totalPaid = subMoney(inSummary.totalPaid, outSummary.totalPaid);
         const totalBalance = subMoney(inSummary.totalBalance, outSummary.totalBalance);
 
-        const dir = (params.orderDir || params.direction || "").toLowerCase() === "asc" ? "ASC" : "DESC";
-        let orderClause = "ORDER BY v.id DESC";
-
+        const isAsc = (params.orderDir || params.direction || "").toLowerCase() === "asc";
         const orderField = (params.orderBy || params.sort || "").toLowerCase();
-        if (orderField === "head" || orderField === "voucherhead" || orderField === "voucher_head") {
-            orderClause = `ORDER BY COALESCE(vh.name, '') ${dir}, v.id DESC`;
-        } else if (orderField === "amount" || orderField === "total") {
-            orderClause = `ORDER BY v.total ${dir}, v.id DESC`;
-        } else if (orderField === "date") {
-            orderClause = `ORDER BY COALESCE(v.date, DATE(v.createdAt)) ${dir}, v.id DESC`;
-        } else if (orderField === "name" || orderField === "voucherno") {
-            orderClause = `ORDER BY v.name ${dir}, v.id DESC`;
-        }
+
+        filtered.sort((a, b) => {
+            let cmp = 0;
+            if (orderField === "head" || orderField === "voucherhead" || orderField === "voucher_head") {
+                cmp = String(a.headName || "").localeCompare(String(b.headName || ""));
+            } else if (orderField === "amount" || orderField === "total") {
+                cmp = (Number(a.total) || 0) - (Number(b.total) || 0);
+            } else if (orderField === "date") {
+                cmp = String(getEffectiveDate(a)).localeCompare(String(getEffectiveDate(b)));
+            } else if (orderField === "name" || orderField === "voucherno") {
+                cmp = String(a.name || "").localeCompare(String(b.name || ""));
+            } else {
+                return Number(b.id) - Number(a.id);
+            }
+            if (cmp === 0) return Number(b.id) - Number(a.id);
+            return isAsc ? cmp : -cmp;
+        });
 
         const isAll = params.pageSize === "all" || params.all === "true" || params.all === true;
         const page = Math.max(1, parseInt(params.page, 10) || 1);
@@ -863,61 +950,7 @@ router.get("/list", authMiddleware, async (req, res) => {
         const offset = isAll ? 0 : (page - 1) * pageSize;
         const totalPages = Math.ceil(total / pageSize) || 1;
 
-        const dataSql = `
-            SELECT 
-                v.id,
-                v.type,
-                v.name,
-                v.description,
-                COALESCE(cur.code, v.currency, 'INR') as currency,
-                COALESCE(cur.id, v.currencyId) as currencyId,
-                COALESCE(cur.name, CASE WHEN COALESCE(v.currency, 'INR') = 'INR' THEN 'Indian Rupee' ELSE v.currency END) as currencyName,
-                COALESCE(cur.symbol, CASE WHEN COALESCE(v.currency, 'INR') = 'INR' THEN '₹' ELSE v.currency END) as currencySymbol,
-                COALESCE(cur.exchangeRate, 1) as currencyExchangeRate,
-                COALESCE(cur.isBaseCurrency, CASE WHEN COALESCE(cur.code, v.currency, 'INR') = 'INR' THEN 1 ELSE 0 END) as isBaseCurrency,
-                v.amount,
-                v.discount,
-                v.tax,
-                v.total,
-                v.paid,
-                v.balance,
-                v.voucher_document,
-                v.finanaceYearId,
-                DATE_FORMAT(v.date, '%Y-%m-%d') as date,
-                v.companyBankId,
-                v.voucherHeadId,
-                v.inchargeUserId,
-                v.createdBy,
-                v.updatedBy,
-                v.createdAt,
-                v.updatedAt,
-                v.status,
-                u.name as inchargeName,
-                u.role as inchargeRole,
-                u.email as inchargeEmail,
-                cu.name as createdByName,
-                cu.role as createdByRole,
-                cb.name as bankName,
-                cb.companyId as companyId,
-                c.name as companyName,
-                vh.name as headName,
-                vh.description as headDescription,
-                fy.name as fyName,
-                fy.code as fyCode
-            FROM voucher v
-            LEFT JOIN user u ON v.inchargeUserId = u.id
-            LEFT JOIN user cu ON v.createdBy = cu.id
-            LEFT JOIN companybank cb ON v.companyBankId = cb.id
-            LEFT JOIN company c ON cb.companyId = c.id
-            LEFT JOIN voucherhead vh ON v.voucherHeadId = vh.id
-            LEFT JOIN financeyear fy ON v.finanaceYearId = fy.id
-            LEFT JOIN currency cur ON (v.currencyId = cur.id OR (v.currencyId IS NULL AND v.currency = cur.code))
-            ${whereClause}
-            ${orderClause}
-            LIMIT ? OFFSET ?
-        `;
-
-        const [records] = await sequelize.query(dataSql, { replacements: [...queryParams, pageSize, offset] });
+        const records = filtered.slice(offset, offset + pageSize);
         const normalizedRecords = (records || []).map(normalizeEntryRecord);
 
         return res.json({
@@ -1003,8 +1036,8 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
             if (voucherName.length > 250) {
                 throw createHttpError("Voucher number / reference cannot exceed 250 characters");
             }
-            const [existing] = await sequelize.query("SELECT id FROM voucher WHERE name = ?", { replacements: [voucherName] });
-            if (existing.length > 0) {
+            const existing = await Voucher.findOne({ where: { name: voucherName }, attributes: ["id"], raw: true });
+            if (existing) {
                 throw createHttpError(`Voucher number "${voucherName}" already exists`);
             }
         }
@@ -1013,20 +1046,30 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
         const hasExplicitFy = rawFyInput !== undefined && rawFyInput !== null && String(rawFyInput).trim() !== "";
         let finanaceYearId = hasExplicitFy ? Number(rawFyInput) : null;
         if (!hasExplicitFy) {
-            const [fy] = await sequelize.query("SELECT id FROM financeyear WHERE currentYear = 1 AND status = 'active' ORDER BY id DESC LIMIT 1");
-            if (fy.length > 0) {
-                finanaceYearId = fy[0].id;
+            const fy = await FinanceYear.findOne({
+                where: { currentYear: 1, status: "active" },
+                attributes: ["id"],
+                order: [["id", "DESC"]],
+                raw: true
+            });
+            if (fy) {
+                finanaceYearId = fy.id;
             } else {
-                const [anyFy] = await sequelize.query("SELECT id FROM financeyear ORDER BY id DESC LIMIT 1");
-                finanaceYearId = anyFy.length > 0 ? anyFy[0].id : null;
+                const anyFy = await FinanceYear.findOne({ attributes: ["id"], order: [["id", "DESC"]], raw: true });
+                finanaceYearId = anyFy ? anyFy.id : null;
             }
         }
 
         const hasExplicitBank = data.companyBankId !== undefined && data.companyBankId !== null && String(data.companyBankId).trim() !== "";
         let companyBankId = hasExplicitBank ? Number(data.companyBankId) : null;
         if (!hasExplicitBank) {
-            const [banks] = await sequelize.query("SELECT id FROM companybank WHERE status = 'active' ORDER BY id ASC LIMIT 1");
-            companyBankId = banks.length > 0 ? banks[0].id : null;
+            const bank = await CompanyBank.findOne({
+                where: { status: "active" },
+                attributes: ["id"],
+                order: [["id", "ASC"]],
+                raw: true
+            });
+            companyBankId = bank ? bank.id : null;
         }
 
         const hasExplicitIncharge = data.inchargeUserId !== undefined && data.inchargeUserId !== null && String(data.inchargeUserId).trim() !== "";
@@ -1081,40 +1124,32 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
             ? String(rawVoucherDoc).trim()
             : null;
 
-        const sql = `
-            INSERT INTO voucher (
-                type, name, description, currency, currencyId, amount, discount, tax, total, paid, balance,
-                voucher_document, finanaceYearId, date, companyBankId, voucherHeadId, inchargeUserId, createdBy, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `;
-
         let newId;
         const maxInsertAttempts = hasUserProvidedName ? 1 : 5;
         for (let attempt = 0; attempt < maxInsertAttempts; attempt += 1) {
             try {
-                [newId] = await sequelize.query(sql, {
-                    replacements: [
-                        type,
-                        voucherName,
-                        description,
-                        currency,
-                        currencyId,
-                        amount,
-                        discount,
-                        tax,
-                        total,
-                        paid,
-                        balance,
-                        voucherDocument,
-                        finanaceYearId,
-                        voucherDate,
-                        companyBankId,
-                        voucherHeadId,
-                        inchargeUserId,
-                        createdBy,
-                        status
-                    ]
+                const createdRow = await Voucher.create({
+                    type,
+                    name: voucherName,
+                    description,
+                    currency,
+                    currencyId,
+                    amount,
+                    discount,
+                    tax,
+                    total,
+                    paid,
+                    balance,
+                    voucher_document: voucherDocument,
+                    finanaceYearId,
+                    date: voucherDate,
+                    companyBankId,
+                    voucherHeadId,
+                    inchargeUserId,
+                    createdBy,
+                    status
                 });
+                newId = createdRow.id;
                 break;
             } catch (dbErr) {
                 const errCode = dbErr?.original?.code || dbErr?.parent?.code || dbErr?.code;
@@ -1203,8 +1238,12 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
             if (trimmedName.length > 250) {
                 throw createHttpError("Voucher number / reference cannot exceed 250 characters");
             }
-            const [dup] = await sequelize.query("SELECT id FROM voucher WHERE name = ? AND id != ?", { replacements: [trimmedName, id] });
-            if (dup.length > 0) {
+            const dup = await Voucher.findOne({
+                where: { name: trimmedName, id: { [Op.ne]: Number(id) } },
+                attributes: ["id"],
+                raw: true
+            });
+            if (dup) {
                 throw createHttpError(`Voucher number "${trimmedName}" already exists`);
             }
             voucherName = trimmedName;
@@ -1278,34 +1317,10 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
             voucherDocument = rawDoc !== null && String(rawDoc).trim() !== "" ? String(rawDoc).trim() : null;
         }
 
-        const sql = `
-            UPDATE voucher SET
-                name = ?,
-                type = ?,
-                description = ?,
-                currency = ?,
-                currencyId = ?,
-                amount = ?,
-                discount = ?,
-                tax = ?,
-                total = ?,
-                paid = ?,
-                balance = ?,
-                voucher_document = ?,
-                companyBankId = ?,
-                voucherHeadId = ?,
-                inchargeUserId = ?,
-                finanaceYearId = ?,
-                date = ?,
-                updatedBy = ?,
-                status = ?
-            WHERE id = ?
-        `;
-
         try {
-            await sequelize.query(sql, {
-                replacements: [
-                    voucherName,
+            await Voucher.update(
+                {
+                    name: voucherName,
                     type,
                     description,
                     currency,
@@ -1316,17 +1331,17 @@ router.put("/update/:id", authMiddleware, uploadNone, async (req, res) => {
                     total,
                     paid,
                     balance,
-                    voucherDocument,
+                    voucher_document: voucherDocument,
                     companyBankId,
                     voucherHeadId,
                     inchargeUserId,
                     finanaceYearId,
-                    voucherDate,
-                    currentUser.id || null,
-                    status,
-                    id
-                ]
-            });
+                    date: voucherDate,
+                    updatedBy: currentUser.id || null,
+                    status
+                },
+                { where: { id } }
+            );
         } catch (dbErr) {
             const errCode = dbErr?.original?.code || dbErr?.parent?.code || dbErr?.code;
             if (errCode === "ER_DUP_ENTRY" || dbErr?.name === "SequelizeUniqueConstraintError") {
@@ -1387,7 +1402,7 @@ router.delete("/delete/:id", authMiddleware, async (req, res) => {
             throw createHttpError("You are only permitted to delete vouchers assigned to or created by your account", 403);
         }
 
-        await sequelize.query("DELETE FROM voucher WHERE id = ?", { replacements: [id] });
+        await Voucher.destroy({ where: { id } });
 
         try {
             const author = await getUserDisplayName(currentUser);

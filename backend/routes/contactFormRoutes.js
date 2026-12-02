@@ -5,9 +5,13 @@
  */
 
 const express = require("express");
-const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const ContactForm = require("../models/ContactForm");
+const City = require("../models/City");
+const State = require("../models/State");
+const Country = require("../models/Country");
+const Company = require("../models/Company");
+const Website = require("../models/Website");
 const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
 const { triggerEnquiryEmailAsync } = require("../utils/mailServiceHelper");
 const { notifyAdmins } = require("../utils/notificationHelper");
@@ -80,10 +84,8 @@ async function handleCreateContactForm(req, res, isPublic = false) {
 
         let resolvedCityName = req.body?.city_name || req.body?.city || "";
         if (!resolvedCityName && resolvedCityId) {
-            const [cityRows] = await sequelize.query("SELECT name FROM `city` WHERE id = ? LIMIT 1", {
-                replacements: [resolvedCityId]
-            });
-            if (cityRows?.length) resolvedCityName = cityRows[0].name;
+            const cityRow = await City.findByPk(resolvedCityId, { attributes: ["name"], raw: true });
+            if (cityRow?.name) resolvedCityName = cityRow.name;
         }
 
         res.status(201).json({
@@ -136,67 +138,65 @@ router.post("/public", async (req, res) => {
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query || {};
-        let query = `
-            SELECT
-                cf.id,
-                cf.name,
-                cf.email,
-                cf.description,
-                cf.city_id,
-                ci.name AS city_name,
-                st.name AS state_name,
-                co.name AS country_name,
-                cf.country_code,
-                cf.mobile,
-                cf.whatsapp,
-                cf.created_by,
-                cf.created_at,
-                cf.updated_at,
-                cf.updated_by,
-                cf.status,
-                cf.company_id,
-                c.name AS company_name,
-                cf.website_id,
-                w.website_name AS website_name
-            FROM \`contact_form\` cf
-            LEFT JOIN \`city\` ci ON ci.id = cf.city_id
-            LEFT JOIN \`state\` st ON st.id = ci.state_id
-            LEFT JOIN \`country\` co ON co.id = st.country_id
-            LEFT JOIN \`company\` c ON c.id = cf.company_id
-            LEFT JOIN \`website\` w ON w.id = cf.website_id
-            WHERE 1=1
-        `;
-        const queryParams = [];
-
-        if (params.search && String(params.search).trim()) {
-            query += " AND (cf.name LIKE ? OR cf.email LIKE ? OR cf.mobile LIKE ? OR cf.whatsapp LIKE ? OR cf.description LIKE ? OR ci.name LIKE ? OR c.name LIKE ? OR w.website_name LIKE ?)";
-            const s = `%${String(params.search).trim()}%`;
-            queryParams.push(s, s, s, s, s, s, s, s);
-        }
+        const where = {};
 
         if (params.status && params.status !== "all") {
-            query += " AND cf.status = ?";
-            queryParams.push(String(params.status).trim().toLowerCase());
+            where.status = String(params.status).trim().toLowerCase();
         }
-
         if (params.company_id && params.company_id !== "all") {
-            query += " AND cf.company_id = ?";
-            queryParams.push(Number(params.company_id));
+            where.company_id = Number(params.company_id);
         }
-
         if (params.website_id && params.website_id !== "all") {
-            query += " AND cf.website_id = ?";
-            queryParams.push(Number(params.website_id));
+            where.website_id = Number(params.website_id);
         }
-
         if (params.city_id && params.city_id !== "all") {
-            query += " AND cf.city_id = ?";
-            queryParams.push(Number(params.city_id));
+            where.city_id = Number(params.city_id);
         }
 
-        query += " ORDER BY cf.id DESC";
+        const [rows, cities, states, countries, companies, websites] = await Promise.all([
+            ContactForm.findAll({ where, order: [["id", "DESC"]], raw: true }),
+            City.findAll({ attributes: ["id", "name", "state_id"], raw: true }),
+            State.findAll({ attributes: ["id", "name", "country_id"], raw: true }),
+            Country.findAll({ attributes: ["id", "name"], raw: true }),
+            Company.findAll({ attributes: ["id", "name"], raw: true }),
+            Website.findAll({ attributes: ["id", "website_name"], raw: true })
+        ]);
 
-        const [allRows] = await sequelize.query(query, { replacements: queryParams });
+        const cityMap = new Map(cities.map((ci) => [Number(ci.id), ci]));
+        const stateMap = new Map(states.map((st) => [Number(st.id), st]));
+        const countryMap = new Map(countries.map((co) => [Number(co.id), co.name]));
+        const companyMap = new Map(companies.map((c) => [Number(c.id), c.name]));
+        const websiteMap = new Map(websites.map((w) => [Number(w.id), w.website_name]));
+
+        let allRows = rows.map((cf) => {
+            const ci = cf.city_id ? cityMap.get(Number(cf.city_id)) : null;
+            const st = ci?.state_id ? stateMap.get(Number(ci.state_id)) : null;
+            const coName = st?.country_id ? countryMap.get(Number(st.country_id)) || null : null;
+            return {
+                ...cf,
+                city_name: ci?.name || null,
+                state_name: st?.name || null,
+                country_name: coName,
+                company_name: cf.company_id ? companyMap.get(Number(cf.company_id)) || null : null,
+                website_name: cf.website_id ? websiteMap.get(Number(cf.website_id)) || null : null
+            };
+        });
+
+        if (params.search && String(params.search).trim()) {
+            const q = String(params.search).trim().toLowerCase();
+            allRows = allRows.filter(
+                (r) =>
+                    (r.name && r.name.toLowerCase().includes(q)) ||
+                    (r.email && r.email.toLowerCase().includes(q)) ||
+                    (r.mobile && String(r.mobile).toLowerCase().includes(q)) ||
+                    (r.whatsapp && String(r.whatsapp).toLowerCase().includes(q)) ||
+                    (r.description && r.description.toLowerCase().includes(q)) ||
+                    (r.city_name && r.city_name.toLowerCase().includes(q)) ||
+                    (r.company_name && r.company_name.toLowerCase().includes(q)) ||
+                    (r.website_name && r.website_name.toLowerCase().includes(q))
+            );
+        }
+
         const total = allRows.length;
 
         if (params.all === "true" || params.pagination === "false") {
@@ -240,35 +240,32 @@ router.get("/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid contact ID" });
         }
-        const [rows] = await sequelize.query(
-            `SELECT
-                cf.*,
-                ci.name AS city_name,
-                st.name AS state_name,
-                co.name AS country_name,
-                c.name AS company_name,
-                w.website_name AS website_name
-             FROM \`contact_form\` cf
-             LEFT JOIN \`city\` ci ON ci.id = cf.city_id
-             LEFT JOIN \`state\` st ON st.id = ci.state_id
-             LEFT JOIN \`country\` co ON co.id = st.country_id
-             LEFT JOIN \`company\` c ON c.id = cf.company_id
-             LEFT JOIN \`website\` w ON w.id = cf.website_id
-             WHERE cf.id = ?
-             LIMIT 1`,
-            { replacements: [id] }
-        );
-
-        if (!rows || rows.length === 0) {
+        const cf = await ContactForm.findByPk(id, { raw: true });
+        if (!cf) {
             return res.status(404).json({
                 success: false,
                 message: "Contact form record not found"
             });
         }
 
+        const [ci, co, ws] = await Promise.all([
+            cf.city_id ? City.findByPk(cf.city_id, { attributes: ["name", "state_id"], raw: true }) : null,
+            cf.company_id ? Company.findByPk(cf.company_id, { attributes: ["name"], raw: true }) : null,
+            cf.website_id ? Website.findByPk(cf.website_id, { attributes: ["website_name"], raw: true }) : null
+        ]);
+        const st = ci?.state_id ? await State.findByPk(ci.state_id, { attributes: ["name", "country_id"], raw: true }) : null;
+        const country = st?.country_id ? await Country.findByPk(st.country_id, { attributes: ["name"], raw: true }) : null;
+
         return res.json({
             success: true,
-            data: rows[0]
+            data: {
+                ...cf,
+                city_name: ci?.name || null,
+                state_name: st?.name || null,
+                country_name: country?.name || null,
+                company_name: co?.name || null,
+                website_name: ws?.website_name || null
+            }
         });
     } catch (error) {
         console.error("Get contact form error:", error.message);
