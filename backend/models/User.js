@@ -13,7 +13,6 @@ const User = sequelize.define(
         createdDateTime: { type: DataTypes.DATE, allowNull: true },
         updatedDateTime: { type: DataTypes.DATE, allowNull: true },
         status: { type: DataTypes.ENUM("active", "inactive"), allowNull: false, defaultValue: "active" },
-        allowed_pages: { type: DataTypes.TEXT, allowNull: true },
         description: { type: DataTypes.TEXT, allowNull: true },
         userName: { type: DataTypes.STRING(100), allowNull: true },
         branchId: { type: DataTypes.BIGINT, allowNull: true }

@@ -50,7 +50,7 @@ router.post("/login", async (req, res) => {
         // Step 3: Find user by email using Sequelize findOne()
         const user = await User.findOne({
             where: { email: cleanEmail },
-            attributes: ["id", "name", "email", "password", "role", "status", "allowed_pages"],
+            attributes: ["id", "name", "email", "password", "role", "status"],
             raw: true
         });
 
@@ -114,14 +114,6 @@ router.post("/login", async (req, res) => {
             }
         );
 
-        let parsedAllowedPages = null;
-        if (user.allowed_pages) {
-            try {
-                const p = JSON.parse(user.allowed_pages);
-                if (Array.isArray(p)) parsedAllowedPages = p;
-            } catch {}
-        }
-
         // Step 9: Return success response with token and sanitized user details
         return res.status(200).json({
             message: "Login successful",
@@ -130,8 +122,7 @@ router.post("/login", async (req, res) => {
                 id: user.id,
                 name: user.name,
                 email: user.email,
-                role: user.role,
-                allowed_pages: parsedAllowedPages
+                role: user.role
             }
         });
 
@@ -326,7 +317,7 @@ router.get("/profile", authMiddleware, async (req, res) => {
 
         // Step 1: Query user record by primary key using Sequelize findByPk()
         const user = await User.findByPk(userId, {
-            attributes: ["id", "name", "email", "role", "status", "allowed_pages", "mobile", "createdDateTime", "updatedDateTime"],
+            attributes: ["id", "name", "email", "role", "status", "mobile", "createdDateTime", "updatedDateTime"],
             raw: true
         });
 
@@ -336,15 +327,6 @@ router.get("/profile", authMiddleware, async (req, res) => {
                 success: false,
                 message: "User not found"
             });
-        }
-
-        if (user.allowed_pages && typeof user.allowed_pages === "string") {
-            try {
-                const p = JSON.parse(user.allowed_pages);
-                user.allowed_pages = Array.isArray(p) ? p : null;
-            } catch {
-                user.allowed_pages = null;
-            }
         }
 
         // Step 3: Return active profile payload

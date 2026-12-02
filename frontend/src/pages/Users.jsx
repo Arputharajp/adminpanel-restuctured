@@ -48,125 +48,6 @@ const SUPPORTS_TEXT_SECURITY =
   typeof CSS.supports === "function" &&
   CSS.supports("-webkit-text-security", "disc");
 
-const SHARED_ACCESS_PAGES = [
-  { key: "dashboard", label: "Dashboard" },
-  { key: "products", label: "Products" },
-  { key: "categories", label: "Categories" },
-  { key: "product-gallery", label: "Product Gallery" },
-  { key: "inventory", label: "Inventory" },
-  { key: "customers", label: "Customers" },
-  { key: "payments", label: "Payments" },
-  { key: "vouchers", label: "Vouchers" },
-  { key: "documents", label: "Documents" },
-  { key: "reports", label: "Voucher Reports" },
-  { key: "financial-year-report", label: "FY Report" },
-  { key: "notifications", label: "Notifications" },
-  { key: "geo-map", label: "Geo Map" },
-  { key: "jobs", label: "Jobs" },
-  { key: "candidates", label: "Candidates" },
-  { key: "contact-forms", label: "Contact Forms" },
-  { key: "investors", label: "Investors" },
-];
-
-const ALL_SHARED_PAGE_KEYS = SHARED_ACCESS_PAGES.map((p) => p.key);
-
-const ADMIN_ONLY_PAGES = [
-  "Websites",
-  "Users",
-  "Financial Years",
-  "Companies",
-  "Voucher Heads",
-];
-
-function RolePageAccessPreview({ role, status, allowedPages = ALL_SHARED_PAGE_KEYS, onTogglePage, onSelectAll, onClearAll }) {
-  const isAdminRole = String(role || "").toLowerCase() === "admin";
-  const isInactive = String(status || "").toLowerCase() !== "active";
-  const selectedSet = new Set(Array.isArray(allowedPages) ? allowedPages : ALL_SHARED_PAGE_KEYS);
-
-  return (
-    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-700/80 dark:bg-slate-800/40">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-          Accessible Pages ({isAdminRole ? "Admin — Full Access" : `Accountant — ${selectedSet.size}/${SHARED_ACCESS_PAGES.length} Selected`})
-        </span>
-        <div className="flex items-center gap-2">
-          {!isAdminRole && typeof onSelectAll === "function" && (
-            <>
-              <button
-                type="button"
-                onClick={onSelectAll}
-                className="text-[11px] font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
-              >
-                Select All
-              </button>
-              <span className="text-slate-300 dark:text-slate-600">|</span>
-              <button
-                type="button"
-                onClick={onClearAll}
-                className="text-[11px] font-semibold text-slate-500 hover:underline dark:text-slate-400"
-              >
-                Clear
-              </button>
-            </>
-          )}
-          {isInactive && (
-            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-              Account Blocked (Login Disabled)
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5">
-        {SHARED_ACCESS_PAGES.map((page) => {
-          const checked = isAdminRole || selectedSet.has(page.key);
-          if (isAdminRole || typeof onTogglePage !== "function") {
-            return (
-              <span
-                key={page.key}
-                className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 border border-emerald-200/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50"
-              >
-                {page.label}
-              </span>
-            );
-          }
-          return (
-            <label
-              key={page.key}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium border cursor-pointer select-none transition ${
-                checked
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700"
-                  : "bg-white text-slate-500 border-slate-200 hover:border-slate-300 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => onTogglePage(page.key)}
-                className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-              />
-              <span>{page.label}</span>
-            </label>
-          );
-        })}
-        {ADMIN_ONLY_PAGES.map((page) => (
-          <span
-            key={page}
-            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium border ${
-              isAdminRole
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50"
-                : "bg-slate-100 text-slate-400 border-slate-200 line-through dark:bg-slate-800 dark:text-slate-500 dark:border-slate-700"
-            }`}
-            title={isAdminRole ? "Accessible" : "Admin-only"}
-          >
-            {page}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function Users() {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(() => authService.getCurrentUser() || {});
@@ -318,7 +199,6 @@ export default function Users() {
         password: "",
         role: "Accountant",
         status: "active",
-        allowed_pages: [...ALL_SHARED_PAGE_KEYS],
       });
       setModalError("");
       setShowPassword(false);
@@ -365,27 +245,6 @@ export default function Users() {
     )
   );
 
-  const parseAllowedPages = (raw) => {
-    if (Array.isArray(raw)) return raw;
-    if (typeof raw === "string" && raw.trim()) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      } catch {}
-    }
-    return [...ALL_SHARED_PAGE_KEYS];
-  };
-
-  const handleToggleAllowedPage = (pageKey) => {
-    setFormData((prev) => {
-      const current = Array.isArray(prev.allowed_pages) ? prev.allowed_pages : [...ALL_SHARED_PAGE_KEYS];
-      const next = current.includes(pageKey)
-        ? current.filter((k) => k !== pageKey)
-        : [...current, pageKey];
-      return { ...prev, allowed_pages: next };
-    });
-  };
-
   const handleOpenEdit = (user) => {
     navigate(`/users/edit/${user.id}`, { state: { user } });
   };
@@ -410,12 +269,6 @@ export default function Users() {
       ...formData,
       role: effectiveRole,
       status: isEditingSelf ? (selectedUser.status || "active") : formData.status,
-      allowed_pages:
-        String(effectiveRole).toLowerCase() === "admin"
-          ? null
-          : Array.isArray(formData.allowed_pages)
-            ? formData.allowed_pages
-            : [...ALL_SHARED_PAGE_KEYS],
     };
 
     setModalLoading(true);
@@ -1047,15 +900,6 @@ export default function Users() {
                 </div>
               </div>
 
-              <RolePageAccessPreview
-                role={formData.role}
-                status={formData.status}
-                allowedPages={formData.allowed_pages}
-                onTogglePage={handleToggleAllowedPage}
-                onSelectAll={() => setFormData((prev) => ({ ...prev, allowed_pages: [...ALL_SHARED_PAGE_KEYS] }))}
-                onClearAll={() => setFormData((prev) => ({ ...prev, allowed_pages: [] }))}
-              />
-
               <div className="mt-6 flex justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
@@ -1210,15 +1054,6 @@ export default function Users() {
                   </select>
                 </div>
               </div>
-
-              <RolePageAccessPreview
-                role={formData.role}
-                status={formData.status}
-                allowedPages={formData.allowed_pages}
-                onTogglePage={handleToggleAllowedPage}
-                onSelectAll={() => setFormData((prev) => ({ ...prev, allowed_pages: [...ALL_SHARED_PAGE_KEYS] }))}
-                onClearAll={() => setFormData((prev) => ({ ...prev, allowed_pages: [] }))}
-              />
 
               <div className="mt-6 flex justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
