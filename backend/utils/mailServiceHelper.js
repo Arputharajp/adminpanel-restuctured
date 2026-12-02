@@ -7,6 +7,7 @@
  * ============================================================================
  */
 
+const axios = require("axios");
 const configService = require("./configHelper");
 const { notifyAdmins } = require("./notificationHelper");
 const logger = require("./logger");
@@ -26,19 +27,17 @@ async function sendEnquiryEmail(payload) {
         headers["x-mail-secret"] = process.env.MAIL_INTERNAL_SECRET;
     }
 
-    const response = await fetch(`${serviceUrl}/mail/send-enquiry`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(60000),
-    });
-
-    if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.message || `Mail microservice error: HTTP ${response.status}`);
+    try {
+        const response = await axios.post(`${serviceUrl}/mail/send-enquiry`, payload, {
+            headers,
+            timeout: 60000,
+        });
+        return response.data;
+    } catch (err) {
+        const status = err.response?.status;
+        const msg = err.response?.data?.message || err.message;
+        throw new Error(status ? `Mail microservice error (HTTP ${status}): ${msg}` : msg);
     }
-
-    return response.json();
 }
 
 function triggerEnquiryEmailAsync(payload, notificationMeta = {}) {

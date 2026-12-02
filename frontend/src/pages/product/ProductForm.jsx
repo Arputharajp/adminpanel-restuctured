@@ -17,6 +17,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import axios from "axios";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import {
     ArrowLeft,
@@ -130,8 +131,9 @@ function ImageDropZone({
             event.dataTransfer.getData("text/plain");
 
         if (uri && /^https?:\/\//i.test(uri.trim())) {
-            fetch(uri.trim())
-                .then((r) => r.blob())
+            axios
+                .get(uri.trim(), { responseType: "blob" })
+                .then((r) => r.data)
                 .then((blob) => {
                     const clean = uri.trim().split("?")[0].split("#")[0];
                     const name = clean.split("/").filter(Boolean).pop() || "dragged-image.jpg";
@@ -1058,8 +1060,9 @@ export default function ProductForm() {
                                             }
                                             const uri = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("URL") || e.dataTransfer.getData("text/plain");
                                             if (uri && /^https?:\/\//i.test(uri.trim())) {
-                                                fetch(uri.trim())
-                                                    .then((r) => r.blob())
+                                                axios
+                                                    .get(uri.trim(), { responseType: "blob" })
+                                                    .then((r) => r.data)
                                                     .then((blob) => {
                                                         const clean = uri.trim().split("?")[0].split("#")[0];
                                                         const name = clean.split("/").filter(Boolean).pop() || "dragged-image.jpg";

@@ -5,6 +5,7 @@
  */
 
 const crypto = require("crypto");
+const axios = require("axios");
 const configService = require("./configHelper");
 
 function getR2ServiceUrl() {
@@ -30,19 +31,19 @@ async function uploadToR2(file, location = "Product", customFileName = null, sho
   const headers = {};
   if (process.env.R2_INTERNAL_SECRET) headers["x-r2-secret"] = process.env.R2_INTERNAL_SECRET;
 
-  const response = await fetch(`${serviceUrl}/r2/upload`, {
-    method: "POST",
-    headers,
-    body: formData,
-    signal: AbortSignal.timeout(190000)
-  });
-
-  if (!response.ok) {
-    const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.message || `R2 microservice error: HTTP ${response.status}`);
+  try {
+    const response = await axios.post(`${serviceUrl}/r2/upload`, formData, {
+      headers,
+      timeout: 190000,
+      maxBodyLength: Infinity,
+      maxContentLength: Infinity,
+    });
+    return response.data;
+  } catch (err) {
+    const status = err.response?.status;
+    const msg = err.response?.data?.message || err.message;
+    throw new Error(status ? (err.response?.data?.message || `R2 microservice error: HTTP ${status}`) : msg);
   }
-
-  return response.json();
 }
 
 async function uploadDirectBufferToR2(buffer, location = "Product", customFileName = null, mimetype = "image/png", shouldCompress = true) {
@@ -52,25 +53,29 @@ async function uploadDirectBufferToR2(buffer, location = "Product", customFileNa
   const headers = { "Content-Type": "application/json" };
   if (process.env.R2_INTERNAL_SECRET) headers["x-r2-secret"] = process.env.R2_INTERNAL_SECRET;
 
-  const response = await fetch(`${serviceUrl}/r2/upload-buffer`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      buffer: base64Data,
-      location,
-      fileName: customFileName,
-      mimetype,
-      compress: shouldCompress
-    }),
-    signal: AbortSignal.timeout(190000)
-  });
-
-  if (!response.ok) {
-    const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.message || `R2 microservice error: HTTP ${response.status}`);
+  try {
+    const response = await axios.post(
+      `${serviceUrl}/r2/upload-buffer`,
+      {
+        buffer: base64Data,
+        location,
+        fileName: customFileName,
+        mimetype,
+        compress: shouldCompress,
+      },
+      {
+        headers,
+        timeout: 190000,
+        maxBodyLength: Infinity,
+        maxContentLength: Infinity,
+      }
+    );
+    return response.data;
+  } catch (err) {
+    const status = err.response?.status;
+    const msg = err.response?.data?.message || err.message;
+    throw new Error(status ? (err.response?.data?.message || `R2 microservice error: HTTP ${status}`) : msg);
   }
-
-  return response.json();
 }
 
 async function getDocumentStream(key) {
@@ -80,45 +85,44 @@ async function getDocumentStream(key) {
     throw new Error("Invalid document key provided.");
   }
 
-  const response = await fetch(`${serviceUrl}/r2/stream?key=${encodeURIComponent(cleanKey)}`, {
-    method: "GET",
-    signal: AbortSignal.timeout(30000)
-  });
+  try {
+    const response = await axios.get(`${serviceUrl}/r2/stream`, {
+      params: { key: cleanKey },
+      responseType: "stream",
+      timeout: 30000,
+    });
 
-  if (response.status === 404) {
-    const err = new Error("Document not found in private bucket.");
-    err.name = "NoSuchKey";
-    throw err;
+    return {
+      stream: response.data,
+      contentType: response.headers["content-type"] || "application/pdf",
+      contentLength: response.headers["content-length"] ? Number(response.headers["content-length"]) : null,
+      lastModified: response.headers["last-modified"] ? new Date(response.headers["last-modified"]) : null,
+    };
+  } catch (err) {
+    const status = err.response?.status;
+    if (status === 404) {
+      const notFoundErr = new Error("Document not found in private bucket.");
+      notFoundErr.name = "NoSuchKey";
+      throw notFoundErr;
+    }
+    throw new Error(status ? `R2 microservice stream error: HTTP ${status}` : err.message);
   }
-
-  if (!response.ok) {
-    const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.message || `R2 microservice stream error: HTTP ${response.status}`);
-  }
-
-  return {
-    stream: response.body,
-    contentType: response.headers.get("content-type") || "application/pdf",
-    contentLength: response.headers.get("content-length") ? Number(response.headers.get("content-length")) : null,
-    lastModified: response.headers.get("last-modified") ? new Date(response.headers.get("last-modified")) : null
-  };
 }
 
 async function deleteFromR2(fileUrlOrKey, location = "Product") {
   const serviceUrl = getR2ServiceUrl();
-  const response = await fetch(`${serviceUrl}/r2/delete`, {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key: fileUrlOrKey, location }),
-    signal: AbortSignal.timeout(10000)
-  });
-
-  if (!response.ok) {
-    const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.message || `R2 microservice delete error: HTTP ${response.status}`);
+  try {
+    const response = await axios.delete(`${serviceUrl}/r2/delete`, {
+      headers: { "Content-Type": "application/json" },
+      data: { key: fileUrlOrKey, location },
+      timeout: 10000,
+    });
+    return response.data;
+  } catch (err) {
+    const status = err.response?.status;
+    const msg = err.response?.data?.message || err.message;
+    throw new Error(status ? (err.response?.data?.message || `R2 microservice delete error: HTTP ${status}`) : msg);
   }
-
-  return response.json();
 }
 
 function extractDocKey(rawInput) {
@@ -254,20 +258,21 @@ async function uploadResumeToR2(file, customFileName = null) {
     secretAccessKey,
   });
 
-  const response = await fetch(`https://${host}${path}`, {
-    method: "PUT",
-    headers: {
-      ...authHeaders,
-      "Content-Type": contentType,
-      "Content-Length": String(file.buffer.length),
-    },
-    body: file.buffer,
-    signal: AbortSignal.timeout(60000),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    throw new Error(`R2 resume upload failed (HTTP ${response.status}): ${errText || response.statusText}`);
+  try {
+    await axios.put(`https://${host}${path}`, file.buffer, {
+      headers: {
+        ...authHeaders,
+        "Content-Type": contentType,
+        "Content-Length": String(file.buffer.length),
+      },
+      timeout: 60000,
+      maxBodyLength: Infinity,
+      maxContentLength: Infinity,
+    });
+  } catch (err) {
+    const status = err.response?.status;
+    const errText = typeof err.response?.data === "string" ? err.response.data : err.message;
+    throw new Error(status ? `R2 resume upload failed (HTTP ${status}): ${errText}` : err.message);
   }
 
   const cleanPublic = publicUrl ? publicUrl.replace(/\/$/, "") : "";
@@ -307,28 +312,28 @@ async function getResumeStreamFromR2(rawKey) {
     secretAccessKey,
   });
 
-  const response = await fetch(`https://${host}${path}`, {
-    method: "GET",
-    headers: authHeaders,
-    signal: AbortSignal.timeout(30000),
-  });
+  try {
+    const response = await axios.get(`https://${host}${path}`, {
+      headers: authHeaders,
+      responseType: "stream",
+      timeout: 30000,
+    });
 
-  if (response.status === 404) {
-    const err = new Error("Resume not found in R2 bucket.");
-    err.statusCode = 404;
-    throw err;
+    return {
+      stream: response.data,
+      contentType: response.headers["content-type"] || "application/pdf",
+      contentLength: response.headers["content-length"] ? Number(response.headers["content-length"]) : null,
+      fileName: cleanKey.split("/").pop() || "resume.pdf",
+    };
+  } catch (err) {
+    const status = err.response?.status;
+    if (status === 404) {
+      const notFoundErr = new Error("Resume not found in R2 bucket.");
+      notFoundErr.statusCode = 404;
+      throw notFoundErr;
+    }
+    throw new Error(status ? `R2 resume stream failed: HTTP ${status}` : err.message);
   }
-
-  if (!response.ok) {
-    throw new Error(`R2 resume stream failed: HTTP ${response.status}`);
-  }
-
-  return {
-    stream: response.body,
-    contentType: response.headers.get("content-type") || "application/pdf",
-    contentLength: response.headers.get("content-length") ? Number(response.headers.get("content-length")) : null,
-    fileName: cleanKey.split("/").pop() || "resume.pdf",
-  };
 }
 
 uploadToR2.uploadToR2 = uploadToR2;

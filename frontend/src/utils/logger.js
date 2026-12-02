@@ -1,21 +1,25 @@
+import axios from "axios";
 import config from "../config";
 
 function sendToBackend(level, message, meta = {}) {
   try {
     const url = `${config.apiUrl}logs/client`;
-    fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        level,
-        message: String(message || ""),
-        meta: {
-          ...meta,
-          path: typeof window !== "undefined" ? window.location.pathname : "",
+    axios
+      .post(
+        url,
+        {
+          level,
+          message: String(message || ""),
+          meta: {
+            ...meta,
+            path: typeof window !== "undefined" ? window.location.pathname : "",
+          },
         },
-      }),
-      keepalive: true,
-    }).catch(() => {});
+        {
+          headers: { "Content-Type": "application/json" },
+        }
+      )
+      .catch(() => {});
   } catch {
     // ignore logging network failures
   }

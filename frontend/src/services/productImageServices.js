@@ -33,8 +33,8 @@ async function asFile(image, fallbackName = "upload.png") {
   if (typeof value !== "string") throw new Error("Selected file/image is invalid.");
   if (value.startsWith("data:")) return dataUrlToFile(value, uploadedName);
   if (value.startsWith("blob:")) {
-    const response = await fetch(value);
-    const blob = await response.blob();
+    const response = await axios.get(value, { responseType: "blob" });
+    const blob = response.data;
     return new File([blob], uploadedName, { type: blob.type || "image/png" });
   }
   if (/^https?:\/\//i.test(value)) return null;

@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
+import axios from "axios";
 import { Paperclip, FileText, Send, X, Loader2, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
 import { API_BASE_URL } from "../../services/api";
 
@@ -132,24 +133,17 @@ const handleSubmit = async (e) => {
             data.append("attachments", file);
         });
 
-        const response = await fetch(
-            `${API_URL}/email/send`,
-            {
-                method: "POST",
-                headers: {
-                    ...(token
-                        ? { Authorization: `Bearer ${token}` }
-                        : {}),
-                },
-                body: data,
-            }
-        );
+        const response = await axios.post(`${API_URL}/email/send`, data, {
+            headers: {
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+        });
 
-        const result = await response.json();
+        const result = response.data;
 
-        if (!response.ok || !result.success) {
+        if (!result?.success) {
             throw new Error(
-                result.message || "Failed to send email."
+                result?.message || "Failed to send email."
             );
         }
 
@@ -167,7 +161,7 @@ const handleSubmit = async (e) => {
             onClose?.();
         }, 1500);
     } catch (err) {
-        setError(err.message || "Unable to send email.");
+        setError(err.response?.data?.message || err.message || "Unable to send email.");
     } finally {
         setLoading(false);
     }

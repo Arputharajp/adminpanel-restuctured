@@ -4,6 +4,7 @@ const express = require("express");
 const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
+const axios = require("axios");
 
 const sequelize = require("./config/database");
 require("./models/index");
@@ -144,13 +145,12 @@ app.use("/api/investors", investorRoutes);
 app.get("/api/storage/status", authMiddleware, async (req, res) => {
     const serviceUrl = (configService.get("R2_SERVICE_URL") || process.env.R2_SERVICE_URL || "http://127.0.0.1:5005").replace(/\/$/, "");
     try {
-        const response = await fetch(`${serviceUrl}/health`, { signal: AbortSignal.timeout(3000) });
-        if (response.ok) {
-            const data = await response.json();
-            return res.json({ success: true, mode: "http_microservice", data });
-        }
-        return res.status(502).json({ success: false, mode: "http_microservice", status: response.status });
+        const response = await axios.get(`${serviceUrl}/health`, { timeout: 3000 });
+        return res.json({ success: true, mode: "http_microservice", data: response.data });
     } catch (err) {
+        if (err.response) {
+            return res.status(502).json({ success: false, mode: "http_microservice", status: err.response.status });
+        }
         return res.json({
             success: true,
             mode: "direct_engine_fallback",
@@ -162,13 +162,12 @@ app.get("/api/storage/status", authMiddleware, async (req, res) => {
 app.get("/api/mail/status", authMiddleware, async (req, res) => {
     const serviceUrl = (configService.get("MAIL_SERVICE_URL") || process.env.MAIL_SERVICE_URL || "http://127.0.0.1:5006").replace(/\/$/, "");
     try {
-        const response = await fetch(`${serviceUrl}/health`, { signal: AbortSignal.timeout(3000) });
-        if (response.ok) {
-            const data = await response.json();
-            return res.json({ success: true, mode: "http_microservice", data });
-        }
-        return res.status(502).json({ success: false, mode: "http_microservice", status: response.status });
+        const response = await axios.get(`${serviceUrl}/health`, { timeout: 3000 });
+        return res.json({ success: true, mode: "http_microservice", data: response.data });
     } catch (err) {
+        if (err.response) {
+            return res.status(502).json({ success: false, mode: "http_microservice", status: err.response.status });
+        }
         return res.status(503).json({
             success: false,
             mode: "http_microservice",

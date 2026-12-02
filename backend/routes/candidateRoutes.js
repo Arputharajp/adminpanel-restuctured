@@ -170,7 +170,11 @@ router.get("/resume/view", async (req, res) => {
         if (contentLength) res.setHeader("Content-Length", String(contentLength));
         res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(fileName)}"`);
         res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
-        Readable.fromWeb(stream).pipe(res);
+        if (typeof stream.pipe === "function") {
+            stream.pipe(res);
+        } else {
+            Readable.fromWeb(stream).pipe(res);
+        }
     } catch (error) {
         console.error("Stream candidate resume error:", error.message);
         return res.status(error.statusCode || 500).json({
