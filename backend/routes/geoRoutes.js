@@ -14,7 +14,9 @@
 
 const express = require("express");
 const sequelize = require("../config/database");
-const { Country, State, City } = require("../models/index");
+const Country = require("../models/Country");
+const State = require("../models/State");
+const City = require("../models/City");
 const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();

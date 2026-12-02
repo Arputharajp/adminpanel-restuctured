@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CENTRALIZED APPLICATION LOGGER (backend/utils/logger.js)
+ * CENTRALIZED APPLICATION LOGGER (backend/middleware/services/logger/logger.js)
  * ============================================================================
  * Writes IST-formatted logs to:
  *   - backend/logs/combined.log
@@ -14,7 +14,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const LOG_DIR = path.resolve(__dirname, "../logs");
+const LOG_DIR = path.resolve(__dirname, "../../../logs");
 const LOG_FILES = {
     combined: path.join(LOG_DIR, "combined.log"),
     error: path.join(LOG_DIR, "error.log"),

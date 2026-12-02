@@ -7,39 +7,10 @@ const path = require("path");
 const axios = require("axios");
 
 const sequelize = require("./config/database");
-require("./models/index");
 const configService = require("./utils/configHelper");
 const authMiddleware = require("./middleware/authMiddleware");
-const logger = require("./utils/logger");
-const requestLogger = require("./middleware/requestLogger");
-
-// ======================================
-// IMPORT ROUTES
-// ======================================
-
-const authRoutes = require("./routes/authRoutes");
-const userRoutes = require("./routes/userRoutes");
-const financeYearRoutes = require("./routes/financeYearRoutes");
-const voucherHeadRoutes = require("./routes/voucherHeadRoutes");
-const voucherRoutes = require("./routes/voucherRoutes");
-const companyRoutes = require("./routes/companyRoutes");
-const categoryRoutes = require("./routes/categoryRoutes");
-const itemRoutes = require("./routes/itemRoutes");
-const documentRoutes = require("./routes/documentRoutes");
-const uploadRoutes = require("./routes/uploadRoutes");
-const productImageRoutes = require("./routes/productImageRoutes");
-const docRoutes = require("./routes/docRoutes");
-const paymentRoutes = require("./routes/paymentRoutes");
-const emailRoutes = require("./routes/emailRoutes");
-const notificationRoutes = require("./routes/notificationRoutes");
-const configRoutes = require("./routes/configRoutes");
-const websiteRoutes = require("./routes/websiteRoutes");
-const geoRoutes = require("./routes/geoRoutes");
-const jobRoutes = require("./routes/jobRoutes");
-const companyJobRoutes = require("./routes/companyJobRoutes");
-const candidateRoutes = require("./routes/candidateRoutes");
-const contactFormRoutes = require("./routes/contactFormRoutes");
-const investorRoutes = require("./routes/investorRoutes");
+const logger = require("./middleware/services/logger/logger");
+const requestLogger = require("./middleware/services/logger/middleware");
 
 // ======================================
 // INIT EXPRESS
@@ -91,6 +62,34 @@ if (process.env.NODE_ENV === "production") {
 }
 
 // ======================================
+// IMPORT ROUTES
+// ======================================
+
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+const financeYearRoutes = require("./routes/financeYearRoutes");
+const voucherHeadRoutes = require("./routes/voucherHeadRoutes");
+const voucherRoutes = require("./routes/voucherRoutes");
+const companyRoutes = require("./routes/companyRoutes");
+const categoryRoutes = require("./routes/categoryRoutes");
+const itemRoutes = require("./routes/itemRoutes");
+const documentRoutes = require("./routes/documentRoutes");
+const uploadRoutes = require("./routes/uploadRoutes");
+const productImageRoutes = require("./routes/productImageRoutes");
+const docRoutes = require("./routes/docRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
+const emailRoutes = require("./routes/emailRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const configRoutes = require("./routes/configRoutes");
+const websiteRoutes = require("./routes/websiteRoutes");
+const geoRoutes = require("./routes/geoRoutes");
+const jobRoutes = require("./routes/jobRoutes");
+const companyJobRoutes = require("./routes/companyJobRoutes");
+const candidateRoutes = require("./routes/candidateRoutes");
+const contactFormRoutes = require("./routes/contactFormRoutes");
+const investorRoutes = require("./routes/investorRoutes");
+
+// ======================================
 // API ROUTES
 // ======================================
 
@@ -134,7 +133,6 @@ app.use("/api/geography", geoRoutes);
 app.use("/api/jobs", jobRoutes);
 app.use("/api/company-jobs", companyJobRoutes);
 app.use("/api/candidates", candidateRoutes);
-app.use("/api/contact-forms", contactFormRoutes);
 app.use("/api/contacts", contactFormRoutes);
 app.use("/api/investors", investorRoutes);
 
@@ -186,6 +184,21 @@ app.get("/api/current-ip", (req, res) => {
     res.json({ success: true, ip });
 });
 
+app.post("/api/logs/client", (req, res) => {
+    const { level = "error", message = "Client log", meta = {} } = req.body || {};
+    const fn = logger[level] || logger.error;
+    fn(`[Frontend] ${String(message).slice(0, 500)}`, meta);
+    res.json({ success: true });
+});
+
+app.get("/api/logs", authMiddleware, authMiddleware.adminOnly, (req, res) => {
+    const allowedTypes = ["combined", "error", "access", "database", "security"];
+    const type = allowedTypes.includes(req.query?.type) ? req.query.type : "combined";
+    const lines = Number(req.query?.lines || 200);
+    const data = logger.getRecentLogs({ type, lines });
+    res.json({ success: true, type, count: data.length, data });
+});
+
 const healthHandler = async (req, res) => {
     let dbStatus = "connected";
     try {
@@ -205,21 +218,6 @@ const healthHandler = async (req, res) => {
         port: Number(process.env.PORT) || 5000
     });
 };
-
-app.post("/api/logs/client", (req, res) => {
-    const { level = "error", message = "Client log", meta = {} } = req.body || {};
-    const fn = logger[level] || logger.error;
-    fn(`[Frontend] ${String(message).slice(0, 500)}`, meta);
-    res.json({ success: true });
-});
-
-app.get("/api/logs", authMiddleware, authMiddleware.adminOnly, (req, res) => {
-    const allowedTypes = ["combined", "error", "access", "database", "security"];
-    const type = allowedTypes.includes(req.query?.type) ? req.query.type : "combined";
-    const lines = Number(req.query?.lines || 200);
-    const data = logger.getRecentLogs({ type, lines });
-    res.json({ success: true, type, count: data.length, data });
-});
 
 app.get("/", healthHandler);
 app.get("/health", healthHandler);

@@ -8,7 +8,7 @@ const getAuthHeaders = () => {
 
 const GetContactForms = async (params = {}) => {
     try {
-        const response = await axios.get(config.apiUrl + "contact-forms", {
+        const response = await axios.get(config.apiUrl + "contacts", {
             params,
             headers: getAuthHeaders(),
         });
@@ -28,7 +28,7 @@ const GetContactForms = async (params = {}) => {
 
 const GetContactFormById = async (id) => {
     try {
-        const response = await axios.get(config.apiUrl + `contact-forms/${id}`, {
+        const response = await axios.get(config.apiUrl + `contacts/${id}`, {
             headers: getAuthHeaders(),
         });
         return {
@@ -47,7 +47,7 @@ const GetContactFormById = async (id) => {
 
 const CreateContactForm = async (data) => {
     try {
-        const response = await axios.post(config.apiUrl + "contact-forms", data, {
+        const response = await axios.post(config.apiUrl + "contacts", data, {
             headers: getAuthHeaders(),
         });
         return {
@@ -66,7 +66,7 @@ const CreateContactForm = async (data) => {
 
 const UpdateContactForm = async (id, data) => {
     try {
-        const response = await axios.put(config.apiUrl + `contact-forms/${id}`, data, {
+        const response = await axios.put(config.apiUrl + `contacts/${id}`, data, {
             headers: getAuthHeaders(),
         });
         return {
@@ -85,7 +85,7 @@ const UpdateContactForm = async (id, data) => {
 
 const DeleteContactForm = async (id) => {
     try {
-        const response = await axios.delete(config.apiUrl + `contact-forms/${id}`, {
+        const response = await axios.delete(config.apiUrl + `contacts/${id}`, {
             headers: getAuthHeaders(),
         });
         return {

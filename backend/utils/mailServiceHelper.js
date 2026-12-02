@@ -10,7 +10,7 @@
 const axios = require("axios");
 const configService = require("./configHelper");
 const { notifyAdmins } = require("./notificationHelper");
-const logger = require("./logger");
+const logger = require("../middleware/services/logger/logger");
 
 function getMailServiceUrl() {
     const url =

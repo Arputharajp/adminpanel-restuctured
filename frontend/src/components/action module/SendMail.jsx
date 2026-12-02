@@ -1,7 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { Paperclip, FileText, Send, X, Loader2, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Send, X, Loader2, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
 import { API_BASE_URL } from "../../services/api";
 
 const API_URL = API_BASE_URL;
@@ -43,7 +43,6 @@ const SendMail = ({
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
-    const [attachments, setAttachments] = useState([]);
 
 
     const handleChange = (e) => {
@@ -57,41 +56,6 @@ const SendMail = ({
         setError("");
         setSuccess("");
     };
-
-    const handleAttachmentChange = (e) => {
-    const files = Array.from(e.target.files || []);
-
-    const MAX_FILES = 5;
-    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB each
-    const MAX_TOTAL_SIZE = 20 * 1024 * 1024; // 20 MB total
-
-    if (files.length > MAX_FILES) {
-        setError("You can upload a maximum of 5 files.");
-        e.target.value = "";
-        return;
-    }
-
-    if (files.some((file) => file.size > MAX_FILE_SIZE)) {
-        setError("Each attachment must be 10 MB or smaller.");
-        e.target.value = "";
-        return;
-    }
-
-    const totalSize = files.reduce(
-        (total, file) => total + file.size,
-        0
-    );
-
-    if (totalSize > MAX_TOTAL_SIZE) {
-        setError("Total attachment size cannot exceed 20 MB.");
-        e.target.value = "";
-        return;
-    }
-
-    setAttachments(files);
-    setError("");
-    setSuccess("");
-};
 
 
 const handleSubmit = async (e) => {
@@ -120,21 +84,18 @@ const handleSubmit = async (e) => {
 
         const token = sessionStorage.getItem("token") || localStorage.getItem("token");
 
-        const data = new FormData();
+        const payload = {
+            to: formData.to.trim(),
+            cc: formData.cc.trim(),
+            subject: formData.subject.trim(),
+            message: formData.message,
+            moduleName,
+            enquiryId: String(enquiryId),
+        };
 
-        data.append("to", formData.to.trim());
-        data.append("cc", formData.cc.trim());
-        data.append("subject", formData.subject.trim());
-        data.append("message", formData.message);
-        data.append("moduleName", moduleName);
-        data.append("enquiryId", String(enquiryId));
-
-        attachments.forEach((file) => {
-            data.append("attachments", file);
-        });
-
-        const response = await axios.post(`${API_URL}/email/send`, data, {
+        const response = await axios.post(`${API_URL}/email/send`, payload, {
             headers: {
+                "Content-Type": "application/json",
                 ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
         });
@@ -147,15 +108,7 @@ const handleSubmit = async (e) => {
             );
         }
 
-        setSuccess(
-            `Email sent successfully! ${
-                result.attachmentCount
-                    ? `${result.attachmentCount} attachment(s) sent.`
-                    : "No attachments."
-            }`
-        );
-
-        setAttachments([]);
+        setSuccess("Email sent successfully!");
 
         closeTimerRef.current = setTimeout(() => {
             onClose?.();
@@ -282,67 +235,6 @@ const handleSubmit = async (e) => {
                                 required
                                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-100"
                             />
-                        </div>
-
-                        {/* Attachments */}
-                        <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                                Attachments
-                            </label>
-
-                            <label
-                                htmlFor="send-mail-attachments"
-                                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-emerald-50/50 text-slate-700 hover:text-emerald-700 text-xs font-medium cursor-pointer transition dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300 dark:hover:border-emerald-500"
-                            >
-                                <Paperclip size={15} />
-                                <span>Upload Files</span>
-                            </label>
-
-                            <input
-                                id="send-mail-attachments"
-                                type="file"
-                                multiple
-                                hidden
-                                onChange={handleAttachmentChange}
-                                disabled={loading}
-                            />
-
-                            <span className="ml-3 text-[11px] text-slate-400">
-                                Maximum 5 files, 10 MB per file.
-                            </span>
-
-                            {attachments.length > 0 && (
-                                <div className="mt-3 space-y-1.5">
-                                    {attachments.map((file, index) => (
-                                        <div
-                                            className="flex items-center justify-between px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-200"
-                                            key={`${file.name}-${index}`}
-                                        >
-                                            <div className="flex items-center gap-2 truncate">
-                                                <FileText size={14} className="text-emerald-600 shrink-0" />
-                                                <span className="truncate">
-                                                    {file.name} ({(file.size / 1024).toFixed(1)} KB)
-                                                </span>
-                                            </div>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setAttachments((prev) =>
-                                                        prev.filter((_, i) => i !== index)
-                                                    );
-                                                    setError("");
-                                                }}
-                                                disabled={loading}
-                                                aria-label={`Remove ${file.name}`}
-                                                className="text-slate-400 hover:text-rose-600 transition"
-                                            >
-                                                <X size={14} />
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
                         </div>
 
                         {error && (

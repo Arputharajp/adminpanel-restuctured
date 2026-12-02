@@ -11,7 +11,7 @@ const Investor = require("../models/Investor");
 const { toNullableInt, resolveWebsiteId, resolveCityId } = require("../utils/websiteResolver");
 const { triggerEnquiryEmailAsync } = require("../utils/mailServiceHelper");
 const { notifyAdmins } = require("../utils/notificationHelper");
-const logger = require("../utils/logger");
+const logger = require("../middleware/services/logger/logger");
 
 const router = express.Router();
 

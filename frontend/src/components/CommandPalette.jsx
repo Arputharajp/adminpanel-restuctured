@@ -434,7 +434,7 @@ export default function CommandPalette({ onClose, initialQuery = '' }) {
 
         // 6. Fetch Contact Forms & Investors
         try {
-          const cfRes = await api.get('/contact-forms?all=true');
+          const cfRes = await api.get('/contacts?all=true');
           const contacts = cfRes.data?.data || [];
           if (Array.isArray(contacts)) {
             contacts.forEach((cf) => {

@@ -465,7 +465,6 @@ export default function ProductList({ defaultTab = "items" }) {
                                 columns={exportColumns}
                                 fileName={`herbs-green-${activeTab}-${new Date().toISOString().slice(0, 10)}`}
                                 type={activeTab === "categories" ? "Categories" : "Products"}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:text-gray-900 transition shadow-sm"
                             />
 
                             {activeTab === "items" ? (

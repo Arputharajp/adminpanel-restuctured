@@ -1,13 +1,13 @@
 /**
  * ============================================================================
- * HTTP REQUEST LOGGER MIDDLEWARE (backend/middleware/requestLogger.js)
+ * HTTP REQUEST LOGGER MIDDLEWARE (backend/middleware/services/logger/middleware.js)
  * ============================================================================
  * Logs every incoming HTTP request to access.log & combined.log,
  * routes 401/403 responses to security.log, and 5xx responses to error.log.
  * ============================================================================
  */
 
-const logger = require("../utils/logger");
+const logger = require("./logger");
 
 function requestLogger(req, res, next) {
     const start = Date.now();

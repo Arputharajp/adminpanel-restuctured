@@ -1,6 +1,6 @@
 const { Sequelize } = require("sequelize");
 require("dotenv").config();
-const logger = require("../utils/logger");
+const logger = require("../middleware/services/logger/logger");
 
 const sequelize = new Sequelize(
     process.env.DB_NAME,

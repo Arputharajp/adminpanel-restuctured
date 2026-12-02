@@ -6,7 +6,6 @@
  * Centralized Multer file upload middlewares with built-in error handling:
  *   - r2UploadMiddleware: Unified Cloudflare R2 uploads (images, videos, PDFs up to 50MB)
  *   - companyLogoUpload: Company logo single image upload up to 5MB
- *   - emailAttachmentUpload: Email attachments buffer upload (up to 5 files, 10MB each)
  * ============================================================================
  */
 
@@ -78,35 +77,7 @@ const companyLogoUpload = (req, res, next) => {
 };
 
 // ----------------------------------------------------------------------------
-// 3. EMAIL ATTACHMENT UPLOAD MIDDLEWARE (Up to 5 files, 10MB each on 'attachments')
-// ----------------------------------------------------------------------------
-const emailMulter = multer({
-    storage,
-    limits: {
-        files: 5,
-        fileSize: 10 * 1024 * 1024,
-    }
-});
-
-const emailAttachmentUpload = (req, res, next) => {
-    emailMulter.array("attachments")(req, res, (err) => {
-        if (err instanceof multer.MulterError) {
-            if (err.code === "LIMIT_FILE_SIZE") {
-                return res.status(400).json({ success: false, message: "Attachment exceeds the 10 MB size limit." });
-            }
-            if (err.code === "LIMIT_FILE_COUNT") {
-                return res.status(400).json({ success: false, message: "Maximum 5 attachments allowed per email." });
-            }
-            return res.status(400).json({ success: false, message: err.message });
-        } else if (err) {
-            return res.status(400).json({ success: false, message: err.message || "Invalid attachment." });
-        }
-        next();
-    });
-};
-
-// ----------------------------------------------------------------------------
-// 4. CANDIDATE RESUME UPLOAD MIDDLEWARE (PDF, DOC, DOCX, Images up to 15MB)
+// 3. CANDIDATE RESUME UPLOAD MIDDLEWARE (PDF, DOC, DOCX, Images up to 15MB)
 // ----------------------------------------------------------------------------
 const resumeMulter = multer({
     storage,
@@ -143,6 +114,5 @@ const resumeUpload = (req, res, next) => {
 module.exports = {
     r2UploadMiddleware,
     companyLogoUpload,
-    emailAttachmentUpload,
     resumeUpload
 };
