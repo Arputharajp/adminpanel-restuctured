@@ -109,7 +109,6 @@ app.use("/api/vouchers", voucherRoutes);
 
 // Companies
 app.use("/api/companies", companyRoutes);
-app.use("/api/company", companyRoutes);
 app.use("/api/company-banks", companyBankRoutes);
 app.use("/api/company-users", companyUserRoutes);
 app.use("/api/currencies", currencyRoutes);
@@ -119,7 +118,6 @@ app.use("/api/scales", scaleRoutes);
 // Categories & Items / Products
 app.use("/api/categories", categoryRoutes);
 app.use("/api/items", itemRoutes);
-app.use("/api/products", itemRoutes);
 
 // Documents & Uploads
 app.use("/api/documents", documentRoutes);
@@ -128,7 +126,6 @@ app.use("/api/product-images", productImageRoutes);
 
 // Secure Private Documents Streaming
 app.use("/api/docs", docRoutes);
-app.use("/docs", docRoutes);
 
 // Payments, Email & Notifications
 app.use("/api/payments", paymentRoutes);
@@ -139,7 +136,6 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/config", configRoutes);
 app.use("/api/websites", websiteRoutes);
 app.use("/api/geo", geoRoutes);
-app.use("/api/geography", geoRoutes);
 app.use("/api/jobs", jobRoutes);
 app.use("/api/company-jobs", companyJobRoutes);
 app.use("/api/candidates", candidateRoutes);

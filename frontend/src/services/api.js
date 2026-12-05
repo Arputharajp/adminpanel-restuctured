@@ -63,5 +63,24 @@ api.interceptors.response.use(
     }
 );
 
+export const safeApiRequest = async (fn, fallbackMessage = "Request failed. Please try again.") => {
+    try {
+        const response = await fn();
+        const data = response?.data || {};
+        return {
+            status: response?.status || 200,
+            message: data.message || "Success",
+            ...data
+        };
+    } catch (error) {
+        console.error("API Request Error:", error?.response?.data || error?.message);
+        return {
+            status: error?.response?.status || 500,
+            success: false,
+            message: error?.response?.data?.message || fallbackMessage
+        };
+    }
+};
+
 export { api };
 export default api;

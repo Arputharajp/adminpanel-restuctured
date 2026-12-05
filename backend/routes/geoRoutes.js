@@ -8,12 +8,10 @@
  *   - /api/geo/countries (GET, POST, GET :id, PUT :id, DELETE :id)
  *   - /api/geo/states (GET, POST, GET :id, PUT :id, DELETE :id)
  *   - /api/geo/cities (GET, POST, GET :id, PUT :id, DELETE :id)
- *   - /api/geo/seed (POST)
  * ============================================================================
  */
 
 const express = require("express");
-const sequelize = require("../config/database");
 const Country = require("../models/Country");
 const State = require("../models/State");
 const City = require("../models/City");
@@ -32,169 +30,41 @@ const toBigIntCode = (val, fallback = 0) => {
 };
 
 // ============================================================================
-// 1. OVERALL STATS & SEEDING
+// 1. OVERALL STATS
 // ============================================================================
 
 router.get("/stats", authMiddleware, async (req, res) => {
     try {
-        const [[countryCount]] = await sequelize.query("SELECT COUNT(*) AS total FROM country");
-        const [[stateCount]] = await sequelize.query("SELECT COUNT(*) AS total FROM state");
-        const [[cityCount]] = await sequelize.query("SELECT COUNT(*) AS total FROM city");
-
-        const [[activeCountries]] = await sequelize.query("SELECT COUNT(*) AS total FROM country WHERE status = 'active'");
-        const [[activeStates]] = await sequelize.query("SELECT COUNT(*) AS total FROM state WHERE status = 'active'");
-        const [[activeCities]] = await sequelize.query("SELECT COUNT(*) AS total FROM city WHERE status = 'active'");
+        const [
+            totalCountries,
+            totalStates,
+            totalCities,
+            activeCountries,
+            activeStates,
+            activeCities
+        ] = await Promise.all([
+            Country.count(),
+            State.count(),
+            City.count(),
+            Country.count({ where: { status: "active" } }),
+            State.count({ where: { status: "active" } }),
+            City.count({ where: { status: "active" } })
+        ]);
 
         return res.json({
             success: true,
             data: {
-                totalCountries: Number(countryCount.total || 0),
-                activeCountries: Number(activeCountries.total || 0),
-                totalStates: Number(stateCount.total || 0),
-                activeStates: Number(activeStates.total || 0),
-                totalCities: Number(cityCount.total || 0),
-                activeCities: Number(activeCities.total || 0)
+                totalCountries,
+                activeCountries,
+                totalStates,
+                activeStates,
+                totalCities,
+                activeCities
             }
         });
     } catch (error) {
         console.error("Get Geo Stats error:", error);
         return res.status(500).json({ success: false, message: "Failed to retrieve geography stats" });
-    }
-});
-
-router.post("/seed", authMiddleware, async (req, res) => {
-    try {
-        const [[{ count }]] = await sequelize.query("SELECT COUNT(*) as count FROM country");
-        if (count > 0) {
-            return res.json({
-                success: true,
-                message: "Geography data already exists in database",
-                seeded: false
-            });
-        }
-
-        const getId = (r) => (r && typeof r === "object" && r.id ? r.id : r);
-
-        const indiaRecord = await Country.create({
-            name: "India",
-            code: 91,
-            description: "Republic of India",
-            status: "active"
-        });
-        const indiaId = getId(indiaRecord);
-
-        const usaRecord = await Country.create({
-            name: "United States",
-            code: 1,
-            description: "United States of America",
-            status: "active"
-        });
-        const usaId = getId(usaRecord);
-
-        await Country.create({
-            name: "United Arab Emirates",
-            code: 971,
-            description: "UAE",
-            status: "active"
-        });
-
-        await Country.create({
-            name: "United Kingdom",
-            code: 44,
-            description: "UK",
-            status: "active"
-        });
-
-        const statesData = [
-            { name: "Maharashtra", code: 27, desc: "Western State", cities: ["Mumbai", "Pune", "Nagpur", "Nashik"] },
-            { name: "Gujarat", code: 24, desc: "Western State", cities: ["Ahmedabad", "Surat", "Vadodara", "Rajkot"] },
-            { name: "Karnataka", code: 29, desc: "Southern State", cities: ["Bengaluru", "Mysuru", "Hubli"] },
-            { name: "Delhi", code: 7, desc: "National Capital Territory", cities: ["New Delhi", "North Delhi", "South Delhi"] },
-            { name: "Tamil Nadu", code: 33, desc: "Southern State", cities: ["Chennai", "Coimbatore", "Madurai"] },
-            { name: "Rajasthan", code: 8, desc: "Northern State", cities: ["Jaipur", "Jodhpur", "Udaipur"] },
-            { name: "Kerala", code: 32, desc: "Southern State", cities: ["Kochi", "Thiruvananthapuram", "Kozhikode"] }
-        ];
-
-        let stateCount = 0;
-        let cityCount = 0;
-
-        for (const s of statesData) {
-            const sRecord = await State.create({
-                country_id: indiaId,
-                name: s.name,
-                code: s.code,
-                description: s.desc,
-                status: "active"
-            });
-            const sId = getId(sRecord);
-            stateCount++;
-
-            for (const cityName of s.cities) {
-                await City.create({
-                    state_id: sId,
-                    name: cityName,
-                    code: s.code * 1000 + cityCount + 1,
-                    description: `${cityName}, ${s.name}`,
-                    status: "active"
-                });
-                cityCount++;
-            }
-        }
-
-        const nyRecord = await State.create({
-            country_id: usaId,
-            name: "New York",
-            code: 36,
-            description: "State of New York",
-            status: "active"
-        });
-        const nyStateId = getId(nyRecord);
-
-        await City.create({
-            state_id: nyStateId,
-            name: "New York City",
-            code: 10001,
-            description: "NYC",
-            status: "active"
-        });
-
-        const caRecord = await State.create({
-            country_id: usaId,
-            name: "California",
-            code: 6,
-            description: "Golden State",
-            status: "active"
-        });
-        const caStateId = getId(caRecord);
-
-        await City.create({
-            state_id: caStateId,
-            name: "Los Angeles",
-            code: 90001,
-            description: "LA",
-            status: "active"
-        });
-        await City.create({
-            state_id: caStateId,
-            name: "San Francisco",
-            code: 94101,
-            description: "SF Bay Area",
-            status: "active"
-        });
-
-        return res.json({
-            success: true,
-            message: "Default geography data seeded successfully",
-            seeded: true,
-            stats: {
-                countries: 4,
-                states: stateCount + 2,
-                cities: cityCount + 3
-            }
-        });
-    } catch (error) {
-        console.error("Seed Geo error:", error);
-        return res.status(500).json({ success: false, message: "Failed to seed default geography data" });
     }
 });
 
@@ -206,34 +76,40 @@ router.get("/countries/list", authMiddleware, async (req, res) => {
     try {
         const { search, status, page, pageSize, all } = req.query;
 
-        let query = `
-            SELECT c.id, c.name, c.code, c.description, c.status,
-                   COUNT(s.id) AS state_count
-            FROM country c
-            LEFT JOIN state s ON s.country_id = c.id
-        `;
-        const conditions = [];
-        const params = [];
+        const [countries, states] = await Promise.all([
+            Country.findAll({ order: [["name", "ASC"]], raw: true }),
+            State.findAll({ attributes: ["id", "country_id"], raw: true })
+        ]);
+
+        const stateCountMap = new Map();
+        states.forEach((s) => {
+            const cid = Number(s.country_id);
+            stateCountMap.set(cid, (stateCountMap.get(cid) || 0) + 1);
+        });
+
+        let rows = countries.map((c) => ({
+            id: c.id,
+            name: c.name,
+            code: c.code,
+            description: c.description,
+            status: c.status,
+            state_count: stateCountMap.get(Number(c.id)) || 0
+        }));
 
         if (status && status !== "all") {
-            conditions.push("c.status = ?");
-            params.push(status);
+            rows = rows.filter((c) => c.status === status);
         }
 
         if (search && search.trim()) {
-            conditions.push("(c.name LIKE ? OR CAST(c.code AS CHAR) LIKE ? OR c.description LIKE ?)");
-            const s = `%${search.trim()}%`;
-            params.push(s, s, s);
+            const term = search.trim().toLowerCase();
+            rows = rows.filter((c) =>
+                String(c.name || "").toLowerCase().includes(term) ||
+                String(c.code || "").toLowerCase().includes(term) ||
+                String(c.description || "").toLowerCase().includes(term)
+            );
         }
-
-        if (conditions.length > 0) {
-            query += " WHERE " + conditions.join(" AND ");
-        }
-
-        query += " GROUP BY c.id ORDER BY c.name ASC";
 
         if (all === "true" || all === "1") {
-            const [rows] = await sequelize.query(query, { replacements: params });
             return res.json({
                 success: true,
                 total: rows.length,
@@ -244,23 +120,15 @@ router.get("/countries/list", authMiddleware, async (req, res) => {
         const curPage = Math.max(1, parseInt(page, 10) || 1);
         const limit = Math.max(1, Math.min(100, parseInt(pageSize, 10) || 20));
         const offset = (curPage - 1) * limit;
-
-        let countQuery = "SELECT COUNT(*) AS total FROM country c";
-        if (conditions.length > 0) {
-            countQuery += " WHERE " + conditions.join(" AND ");
-        }
-        const [[{ total }]] = await sequelize.query(countQuery, { replacements: params });
-
-        query += " LIMIT ? OFFSET ?";
-        const [rows] = await sequelize.query(query, { replacements: [...params, limit, offset] });
+        const total = rows.length;
 
         return res.json({
             success: true,
-            total: Number(total || 0),
+            total,
             page: curPage,
             pageSize: limit,
-            totalPages: Math.ceil(Number(total || 0) / limit),
-            data: rows
+            totalPages: Math.ceil(total / limit),
+            data: rows.slice(offset, offset + limit)
         });
     } catch (error) {
         console.error("List Countries error:", error);
@@ -274,20 +142,17 @@ router.get("/countries/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid country ID" });
         }
-        const [rows] = await sequelize.query(
-            `SELECT c.*, COUNT(s.id) AS state_count
-             FROM country c
-             LEFT JOIN state s ON s.country_id = c.id
-             WHERE c.id = ?
-             GROUP BY c.id`,
-            { replacements: [id] }
-        );
 
-        if (!rows || rows.length === 0) {
+        const country = await Country.findByPk(id, { raw: true });
+        if (!country) {
             return res.status(404).json({ success: false, message: "Country not found" });
         }
 
-        return res.json({ success: true, data: rows[0] });
+        const stateCount = await State.count({ where: { country_id: id } });
+        return res.json({
+            success: true,
+            data: { ...country, state_count: stateCount }
+        });
     } catch (error) {
         console.error("Get Country error:", error);
         return res.status(500).json({ success: false, message: "Failed to retrieve country" });
@@ -383,10 +248,7 @@ router.delete("/countries/delete/:id", authMiddleware, async (req, res) => {
             return res.status(404).json({ success: false, message: "Country not found" });
         }
 
-        const [[{ stateCount }]] = await sequelize.query(
-            "SELECT COUNT(*) AS stateCount FROM state WHERE country_id = ?",
-            { replacements: [id] }
-        );
+        const stateCount = await State.count({ where: { country_id: id } });
 
         if (stateCount > 0) {
             return res.status(400).json({
@@ -414,41 +276,56 @@ router.get("/states/list", authMiddleware, async (req, res) => {
     try {
         const { country_id, search, status, page, pageSize, all } = req.query;
 
-        let query = `
-            SELECT s.id, s.country_id, s.name, s.code, s.description, s.status,
-                   c.name AS country_name,
-                   COUNT(ci.id) AS city_count
-            FROM state s
-            LEFT JOIN country c ON c.id = s.country_id
-            LEFT JOIN city ci ON ci.state_id = s.id
-        `;
-        const conditions = [];
-        const params = [];
+        const [states, countries, cities] = await Promise.all([
+            State.findAll({ raw: true }),
+            Country.findAll({ attributes: ["id", "name"], raw: true }),
+            City.findAll({ attributes: ["id", "state_id"], raw: true })
+        ]);
+
+        const countryMap = new Map();
+        countries.forEach((c) => countryMap.set(Number(c.id), c.name));
+
+        const cityCountMap = new Map();
+        cities.forEach((ci) => {
+            const sid = Number(ci.state_id);
+            cityCountMap.set(sid, (cityCountMap.get(sid) || 0) + 1);
+        });
+
+        let rows = states.map((s) => ({
+            id: s.id,
+            country_id: s.country_id,
+            name: s.name,
+            code: s.code,
+            description: s.description,
+            status: s.status,
+            country_name: countryMap.get(Number(s.country_id)) || null,
+            city_count: cityCountMap.get(Number(s.id)) || 0
+        }));
+
+        rows.sort((a, b) => {
+            const cCmp = String(a.country_name || "").localeCompare(String(b.country_name || ""));
+            return cCmp !== 0 ? cCmp : String(a.name || "").localeCompare(String(b.name || ""));
+        });
 
         if (country_id && country_id !== "all") {
-            conditions.push("s.country_id = ?");
-            params.push(country_id);
+            rows = rows.filter((s) => Number(s.country_id) === Number(country_id));
         }
 
         if (status && status !== "all") {
-            conditions.push("s.status = ?");
-            params.push(status);
+            rows = rows.filter((s) => s.status === status);
         }
 
         if (search && search.trim()) {
-            conditions.push("(s.name LIKE ? OR c.name LIKE ? OR CAST(s.code AS CHAR) LIKE ? OR s.description LIKE ?)");
-            const s = `%${search.trim()}%`;
-            params.push(s, s, s, s);
+            const term = search.trim().toLowerCase();
+            rows = rows.filter((s) =>
+                String(s.name || "").toLowerCase().includes(term) ||
+                String(s.country_name || "").toLowerCase().includes(term) ||
+                String(s.code || "").toLowerCase().includes(term) ||
+                String(s.description || "").toLowerCase().includes(term)
+            );
         }
-
-        if (conditions.length > 0) {
-            query += " WHERE " + conditions.join(" AND ");
-        }
-
-        query += " GROUP BY s.id ORDER BY c.name ASC, s.name ASC";
 
         if (all === "true" || all === "1") {
-            const [rows] = await sequelize.query(query, { replacements: params });
             return res.json({
                 success: true,
                 total: rows.length,
@@ -459,23 +336,15 @@ router.get("/states/list", authMiddleware, async (req, res) => {
         const curPage = Math.max(1, parseInt(page, 10) || 1);
         const limit = Math.max(1, Math.min(100, parseInt(pageSize, 10) || 20));
         const offset = (curPage - 1) * limit;
-
-        let countQuery = "SELECT COUNT(*) AS total FROM state s LEFT JOIN country c ON c.id = s.country_id";
-        if (conditions.length > 0) {
-            countQuery += " WHERE " + conditions.join(" AND ");
-        }
-        const [[{ total }]] = await sequelize.query(countQuery, { replacements: params });
-
-        query += " LIMIT ? OFFSET ?";
-        const [rows] = await sequelize.query(query, { replacements: [...params, limit, offset] });
+        const total = rows.length;
 
         return res.json({
             success: true,
-            total: Number(total || 0),
+            total,
             page: curPage,
             pageSize: limit,
-            totalPages: Math.ceil(Number(total || 0) / limit),
-            data: rows
+            totalPages: Math.ceil(total / limit),
+            data: rows.slice(offset, offset + limit)
         });
     } catch (error) {
         console.error("List States error:", error);
@@ -489,21 +358,25 @@ router.get("/states/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid state ID" });
         }
-        const [rows] = await sequelize.query(
-            `SELECT s.*, c.name AS country_name, COUNT(ci.id) AS city_count
-             FROM state s
-             LEFT JOIN country c ON c.id = s.country_id
-             LEFT JOIN city ci ON ci.state_id = s.id
-             WHERE s.id = ?
-             GROUP BY s.id`,
-            { replacements: [id] }
-        );
 
-        if (!rows || rows.length === 0) {
+        const state = await State.findByPk(id, { raw: true });
+        if (!state) {
             return res.status(404).json({ success: false, message: "State not found" });
         }
 
-        return res.json({ success: true, data: rows[0] });
+        const [country, cityCount] = await Promise.all([
+            state.country_id ? Country.findByPk(state.country_id, { attributes: ["name"], raw: true }) : null,
+            City.count({ where: { state_id: id } })
+        ]);
+
+        return res.json({
+            success: true,
+            data: {
+                ...state,
+                country_name: country ? country.name : null,
+                city_count: cityCount
+            }
+        });
     } catch (error) {
         console.error("Get State error:", error);
         return res.status(500).json({ success: false, message: "Failed to retrieve state" });
@@ -619,10 +492,7 @@ router.delete("/states/delete/:id", authMiddleware, async (req, res) => {
             return res.status(404).json({ success: false, message: "State not found" });
         }
 
-        const [[{ cityCount }]] = await sequelize.query(
-            "SELECT COUNT(*) AS cityCount FROM city WHERE state_id = ?",
-            { replacements: [id] }
-        );
+        const cityCount = await City.count({ where: { state_id: id } });
 
         if (cityCount > 0) {
             return res.status(400).json({
@@ -650,47 +520,65 @@ router.get("/cities/list", authMiddleware, async (req, res) => {
     try {
         const { state_id, country_id, search, status, page, pageSize, all } = req.query;
 
-        let query = `
-            SELECT ci.id, ci.state_id, ci.name, ci.code, ci.description, ci.status,
-                   s.name AS state_name,
-                   s.country_id,
-                   c.name AS country_name
-            FROM city ci
-            LEFT JOIN state s ON s.id = ci.state_id
-            LEFT JOIN country c ON c.id = s.country_id
-        `;
-        const conditions = [];
-        const params = [];
+        const [cities, states, countries] = await Promise.all([
+            City.findAll({ raw: true }),
+            State.findAll({ attributes: ["id", "name", "country_id"], raw: true }),
+            Country.findAll({ attributes: ["id", "name"], raw: true })
+        ]);
+
+        const countryMap = new Map();
+        countries.forEach((c) => countryMap.set(Number(c.id), c.name));
+
+        const stateMap = new Map();
+        states.forEach((s) => stateMap.set(Number(s.id), s));
+
+        let rows = cities.map((ci) => {
+            const st = stateMap.get(Number(ci.state_id));
+            const cid = st ? st.country_id : null;
+            return {
+                id: ci.id,
+                state_id: ci.state_id,
+                name: ci.name,
+                code: ci.code,
+                description: ci.description,
+                status: ci.status,
+                state_name: st ? st.name : null,
+                country_id: cid,
+                country_name: cid ? countryMap.get(Number(cid)) || null : null
+            };
+        });
+
+        rows.sort((a, b) => {
+            const cCmp = String(a.country_name || "").localeCompare(String(b.country_name || ""));
+            if (cCmp !== 0) return cCmp;
+            const sCmp = String(a.state_name || "").localeCompare(String(b.state_name || ""));
+            return sCmp !== 0 ? sCmp : String(a.name || "").localeCompare(String(b.name || ""));
+        });
 
         if (state_id && state_id !== "all") {
-            conditions.push("ci.state_id = ?");
-            params.push(state_id);
+            rows = rows.filter((ci) => Number(ci.state_id) === Number(state_id));
         }
 
         if (country_id && country_id !== "all") {
-            conditions.push("s.country_id = ?");
-            params.push(country_id);
+            rows = rows.filter((ci) => Number(ci.country_id) === Number(country_id));
         }
 
         if (status && status !== "all") {
-            conditions.push("ci.status = ?");
-            params.push(status);
+            rows = rows.filter((ci) => ci.status === status);
         }
 
         if (search && search.trim()) {
-            conditions.push("(ci.name LIKE ? OR s.name LIKE ? OR c.name LIKE ? OR CAST(ci.code AS CHAR) LIKE ? OR ci.description LIKE ?)");
-            const s = `%${search.trim()}%`;
-            params.push(s, s, s, s, s);
+            const term = search.trim().toLowerCase();
+            rows = rows.filter((ci) =>
+                String(ci.name || "").toLowerCase().includes(term) ||
+                String(ci.state_name || "").toLowerCase().includes(term) ||
+                String(ci.country_name || "").toLowerCase().includes(term) ||
+                String(ci.code || "").toLowerCase().includes(term) ||
+                String(ci.description || "").toLowerCase().includes(term)
+            );
         }
-
-        if (conditions.length > 0) {
-            query += " WHERE " + conditions.join(" AND ");
-        }
-
-        query += " ORDER BY c.name ASC, s.name ASC, ci.name ASC";
 
         if (all === "true" || all === "1") {
-            const [rows] = await sequelize.query(query, { replacements: params });
             return res.json({
                 success: true,
                 total: rows.length,
@@ -701,28 +589,15 @@ router.get("/cities/list", authMiddleware, async (req, res) => {
         const curPage = Math.max(1, parseInt(page, 10) || 1);
         const limit = Math.max(1, Math.min(100, parseInt(pageSize, 10) || 20));
         const offset = (curPage - 1) * limit;
-
-        let countQuery = `
-            SELECT COUNT(*) AS total
-            FROM city ci
-            LEFT JOIN state s ON s.id = ci.state_id
-            LEFT JOIN country c ON c.id = s.country_id
-        `;
-        if (conditions.length > 0) {
-            countQuery += " WHERE " + conditions.join(" AND ");
-        }
-        const [[{ total }]] = await sequelize.query(countQuery, { replacements: params });
-
-        query += " LIMIT ? OFFSET ?";
-        const [rows] = await sequelize.query(query, { replacements: [...params, limit, offset] });
+        const total = rows.length;
 
         return res.json({
             success: true,
-            total: Number(total || 0),
+            total,
             page: curPage,
             pageSize: limit,
-            totalPages: Math.ceil(Number(total || 0) / limit),
-            data: rows
+            totalPages: Math.ceil(total / limit),
+            data: rows.slice(offset, offset + limit)
         });
     } catch (error) {
         console.error("List Cities error:", error);
@@ -736,20 +611,28 @@ router.get("/cities/:id", authMiddleware, async (req, res) => {
         if (!validId(id)) {
             return res.status(400).json({ success: false, message: "Invalid city ID" });
         }
-        const [rows] = await sequelize.query(
-            `SELECT ci.*, s.name AS state_name, s.country_id, c.name AS country_name
-             FROM city ci
-             LEFT JOIN state s ON s.id = ci.state_id
-             LEFT JOIN country c ON c.id = s.country_id
-             WHERE ci.id = ?`,
-            { replacements: [id] }
-        );
 
-        if (!rows || rows.length === 0) {
+        const city = await City.findByPk(id, { raw: true });
+        if (!city) {
             return res.status(404).json({ success: false, message: "City not found" });
         }
 
-        return res.json({ success: true, data: rows[0] });
+        const state = city.state_id
+            ? await State.findByPk(city.state_id, { attributes: ["id", "name", "country_id"], raw: true })
+            : null;
+        const country = state && state.country_id
+            ? await Country.findByPk(state.country_id, { attributes: ["name"], raw: true })
+            : null;
+
+        return res.json({
+            success: true,
+            data: {
+                ...city,
+                state_name: state ? state.name : null,
+                country_id: state ? state.country_id : null,
+                country_name: country ? country.name : null
+            }
+        });
     } catch (error) {
         console.error("Get City error:", error);
         return res.status(500).json({ success: false, message: "Failed to retrieve city" });

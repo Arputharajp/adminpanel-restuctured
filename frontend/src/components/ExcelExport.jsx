@@ -94,8 +94,14 @@ const ExcelExport = ({
                 return formatHeader(rawHeader);
             });
 
+            const isPercentageColumn = (column) => {
+                const headerText = String(column.header || column.label || column.name || "").toLowerCase();
+                const keyText = String(column.key || (typeof column.accessor === "string" ? column.accessor : "") || "").toLowerCase();
+                return headerText.includes("%") || headerText.includes("percent") || keyText.includes("percent");
+            };
+
             const rows = data.map((row, rowIndex) =>
-                columns.map((column, colIndex) => {
+                columns.map((column) => {
                     let value;
                     if (typeof column.accessor === "function") {
                         value = column.accessor(row, rowIndex, data);
@@ -126,6 +132,13 @@ const ExcelExport = ({
 
                     if (typeof value === "object") {
                         return JSON.stringify(value);
+                    }
+
+                    if (isPercentageColumn(column)) {
+                        const cleaned = String(value).replace(/\s*%$/, "").trim();
+                        if (cleaned !== "" && /^-?\d+(\.\d+)?$/.test(cleaned)) {
+                            return `${Number(cleaned)} %`;
+                        }
                     }
 
                     return value;
@@ -281,7 +294,7 @@ const ExcelExport = ({
                     const cellRef = XLSX.utils.encode_cell({ c: colIndex, r });
                     const cell = worksheet[cellRef];
                     if (cell) {
-                        const isNumeric = typeof cell.v === "number";
+                        const isNumeric = typeof cell.v === "number" || isPercentageColumn(columns[colIndex]);
                         cell.s = {
                             font: { name: "Calibri", sz: 10, color: { rgb: "1E293B" } },
                             border: thinBorder,

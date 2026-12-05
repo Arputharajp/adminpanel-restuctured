@@ -1,159 +1,39 @@
-import axios from "axios";
-import config from "../config";
+import api, { safeApiRequest } from "./api";
 
-const getAuthHeaders = () => {
-    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
+const cleanParams = (params = {}) => {
+    const cleaned = {};
+    if (params.page !== undefined) cleaned.page = params.page;
+    if (params.pageSize !== undefined) cleaned.pageSize = params.pageSize;
+    if (params.search) cleaned.search = params.search;
+    if (params.status && params.status !== "all") cleaned.status = params.status;
+    if (params.closed && params.closed !== "all") cleaned.closed = params.closed;
+    if (params.all) cleaned.all = params.all;
+    return cleaned;
 };
 
-// Fetch financial years with search, filters, pagination
-const GetFinanceYears = async (params = {}) => {
-    try {
-        const response = await axios.get(config.apiUrl + "finance-years/list", {
-            params,
-            headers: getAuthHeaders()
-        });
+const GetFinanceYears = (params = {}) =>
+    safeApiRequest(() => api.get("/finance-years/list", { params }), "Unable to fetch financial years. Please try again.");
 
-        if (response.status === 200) {
-            return {
-                status: 200,
-                message: response.data.message || "Financial years retrieved successfully",
-                ...response.data
-            };
-        }
-    } catch (error) {
-        console.error("GetFinanceYears Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to fetch financial years. Please try again."
-        };
-    }
-};
+const GetFinanceYearById = (id) =>
+    safeApiRequest(() => api.get(`/finance-years/${id}`), "Unable to fetch financial year. Please try again.");
 
-// Get single financial year
-const GetFinanceYearById = async (id) => {
-    try {
-        const response = await axios.get(config.apiUrl + `finance-years/${id}`, {
-            headers: getAuthHeaders()
-        });
+const CreateFinanceYear = (data) =>
+    safeApiRequest(() => api.post("/finance-years/add", data), "Unable to create financial year. Please try again.");
 
-        if (response.status === 200) {
-            return {
-                status: 200,
-                message: response.data.message || "Financial year retrieved successfully",
-                ...response.data
-            };
-        }
-    } catch (error) {
-        console.error("GetFinanceYearById Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to fetch financial year. Please try again."
-        };
-    }
-};
+const UpdateFinanceYear = (id, data) =>
+    safeApiRequest(() => api.put(`/finance-years/update/${id}`, data), "Unable to update financial year. Please try again.");
 
-// Create a new financial year
-const CreateFinanceYear = async (data) => {
-    try {
-        const response = await axios.post(config.apiUrl + "finance-years/add", data, {
-            headers: getAuthHeaders()
-        });
-
-        return {
-            status: response.status,
-            message: response.data.message || "Financial year created successfully",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("CreateFinanceYear Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to create financial year. Please try again."
-        };
-    }
-};
-
-// Update an existing financial year
-const UpdateFinanceYear = async (id, data) => {
-    try {
-        const response = await axios.put(config.apiUrl + `finance-years/update/${id}`, data, {
-            headers: getAuthHeaders()
-        });
-
-        return {
-            status: response.status,
-            message: response.data.message || "Financial year updated successfully",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("UpdateFinanceYear Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to update financial year. Please try again."
-        };
-    }
-};
-
-// Delete financial year
-const DeleteFinanceYear = async (id) => {
-    try {
-        const response = await axios.delete(config.apiUrl + `finance-years/delete/${id}`, {
-            headers: getAuthHeaders()
-        });
-
-        return {
-            status: response.status,
-            message: response.data.message || "Financial year deleted successfully",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("DeleteFinanceYear Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to delete financial year. Please try again."
-        };
-    }
-};
+const DeleteFinanceYear = (id) =>
+    safeApiRequest(() => api.delete(`/finance-years/delete/${id}`), "Unable to delete financial year. Please try again.");
 
 export const financeYearService = {
-    getFinanceYears: async (params = {}) => {
-        const query = new URLSearchParams();
-        if (params.page !== undefined) query.append("page", params.page);
-        if (params.pageSize !== undefined) query.append("pageSize", params.pageSize);
-        if (params.search) query.append("search", params.search);
-        if (params.status && params.status !== "all") query.append("status", params.status);
-        if (params.closed && params.closed !== "all") query.append("closed", params.closed);
-        if (params.all) query.append("all", params.all);
-
-        const url = config.apiUrl + `finance-years/list${query.toString() ? `?${query.toString()}` : ""}`;
-        const res = await axios.get(url, { headers: getAuthHeaders() });
-        return res.data;
-    },
-    getFinanceYearById: async (id) => {
-        const res = await axios.get(config.apiUrl + `finance-years/${id}`, { headers: getAuthHeaders() });
-        return res.data;
-    },
-    createFinanceYear: async (data) => {
-        const res = await axios.post(config.apiUrl + "finance-years/add", data, { headers: getAuthHeaders() });
-        return res.data;
-    },
-    updateFinanceYear: async (id, data) => {
-        const res = await axios.put(config.apiUrl + `finance-years/update/${id}`, data, { headers: getAuthHeaders() });
-        return res.data;
-    },
-    setCurrentYear: async (id) => {
-        const res = await axios.put(config.apiUrl + `finance-years/${id}/current`, {}, { headers: getAuthHeaders() });
-        return res.data;
-    },
-    toggleClosed: async (id) => {
-        const res = await axios.put(config.apiUrl + `finance-years/${id}/toggle-closed`, {}, { headers: getAuthHeaders() });
-        return res.data;
-    },
-    deleteFinanceYear: async (id) => {
-        const res = await axios.delete(config.apiUrl + `finance-years/delete/${id}`, { headers: getAuthHeaders() });
-        return res.data;
-    }
+    getFinanceYears: async (params = {}) => (await api.get("/finance-years/list", { params: cleanParams(params) })).data,
+    getFinanceYearById: async (id) => (await api.get(`/finance-years/${id}`)).data,
+    createFinanceYear: async (data) => (await api.post("/finance-years/add", data)).data,
+    updateFinanceYear: async (id, data) => (await api.put(`/finance-years/update/${id}`, data)).data,
+    setCurrentYear: async (id) => (await api.put(`/finance-years/${id}/current`, {})).data,
+    toggleClosed: async (id) => (await api.put(`/finance-years/${id}/toggle-closed`, {})).data,
+    deleteFinanceYear: async (id) => (await api.delete(`/finance-years/delete/${id}`)).data
 };
 
 export {

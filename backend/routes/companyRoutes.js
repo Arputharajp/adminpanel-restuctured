@@ -29,34 +29,6 @@ const { companyLogoUpload } = require("../middleware/uploadMiddleware");
 
 const router = express.Router();
 
-async function seedIfEmpty() {
-    try {
-        const count = await Company.count();
-        if (count === 0) {
-            const adminUser = await User.findOne({
-                where: { role: "admin" },
-                attributes: ["id", "name"],
-                raw: true
-            });
-
-            const adminId = adminUser ? adminUser.id : 1;
-
-            await Company.create({
-                name: "Herbs Green Biotech Pvt Ltd",
-                website: "https://herbsgreen.com",
-                email: "contact@herbsgreen.com",
-                mobile: "+91 98765 43210",
-                whatsapp: "+91 98765 43210",
-                status: "active",
-                adminUserId: adminId
-            });
-            console.log("Seeded initial default company into company table.");
-        }
-    } catch (error) {
-        console.error("Company seedIfEmpty check error:", error.message);
-    }
-}
-
 // Specific endpoints before parametrized :id
 router.get("/admin-users", authMiddleware, adminOnly, async (req, res) => {
     try {
@@ -112,7 +84,6 @@ router.post("/upload-logo", authMiddleware, adminOnly, companyLogoUpload, async 
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
-        await seedIfEmpty();
 
         const allRows = await Company.findAll({
             order: [["id", "DESC"]],

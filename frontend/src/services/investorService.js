@@ -1,113 +1,26 @@
-import axios from "axios";
-import config from "../config";
+import api, { safeApiRequest } from "./api";
 
-const getAuthHeaders = () => {
-    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
-};
+const GetInvestors = (params = {}) =>
+    safeApiRequest(() => api.get("/investors/list", { params }), "Unable to fetch investors.");
 
-const GetInvestors = async (params = {}) => {
-    try {
-        const response = await axios.get(config.apiUrl + "investors/list", {
-            params,
-            headers: getAuthHeaders(),
-        });
-        return {
-            status: response.status,
-            ...response.data,
-        };
-    } catch (error) {
-        console.error("GetInvestors Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            success: false,
-            message: error.response?.data?.message || "Unable to fetch investors.",
-        };
-    }
-};
+const GetInvestorById = (id) =>
+    safeApiRequest(() => api.get(`/investors/${id}`), "Unable to fetch investor.");
 
-const GetInvestorById = async (id) => {
-    try {
-        const response = await axios.get(config.apiUrl + `investors/${id}`, {
-            headers: getAuthHeaders(),
-        });
-        return {
-            status: response.status,
-            ...response.data,
-        };
-    } catch (error) {
-        console.error("GetInvestorById Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            success: false,
-            message: error.response?.data?.message || "Unable to fetch investor.",
-        };
-    }
-};
+const CreateInvestor = (data) =>
+    safeApiRequest(() => api.post("/investors/add", data), "Unable to create investor.");
 
-const CreateInvestor = async (data) => {
-    try {
-        const response = await axios.post(config.apiUrl + "investors/add", data, {
-            headers: getAuthHeaders(),
-        });
-        return {
-            status: response.status,
-            ...response.data,
-        };
-    } catch (error) {
-        console.error("CreateInvestor Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            success: false,
-            message: error.response?.data?.message || "Unable to create investor.",
-        };
-    }
-};
+const UpdateInvestor = (id, data) =>
+    safeApiRequest(() => api.put(`/investors/update/${id}`, data), "Unable to update investor.");
 
-const UpdateInvestor = async (id, data) => {
-    try {
-        const response = await axios.put(config.apiUrl + `investors/update/${id}`, data, {
-            headers: getAuthHeaders(),
-        });
-        return {
-            status: response.status,
-            ...response.data,
-        };
-    } catch (error) {
-        console.error("UpdateInvestor Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            success: false,
-            message: error.response?.data?.message || "Unable to update investor.",
-        };
-    }
-};
-
-const DeleteInvestor = async (id) => {
-    try {
-        const response = await axios.delete(config.apiUrl + `investors/delete/${id}`, {
-            headers: getAuthHeaders(),
-        });
-        return {
-            status: response.status,
-            ...response.data,
-        };
-    } catch (error) {
-        console.error("DeleteInvestor Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            success: false,
-            message: error.response?.data?.message || "Unable to delete investor.",
-        };
-    }
-};
+const DeleteInvestor = (id) =>
+    safeApiRequest(() => api.delete(`/investors/delete/${id}`), "Unable to delete investor.");
 
 const investorService = {
     getInvestors: GetInvestors,
     getInvestorById: GetInvestorById,
     createInvestor: CreateInvestor,
     updateInvestor: UpdateInvestor,
-    deleteInvestor: DeleteInvestor,
+    deleteInvestor: DeleteInvestor
 };
 
 export default investorService;

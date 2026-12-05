@@ -1,10 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
-import axios from "axios";
 import { Send, X, Loader2, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
-import { API_BASE_URL } from "../../services/api";
-
-const API_URL = API_BASE_URL;
+import api from "../../services/api";
 
 const SendMail = ({
     recipientEmail = "",
@@ -82,8 +79,6 @@ const handleSubmit = async (e) => {
     try {
         setLoading(true);
 
-        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
-
         const payload = {
             to: formData.to.trim(),
             cc: formData.cc.trim(),
@@ -93,12 +88,7 @@ const handleSubmit = async (e) => {
             enquiryId: String(enquiryId),
         };
 
-        const response = await axios.post(`${API_URL}/email/send`, payload, {
-            headers: {
-                "Content-Type": "application/json",
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
-        });
+        const response = await api.post("/email/send", payload);
 
         const result = response.data;
 

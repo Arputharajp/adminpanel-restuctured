@@ -1,141 +1,26 @@
-import axios from "axios";
-import config from "../config";
+import api, { safeApiRequest } from "./api";
 
-const getAuthHeaders = () => {
-    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
-};
+const GetPayments = (limit = 50) =>
+    safeApiRequest(() => api.get("/payments/list", { params: { limit } }), "Unable to fetch payments. Please try again.");
 
-// Fetch all transactions from Stripe and local ledger
-const GetPayments = async (limit = 50) => {
-    try {
-        const response = await axios.get(config.apiUrl + `payments/list?limit=${limit}`, {
-            headers: getAuthHeaders()
-        });
+const GetPaymentConfig = () =>
+    safeApiRequest(() => api.get("/payments/config"), "Unable to fetch payment config. Please try again.");
 
-        if (response.status === 200) {
-            return {
-                status: 200,
-                message: response.data.message || "Payments retrieved successfully",
-                ...response.data
-            };
-        }
-    } catch (error) {
-        console.error("GetPayments Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to fetch payments. Please try again."
-        };
-    }
-};
+const CreateCheckoutSession = (payload) =>
+    safeApiRequest(() => api.post("/payments/checkout", payload), "Unable to create checkout session. Please try again.");
 
-// Check payment gateway configuration
-const GetPaymentConfig = async () => {
-    try {
-        const response = await axios.get(config.apiUrl + "payments/config", {
-            headers: getAuthHeaders()
-        });
+const CreatePaymentIntent = (payload) =>
+    safeApiRequest(() => api.post("/payments/create-intent", payload), "Unable to create payment intent. Please try again.");
 
-        if (response.status === 200) {
-            return {
-                status: 200,
-                message: response.data.message || "Payment config retrieved",
-                ...response.data
-            };
-        }
-    } catch (error) {
-        console.error("GetPaymentConfig Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to fetch payment config. Please try again."
-        };
-    }
-};
-
-// Create a Stripe Hosted Checkout Session
-const CreateCheckoutSession = async (payload) => {
-    try {
-        const response = await axios.post(config.apiUrl + "payments/checkout", payload, {
-            headers: getAuthHeaders()
-        });
-
-        return {
-            status: response.status,
-            message: response.data.message || "Checkout session created",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("CreateCheckoutSession Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to create checkout session. Please try again."
-        };
-    }
-};
-
-// Create direct Stripe PaymentIntent
-const CreatePaymentIntent = async (payload) => {
-    try {
-        const response = await axios.post(config.apiUrl + "payments/create-intent", payload, {
-            headers: getAuthHeaders()
-        });
-
-        return {
-            status: response.status,
-            message: response.data.message || "Payment intent created",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("CreatePaymentIntent Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to create payment intent. Please try again."
-        };
-    }
-};
-
-// Process refund on Stripe
-const RefundPayment = async (payload) => {
-    try {
-        const response = await axios.post(config.apiUrl + "payments/refund", payload, {
-            headers: getAuthHeaders()
-        });
-
-        return {
-            status: response.status,
-            message: response.data.message || "Refund processed",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("RefundPayment Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to process refund. Please try again."
-        };
-    }
-};
+const RefundPayment = (payload) =>
+    safeApiRequest(() => api.post("/payments/refund", payload), "Unable to process refund. Please try again.");
 
 export const paymentService = {
-    getPayments: async (limit = 50) => {
-        const response = await axios.get(config.apiUrl + `payments/list?limit=${limit}`, { headers: getAuthHeaders() });
-        return response.data;
-    },
-    getConfig: async () => {
-        const response = await axios.get(config.apiUrl + "payments/config", { headers: getAuthHeaders() });
-        return response.data;
-    },
-    createCheckoutSession: async (payload) => {
-        const response = await axios.post(config.apiUrl + "payments/checkout", payload, { headers: getAuthHeaders() });
-        return response.data;
-    },
-    createPaymentIntent: async (payload) => {
-        const response = await axios.post(config.apiUrl + "payments/create-intent", payload, { headers: getAuthHeaders() });
-        return response.data;
-    },
-    refundPayment: async (payload) => {
-        const response = await axios.post(config.apiUrl + "payments/refund", payload, { headers: getAuthHeaders() });
-        return response.data;
-    }
+    getPayments: async (limit = 50) => (await api.get("/payments/list", { params: { limit } })).data,
+    getConfig: async () => (await api.get("/payments/config")).data,
+    createCheckoutSession: async (payload) => (await api.post("/payments/checkout", payload)).data,
+    createPaymentIntent: async (payload) => (await api.post("/payments/create-intent", payload)).data,
+    refundPayment: async (payload) => (await api.post("/payments/refund", payload)).data
 };
 
 export {

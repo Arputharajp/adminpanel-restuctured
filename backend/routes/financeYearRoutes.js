@@ -23,34 +23,10 @@ const { validId, uploadNone } = require("../utils/routeHelper");
 
 const router = express.Router();
 
-async function seedIfEmpty() {
-    try {
-        const count = await FinanceYear.count();
-        if (count === 0) {
-            const defaults = [
-                { name: "FY 2023-24", code: "FY23-24", description: "Financial Year 2023-2024", currentYear: 0, closed: 1 },
-                { name: "FY 2024-25", code: "FY24-25", description: "Financial Year 2024-2025", currentYear: 1, closed: 0 },
-                { name: "FY 2025-26", code: "FY25-26", description: "Financial Year 2025-2026", currentYear: 0, closed: 0 }
-            ];
-            for (const d of defaults) {
-                await FinanceYear.create({
-                    ...d,
-                    status: "active",
-                    createdAt: new Date(),
-                    updatedAt: new Date()
-                });
-            }
-        }
-    } catch (e) {
-        console.warn("Notice: could not auto-seed financeyear:", e.message);
-    }
-}
-
 // 1. List financial years with search, filters, pagination
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
-        await seedIfEmpty();
 
         const allRows = await FinanceYear.findAll({
             order: [["id", "DESC"]],

@@ -1,157 +1,50 @@
-import axios from "axios";
-import config from "../config";
+import api, { safeApiRequest } from "./api";
 import authService from "./authService";
 
-const getAuthHeaders = () => {
-    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
+const cleanParams = (params = {}) => {
+    const cleaned = {};
+    if (params.page !== undefined) cleaned.page = params.page;
+    if (params.pageSize !== undefined) cleaned.pageSize = params.pageSize;
+    if (params.search) cleaned.search = params.search;
+    if (params.role && params.role !== "all") cleaned.role = params.role;
+    if (params.status && params.status !== "all") cleaned.status = params.status;
+    if (params.all) cleaned.all = params.all;
+    return cleaned;
 };
 
-// Fetch users with search, role, status filters, and pagination
-const GetUsers = async (params = {}) => {
-    try {
-        const response = await axios.get(config.apiUrl + "users/list", {
-            params,
-            headers: getAuthHeaders()
-        });
+const GetUsers = (params = {}) =>
+    safeApiRequest(() => api.get("/users/list", { params }), "Unable to fetch users. Please try again.");
 
-        if (response.status === 200) {
-            return {
-                status: 200,
-                message: response.data.message || "Users retrieved successfully",
-                ...response.data
-            };
+const CreateUser = (userData) =>
+    safeApiRequest(() => api.post("/users/add", userData), "Unable to create user. Please try again.");
+
+const UpdateUser = (id, userData) =>
+    safeApiRequest(async () => {
+        const res = await api.put(`/users/update/${id}`, userData);
+        if (res.data?.success && res.data.user && authService.isSelf(id)) {
+            authService.setCurrentUser(res.data.user);
         }
-    } catch (error) {
-        console.error("GetUsers Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to fetch users. Please try again."
-        };
-    }
-};
+        return res;
+    }, "Unable to update user. Please try again.");
 
-// Add new user
-const CreateUser = async (userData) => {
-    try {
-        const response = await axios.post(config.apiUrl + "users/add", userData, {
-            headers: getAuthHeaders()
-        });
+const ResetUserPassword = (id, newPassword) =>
+    safeApiRequest(() => api.put(`/users/${id}/reset-password`, { newPassword }), "Unable to reset password. Please try again.");
 
-        return {
-            status: response.status,
-            message: response.data.message || "User created successfully",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("CreateUser Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to create user. Please try again."
-        };
-    }
-};
-
-// Edit existing user
-const UpdateUser = async (id, userData) => {
-    try {
-        const response = await axios.put(config.apiUrl + `users/update/${id}`, userData, {
-            headers: getAuthHeaders()
-        });
-        if (response.data?.success && response.data.user && authService.isSelf(id)) {
-            authService.setCurrentUser(response.data.user);
-        }
-        return {
-            status: response.status,
-            message: response.data.message || "User updated successfully",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("UpdateUser Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to update user. Please try again."
-        };
-    }
-};
-
-// Admin reset user password
-const ResetUserPassword = async (id, newPassword) => {
-    try {
-        const response = await axios.put(
-            config.apiUrl + `users/${id}/reset-password`,
-            { newPassword },
-            { headers: getAuthHeaders() }
-        );
-        return {
-            status: response.status,
-            message: response.data.message || "Password reset successfully",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("ResetUserPassword Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to reset password. Please try again."
-        };
-    }
-};
-
-// Toggle block / unblock status
-const ToggleUserBlock = async (id) => {
-    try {
-        const response = await axios.put(
-            config.apiUrl + `users/${id}/toggle-block`,
-            {},
-            { headers: getAuthHeaders() }
-        );
-        return {
-            status: response.status,
-            message: response.data.message || "User status updated",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("ToggleUserBlock Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to update user status. Please try again."
-        };
-    }
-};
+const ToggleUserBlock = (id) =>
+    safeApiRequest(() => api.put(`/users/${id}/toggle-block`, {}), "Unable to update user status. Please try again.");
 
 export const userService = {
-    getUsers: async (params = {}) => {
-        const query = new URLSearchParams();
-        if (params.page !== undefined) query.append("page", params.page);
-        if (params.pageSize !== undefined) query.append("pageSize", params.pageSize);
-        if (params.search) query.append("search", params.search);
-        if (params.role && params.role !== "all") query.append("role", params.role);
-        if (params.status && params.status !== "all") query.append("status", params.status);
-        if (params.all) query.append("all", params.all);
-
-        const url = config.apiUrl + `users/list${query.toString() ? `?${query.toString()}` : ""}`;
-        const res = await axios.get(url, { headers: getAuthHeaders() });
-        return res.data;
-    },
-    addUser: async (userData) => {
-        const res = await axios.post(config.apiUrl + "users/add", userData, { headers: getAuthHeaders() });
-        return res.data;
-    },
+    getUsers: async (params = {}) => (await api.get("/users/list", { params: cleanParams(params) })).data,
+    addUser: async (userData) => (await api.post("/users/add", userData)).data,
     editUser: async (id, userData) => {
-        const res = await axios.put(config.apiUrl + `users/update/${id}`, userData, { headers: getAuthHeaders() });
+        const res = await api.put(`/users/update/${id}`, userData);
         if (res.data?.success && res.data.user && authService.isSelf(id)) {
             authService.setCurrentUser(res.data.user);
         }
         return res.data;
     },
-    resetUserPassword: async (id, newPassword) => {
-        const res = await axios.put(config.apiUrl + `users/${id}/reset-password`, { newPassword }, { headers: getAuthHeaders() });
-        return res.data;
-    },
-    toggleUserBlock: async (id) => {
-        const res = await axios.put(config.apiUrl + `users/${id}/toggle-block`, {}, { headers: getAuthHeaders() });
-        return res.data;
-    }
+    resetUserPassword: async (id, newPassword) => (await api.put(`/users/${id}/reset-password`, { newPassword })).data,
+    toggleUserBlock: async (id) => (await api.put(`/users/${id}/toggle-block`, {})).data
 };
 
 export {

@@ -1,10 +1,5 @@
 import axios from "axios";
-import config from "../config";
-
-const getAuthHeaders = () => {
-  const token = sessionStorage.getItem("token") || localStorage.getItem("token");
-  return token ? { Authorization: `Bearer ${token}` } : {};
-};
+import api from "./api";
 
 function dataUrlToFile(dataUrl, filename) {
   const [header, data] = dataUrl.split(",");
@@ -105,11 +100,11 @@ export async function uploadToR2IfNeeded(fileOrImage, locationOrOptions = "Produ
   body.append("compress", String(shouldCompress !== false));
 
   // Calls single unified endpoint /api/upload with location parameter
-  const response = await axios.post(
-    config.apiUrl + `upload?location=${encodeURIComponent(location)}&compress=${shouldCompress !== false}`,
+  const response = await api.post(
+    `/upload?location=${encodeURIComponent(location)}&compress=${shouldCompress !== false}`,
     body,
     {
-      headers: { ...getAuthHeaders(), "Content-Type": "multipart/form-data" },
+      headers: { "Content-Type": "multipart/form-data" },
       timeout: 60000,
     }
   );

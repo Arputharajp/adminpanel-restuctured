@@ -1,170 +1,44 @@
-import axios from "axios";
-import config from "../config";
+import api, { safeApiRequest } from "./api";
 
-const getAuthHeaders = () => {
-    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
+const cleanParams = (params = {}) => {
+    const cleaned = {};
+    if (params.search) cleaned.search = params.search;
+    if (params.status && params.status !== "all") cleaned.status = params.status;
+    if (params.updated_date) cleaned.updated_date = params.updated_date;
+    return cleaned;
 };
 
-// Fetch list of websites with metrics and filters
-const GetWebsites = async (params = {}) => {
-    try {
-        const response = await axios.get(config.apiUrl + "websites/list", {
-            params,
-            headers: getAuthHeaders()
-        });
+const GetWebsites = (params = {}) =>
+    safeApiRequest(() => api.get("/websites/list", { params }), "Unable to fetch websites. Please try again.");
 
-        if (response.status === 200) {
-            return {
-                status: 200,
-                message: response.data.message || "Websites retrieved successfully",
-                ...response.data
-            };
-        }
-    } catch (error) {
-        console.error("GetWebsites Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to fetch websites. Please try again."
-        };
-    }
-};
+const GetWebsiteById = (id) =>
+    safeApiRequest(() => api.get(`/websites/${id}`), "Unable to fetch website. Please try again.");
 
-// Fetch single website by ID
-const GetWebsiteById = async (id) => {
-    try {
-        const response = await axios.get(config.apiUrl + `websites/${id}`, {
-            headers: getAuthHeaders()
-        });
+const CreateWebsite = (payload) =>
+    safeApiRequest(() => api.post("/websites/add", payload), "Unable to create website. Please try again.");
 
-        if (response.status === 200) {
-            return {
-                status: 200,
-                message: response.data.message || "Website retrieved successfully",
-                ...response.data
-            };
-        }
-    } catch (error) {
-        console.error("GetWebsiteById Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to fetch website. Please try again."
-        };
-    }
-};
+const UpdateWebsite = (id, payload) =>
+    safeApiRequest(() => api.put(`/websites/update/${id}`, payload), "Unable to update website. Please try again.");
 
-// Create new website
-const CreateWebsite = async (payload) => {
-    try {
-        const response = await axios.post(config.apiUrl + "websites/add", payload, {
-            headers: getAuthHeaders()
-        });
-
-        return {
-            status: response.status,
-            message: response.data.message || "Website created successfully",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("CreateWebsite Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to create website. Please try again."
-        };
-    }
-};
-
-// Update existing website
-const UpdateWebsite = async (id, payload) => {
-    try {
-        const response = await axios.put(config.apiUrl + `websites/update/${id}`, payload, {
-            headers: getAuthHeaders()
-        });
-
-        return {
-            status: response.status,
-            message: response.data.message || "Website updated successfully",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("UpdateWebsite Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to update website. Please try again."
-        };
-    }
-};
-
-// Fetch content sections & key-value pairs for a website
-const GetWebsiteContent = async (id) => {
-    try {
-        const response = await axios.get(config.apiUrl + `websites/${id}/content`, {
-            headers: getAuthHeaders()
-        });
-
-        return {
-            status: response.status,
-            message: response.data.message || "Website content retrieved",
-            ...response.data
-        };
-    } catch (error) {
-        console.error("GetWebsiteContent Error:", error.response?.data || error.message);
-        return {
-            status: error.response?.status || 500,
-            message: error.response?.data?.message || "Unable to fetch website content. Please try again."
-        };
-    }
-};
+const GetWebsiteContent = (id) =>
+    safeApiRequest(() => api.get(`/websites/${id}/content`), "Unable to fetch website content. Please try again.");
 
 export const websiteService = {
-    getWebsites: async (params = {}) => {
-        const query = new URLSearchParams();
-        if (params.search) query.append("search", params.search);
-        if (params.status && params.status !== "all") query.append("status", params.status);
-        if (params.updated_date) query.append("updated_date", params.updated_date);
-
-        const queryString = query.toString();
-        const url = config.apiUrl + (queryString ? `websites/list?${queryString}` : "websites/list");
-        const response = await axios.get(url, { headers: getAuthHeaders() });
-        return response.data;
-    },
-    getWebsite: async (id) => {
-        const response = await axios.get(config.apiUrl + `websites/${id}`, { headers: getAuthHeaders() });
-        return response.data;
-    },
-    createWebsite: async (payload) => {
-        const response = await axios.post(config.apiUrl + "websites/add", payload, { headers: getAuthHeaders() });
-        return response.data;
-    },
-    updateWebsite: async (id, payload) => {
-        const response = await axios.put(config.apiUrl + `websites/update/${id}`, payload, { headers: getAuthHeaders() });
-        return response.data;
-    },
-    getWebsiteContent: async (id) => {
-        const response = await axios.get(config.apiUrl + `websites/${id}/content`, { headers: getAuthHeaders() });
-        return response.data;
-    },
-    saveWebsiteSection: async (id, payload) => {
-        const response = await axios.post(config.apiUrl + `websites/${id}/content`, payload, { headers: getAuthHeaders() });
-        return response.data;
-    },
-    updateContentEntry: async (id, configId, payload) => {
-        const response = await axios.put(config.apiUrl + `websites/${id}/content/${configId}`, payload, { headers: getAuthHeaders() });
-        return response.data;
-    },
+    getWebsites: async (params = {}) => (await api.get("/websites/list", { params: cleanParams(params) })).data,
+    getWebsite: async (id) => (await api.get(`/websites/${id}`)).data,
+    createWebsite: async (payload) => (await api.post("/websites/add", payload)).data,
+    updateWebsite: async (id, payload) => (await api.put(`/websites/update/${id}`, payload)).data,
+    getWebsiteContent: async (id) => (await api.get(`/websites/${id}/content`)).data,
+    saveWebsiteSection: async (id, payload) => (await api.post(`/websites/${id}/content`, payload)).data,
+    updateContentEntry: async (id, configId, payload) => (await api.put(`/websites/${id}/content/${configId}`, payload)).data,
     uploadLogo: async (file) => {
         const formData = new FormData();
         formData.append("file", file);
         formData.append("location", "Logo");
         formData.append("compress", "true");
-
-        const response = await axios.post(config.apiUrl + "upload", formData, {
-            headers: {
-                ...getAuthHeaders(),
-                "Content-Type": "multipart/form-data"
-            }
-        });
-        return response.data;
+        return (await api.post("/upload", formData, {
+            headers: { "Content-Type": "multipart/form-data" }
+        })).data;
     }
 };
 

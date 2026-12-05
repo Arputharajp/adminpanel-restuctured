@@ -16,9 +16,16 @@
  */
 
 const express = require("express");
+const { Op } = require("sequelize");
 const sequelize = require("../config/database");
 const authMiddleware = require("../middleware/authMiddleware");
 const Document = require("../models/Document");
+const DocumentItem = require("../models/DocumentItem");
+const Company = require("../models/Company");
+const FinanceYear = require("../models/FinanceYear");
+const User = require("../models/User");
+const Item = require("../models/Item");
+const Scale = require("../models/Scale");
 const { DOCUMENT_TYPE, DOCUMENT_STATUS } = Document;
 const { notifyAdmins } = require("../utils/notificationHelper");
 const { validId, uploadNone } = require("../utils/routeHelper");
@@ -34,36 +41,63 @@ function isAdminUser(currentUser = {}) {
     return role === "admin";
 }
 
+function formatDateOnly(val) {
+    if (!val) return null;
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        return `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, "0")}-${String(val.getDate()).padStart(2, "0")}`;
+    }
+    const str = String(val).trim();
+    return str ? str.slice(0, 10) : null;
+}
+
 async function getDocumentItems(documentId) {
-    const sql = `
-        SELECT
-            di.*,
-            i.name AS item_name,
-            i.image AS item_image,
-            i.stockCount AS item_stock,
-            s.name AS scale_name
-        FROM \`document_item\` di
-        LEFT JOIN \`item\` i ON i.id = di.item_id
-        LEFT JOIN \`scale\` s ON s.id = di.scale_id
-        WHERE di.document_id = ?
-        ORDER BY di.id ASC
-    `;
-    const [rows] = await sequelize.query(sql, { replacements: [documentId] });
-    return rows;
+    const rows = await DocumentItem.findAll({
+        where: { document_id: documentId },
+        order: [["id", "ASC"]],
+        raw: true
+    });
+    if (!rows.length) return [];
+
+    const itemIds = [...new Set(rows.map((r) => r.item_id).filter(Boolean))];
+    const scaleIds = [...new Set(rows.map((r) => r.scale_id).filter(Boolean))];
+
+    const [items, scales] = await Promise.all([
+        itemIds.length ? Item.findAll({ where: { id: { [Op.in]: itemIds } }, attributes: ["id", "name", "image", "stockCount"], raw: true }) : [],
+        scaleIds.length ? Scale.findAll({ where: { id: { [Op.in]: scaleIds } }, attributes: ["id", "name"], raw: true }) : []
+    ]);
+
+    const itemMap = new Map(items.map((i) => [Number(i.id), i]));
+    const scaleMap = new Map(scales.map((s) => [Number(s.id), s.name]));
+
+    return rows.map((di) => {
+        const it = itemMap.get(Number(di.item_id));
+        return {
+            ...di,
+            item_name: it ? it.name : null,
+            item_image: it ? it.image : null,
+            item_stock: it ? it.stockCount : null,
+            scale_name: di.scale_id ? scaleMap.get(Number(di.scale_id)) || null : null
+        };
+    });
 }
 
 async function recalculateDocumentTotals(documentId, transaction = null) {
     const txOpt = transaction ? { transaction } : {};
-    const [items] = await sequelize.query(
-        "SELECT price, quantity, discountPercentage, taxPercentage, inclusive_tax, total FROM `document_item` WHERE document_id = ? AND status = 'active'",
-        { replacements: [documentId], ...txOpt }
-    );
+    const items = await DocumentItem.findAll({
+        attributes: ["price", "quantity", "discountPercentage", "taxPercentage", "inclusive_tax", "total"],
+        where: { document_id: documentId, status: "active" },
+        raw: true,
+        ...txOpt
+    });
     const totals = Document.calculateTotals(items || []);
-    await sequelize.query(
-        `UPDATE \`document\`
-         SET total_item = ?, total_sub = ?, total_discount = ?, total_tax = ?
-         WHERE id = ?`,
-        { replacements: [totals.total_item, totals.total_sub, totals.total_discount, totals.total_tax, documentId], ...txOpt }
+    await Document.update(
+        {
+            total_item: totals.total_item,
+            total_sub: totals.total_sub,
+            total_discount: totals.total_discount,
+            total_tax: totals.total_tax
+        },
+        { where: { id: documentId }, ...txOpt }
     );
     return totals;
 }
@@ -79,15 +113,17 @@ async function generateReferenceNumber(type = "sale", transaction = null) {
     const currentYear = new Date().getFullYear();
     const pattern = `${prefix}-${currentYear}-%`;
 
-    const [rows] = await sequelize.query(
-        "SELECT document_reference_number FROM `document` WHERE document_reference_number LIKE ? ORDER BY id DESC LIMIT 1",
-        { replacements: [pattern], ...txOpt }
-    );
+    const lastRow = await Document.findOne({
+        attributes: ["document_reference_number"],
+        where: { document_reference_number: { [Op.like]: pattern } },
+        order: [["id", "DESC"]],
+        raw: true,
+        ...txOpt
+    });
 
     let nextSeq = 1;
-    if (rows && rows.length > 0 && rows[0].document_reference_number) {
-        const lastRef = rows[0].document_reference_number;
-        const parts = lastRef.split("-");
+    if (lastRow && lastRow.document_reference_number) {
+        const parts = lastRow.document_reference_number.split("-");
         const lastNum = parseInt(parts[parts.length - 1], 10);
         if (!isNaN(lastNum)) {
             nextSeq = lastNum + 1;
@@ -97,53 +133,58 @@ async function generateReferenceNumber(type = "sale", transaction = null) {
     return `${prefix}-${currentYear}-${String(nextSeq).padStart(4, "0")}`;
 }
 
-async function fetchDocumentById(id) {
-    const query = `
-        SELECT 
-            d.id,
-            d.type,
-            d.document_type,
-            d.document_reference_number,
-            DATE_FORMAT(d.document_date, '%Y-%m-%d') AS document_date,
-            DATE_FORMAT(d.document_date, '%Y-%m-%d') AS date,
-            d.company_id,
-            c.name AS company_name,
-            c.logo AS company_logo,
-            d.finance_year_id,
-            fy.name AS finance_year_name,
-            fy.code AS finance_year_code,
-            d.private_note,
-            d.public_note,
-            d.created_date_time,
-            d.created_by,
-            u.name AS creator_name,
-            u.userName AS creator_username,
-            d.update_date_time,
-            d.updated_by,
-            d.status,
-            d.total_item,
-            COALESCE(d.total_sub, 0) AS total_sub,
-            COALESCE(d.total_discount, 0) AS total_discount,
-            COALESCE(d.total_tax, 0) AS total_tax,
-            ROUND(COALESCE(d.total_sub, 0) - COALESCE(d.total_discount, 0) + COALESCE(d.total_tax, 0), 2) AS grand_total
-        FROM \`document\` d
-        LEFT JOIN \`company\` c ON c.id = d.company_id
-        LEFT JOIN \`financeyear\` fy ON fy.id = d.finance_year_id
-        LEFT JOIN \`user\` u ON u.id = d.created_by
-        WHERE d.id = ?
-    `;
+async function enrichDocuments(docs) {
+    if (!docs.length) return [];
+    const [companies, financeYears, users] = await Promise.all([
+        Company.findAll({ attributes: ["id", "name", "logo"], raw: true }),
+        FinanceYear.findAll({ attributes: ["id", "name", "code"], raw: true }),
+        User.findAll({ attributes: ["id", "name", "userName"], raw: true })
+    ]);
 
-    const [rows] = await sequelize.query(query, { replacements: [id] });
-    if (!rows || rows.length === 0) {
+    const companyMap = new Map(companies.map((c) => [Number(c.id), c]));
+    const fyMap = new Map(financeYears.map((fy) => [Number(fy.id), fy]));
+    const userMap = new Map(users.map((u) => [Number(u.id), u]));
+
+    return docs.map((d) => {
+        const comp = d.company_id ? companyMap.get(Number(d.company_id)) : null;
+        const fy = d.finance_year_id ? fyMap.get(Number(d.finance_year_id)) : null;
+        const usr = d.created_by ? userMap.get(Number(d.created_by)) : null;
+        const docDate = formatDateOnly(d.document_date);
+        const sub = Number(d.total_sub) || 0;
+        const disc = Number(d.total_discount) || 0;
+        const tax = Number(d.total_tax) || 0;
+        const grand = Number((sub - disc + tax).toFixed(2));
+
+        return {
+            ...d,
+            document_date: docDate,
+            date: docDate,
+            company_name: comp ? comp.name : null,
+            company_logo: comp ? comp.logo : null,
+            finance_year_name: fy ? fy.name : null,
+            finance_year_code: fy ? fy.code : null,
+            creator_name: usr ? usr.name : null,
+            creator_username: usr ? usr.userName : null,
+            total_sub: sub,
+            total_discount: disc,
+            total_tax: tax,
+            grand_total: grand
+        };
+    });
+}
+
+async function fetchDocumentById(id) {
+    const doc = await Document.findByPk(id, { raw: true });
+    if (!doc) {
         const err = new Error(`Document with ID ${id} not found`);
         err.statusCode = 404;
         throw err;
     }
 
-    const document = rows[0];
-    document.items = await getDocumentItems(id);
-    document.document_items = document.items;
-    return document;
+    const [enriched] = await enrichDocuments([doc]);
+    enriched.items = await getDocumentItems(id);
+    enriched.document_items = enriched.items;
+    return enriched;
 }
 
 // 1. Metadata and Calculator routes first
@@ -154,11 +195,15 @@ router.get("/meta", authMiddleware, async (req, res) => {
         const isAdmin = !currentUser?.role || isAdminUser(currentUser);
         const showAllFinanceYears = isAdmin || Boolean(options?.includeAllFinanceYears);
 
-        const [companies] = await sequelize.query("SELECT id, name, logo FROM `company` WHERE status = 'active' ORDER BY name ASC");
-        const fySql = showAllFinanceYears
-            ? "SELECT id, name, code, description, currentYear, closed, status FROM `financeyear` WHERE status = 'active' ORDER BY id DESC"
-            : "SELECT id, name, code, description, currentYear, closed, status FROM `financeyear` WHERE status = 'active' AND currentYear = 1 ORDER BY id DESC";
-        const [rawFinanceYears] = await sequelize.query(fySql);
+        const fyWhere = showAllFinanceYears ? { status: "active" } : { status: "active", currentYear: 1 };
+
+        const [companies, rawFinanceYears, items, scales] = await Promise.all([
+            Company.findAll({ attributes: ["id", "name", "logo"], where: { status: "active" }, order: [["name", "ASC"]], raw: true }),
+            FinanceYear.findAll({ attributes: ["id", "name", "code", "description", "currentYear", "closed", "status"], where: fyWhere, order: [["id", "DESC"]], raw: true }),
+            Item.findAll({ attributes: ["id", "name", "description", "image", "price", "discountPercentage", "taxPercentage", "stockCount"], where: { status: "active" }, order: [["name", "ASC"]], raw: true }),
+            Scale.findAll({ attributes: ["id", "name"], where: { status: "active" }, order: [["name", "ASC"]], raw: true })
+        ]);
+
         const financeYears = (rawFinanceYears || []).map((fy) => {
             const range = getFinancialYearDateRange(fy);
             return {
@@ -167,9 +212,6 @@ router.get("/meta", authMiddleware, async (req, res) => {
                 endDate: range?.endDate || null
             };
         });
-
-        const [items] = await sequelize.query("SELECT id, name, description, image, price, discountPercentage, taxPercentage, stockCount FROM `item` WHERE status = 'active' ORDER BY name ASC");
-        const [scales] = await sequelize.query("SELECT id, name FROM `scale` WHERE status = 'active' ORDER BY name ASC");
 
         return res.json({
             success: true,
@@ -223,85 +265,64 @@ router.post("/items/calculate", authMiddleware, handleCalculateLineTotal);
 router.get("/list", authMiddleware, async (req, res) => {
     try {
         const params = req.query;
-        let query = `
-            SELECT 
-                d.id,
-                d.type,
-                d.document_type,
-                d.document_reference_number,
-                DATE_FORMAT(d.document_date, '%Y-%m-%d') AS document_date,
-                DATE_FORMAT(d.document_date, '%Y-%m-%d') AS date,
-                d.company_id,
-                c.name AS company_name,
-                c.logo AS company_logo,
-                d.finance_year_id,
-                fy.name AS finance_year_name,
-                fy.code AS finance_year_code,
-                d.private_note,
-                d.public_note,
-                d.created_date_time,
-                d.created_by,
-                u.name AS creator_name,
-                u.userName AS creator_username,
-                d.update_date_time,
-                d.updated_by,
-                d.status,
-                d.total_item,
-                COALESCE(d.total_sub, 0) AS total_sub,
-                COALESCE(d.total_discount, 0) AS total_discount,
-                COALESCE(d.total_tax, 0) AS total_tax,
-                ROUND(COALESCE(d.total_sub, 0) - COALESCE(d.total_discount, 0) + COALESCE(d.total_tax, 0), 2) AS grand_total
-            FROM \`document\` d
-            LEFT JOIN \`company\` c ON c.id = d.company_id
-            LEFT JOIN \`financeyear\` fy ON fy.id = d.finance_year_id
-            LEFT JOIN \`user\` u ON u.id = d.created_by
-            WHERE 1=1
-        `;
-        const queryParams = [];
+        const docs = await Document.findAll({
+            order: [["id", "ASC"]],
+            raw: true
+        });
+        let allRows = await enrichDocuments(docs);
 
         if (params.search && params.search.trim()) {
-            const s = `%${params.search.trim()}%`;
-            query += " AND (d.document_reference_number LIKE ? OR d.document_type LIKE ? OR d.type LIKE ? OR d.private_note LIKE ? OR d.public_note LIKE ? OR c.name LIKE ? OR fy.name LIKE ? OR fy.code LIKE ?)";
-            queryParams.push(s, s, s, s, s, s, s, s);
+            const term = params.search.trim().toLowerCase();
+            allRows = allRows.filter((r) =>
+                String(r.document_reference_number || "").toLowerCase().includes(term) ||
+                String(r.document_type || "").toLowerCase().includes(term) ||
+                String(r.type || "").toLowerCase().includes(term) ||
+                String(r.private_note || "").toLowerCase().includes(term) ||
+                String(r.public_note || "").toLowerCase().includes(term) ||
+                String(r.company_name || "").toLowerCase().includes(term) ||
+                String(r.finance_year_name || "").toLowerCase().includes(term) ||
+                String(r.finance_year_code || "").toLowerCase().includes(term)
+            );
         }
 
         if (params.type && params.type !== "all") {
-            query += " AND d.type = ?";
-            queryParams.push(params.type.trim().toLowerCase());
+            const t = params.type.trim().toLowerCase();
+            allRows = allRows.filter((r) => String(r.type || "").toLowerCase() === t);
         }
 
         if (params.document_type && params.document_type !== "all") {
-            query += " AND d.document_type = ?";
-            queryParams.push(params.document_type.trim());
+            const dt = params.document_type.trim();
+            allRows = allRows.filter((r) => r.document_type === dt);
         }
 
         if (params.company_id && params.company_id !== "all") {
-            query += " AND d.company_id = ?";
-            queryParams.push(params.company_id);
+            allRows = allRows.filter((r) => Number(r.company_id) === Number(params.company_id));
         }
 
         if (params.finance_year_id && params.finance_year_id !== "all") {
-            query += " AND d.finance_year_id = ?";
-            queryParams.push(params.finance_year_id);
+            allRows = allRows.filter((r) => Number(r.finance_year_id) === Number(params.finance_year_id));
         }
 
         if (params.status && params.status !== "all") {
-            query += " AND d.status = ?";
-            queryParams.push(params.status.trim().toLowerCase());
+            const st = params.status.trim().toLowerCase();
+            allRows = allRows.filter((r) => String(r.status || "").toLowerCase() === st);
         }
 
         if (params.from_date) {
-            query += " AND DATE(COALESCE(d.document_date, d.created_date_time)) >= ?";
-            queryParams.push(String(params.from_date).trim().slice(0, 10));
+            const from = String(params.from_date).trim().slice(0, 10);
+            allRows = allRows.filter((r) => {
+                const d = r.document_date || formatDateOnly(r.created_date_time);
+                return d && d >= from;
+            });
         }
         if (params.to_date) {
-            query += " AND DATE(COALESCE(d.document_date, d.created_date_time)) <= ?";
-            queryParams.push(String(params.to_date).trim().slice(0, 10));
+            const to = String(params.to_date).trim().slice(0, 10);
+            allRows = allRows.filter((r) => {
+                const d = r.document_date || formatDateOnly(r.created_date_time);
+                return d && d <= to;
+            });
         }
 
-        query += " ORDER BY d.id ASC";
-
-        const [allRows] = await sequelize.query(query, { replacements: queryParams });
         const total = allRows.length;
 
         let totalSub = 0;
@@ -332,18 +353,22 @@ router.get("/list", authMiddleware, async (req, res) => {
             if (params.includeItems === true || params.includeItems === "true") {
                 const docIds = allRows.map((r) => r.id).filter(Boolean);
                 if (docIds.length > 0) {
-                    const [itemRows] = await sequelize.query(
-                        `SELECT di.*, i.name AS item_name
-                         FROM \`document_item\` di
-                         LEFT JOIN \`item\` i ON i.id = di.item_id
-                         WHERE di.document_id IN (?) AND di.status = 'active'
-                         ORDER BY di.document_id ASC, di.id ASC`,
-                        { replacements: [docIds] }
-                    );
+                    const itemRows = await DocumentItem.findAll({
+                        where: { document_id: { [Op.in]: docIds }, status: "active" },
+                        order: [["document_id", "ASC"], ["id", "ASC"]],
+                        raw: true
+                    });
+                    const itemIds = [...new Set(itemRows.map((it) => it.item_id).filter(Boolean))];
+                    const itemsList = itemIds.length
+                        ? await Item.findAll({ where: { id: { [Op.in]: itemIds } }, attributes: ["id", "name"], raw: true })
+                        : [];
+                    const itemMap = new Map(itemsList.map((i) => [Number(i.id), i.name]));
+
                     const itemsByDoc = new Map();
                     for (const it of itemRows || []) {
+                        const enrichedItem = { ...it, item_name: itemMap.get(Number(it.item_id)) || null };
                         if (!itemsByDoc.has(it.document_id)) itemsByDoc.set(it.document_id, []);
-                        itemsByDoc.get(it.document_id).push(it);
+                        itemsByDoc.get(it.document_id).push(enrichedItem);
                     }
                     for (const r of allRows) {
                         r.items = itemsByDoc.get(r.id) || [];
@@ -444,11 +469,13 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
             if (!refNo || refNo.toLowerCase() === "auto") {
                 refNo = await generateReferenceNumber(type, t);
             } else {
-                const [existing] = await sequelize.query(
-                    "SELECT id FROM `document` WHERE document_reference_number = ? LIMIT 1",
-                    { replacements: [refNo], transaction: t }
-                );
-                if (existing.length > 0) {
+                const existing = await Document.findOne({
+                    attributes: ["id"],
+                    where: { document_reference_number: refNo },
+                    raw: true,
+                    transaction: t
+                });
+                if (existing) {
                     const err = new Error(`Document with reference number '${refNo}' already exists`);
                     err.statusCode = 400;
                     throw err;
@@ -483,10 +510,13 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
             let selectedFyId = hasExplicitFy ? Number(rawFyInput) : null;
 
             if (!hasExplicitFy) {
-                const [activeFys] = await sequelize.query(
-                    "SELECT id, name, code, description, currentYear, closed, status FROM `financeyear` WHERE status = 'active' ORDER BY currentYear DESC, id DESC",
-                    { transaction: t }
-                );
+                const activeFys = await FinanceYear.findAll({
+                    attributes: ["id", "name", "code", "description", "currentYear", "closed", "status"],
+                    where: { status: "active" },
+                    order: [["currentYear", "DESC"], ["id", "DESC"]],
+                    raw: true,
+                    transaction: t
+                });
                 const matchingFy = activeFys.find((fy) => isDateInFinancialYear(formattedDocDate, fy));
                 if (matchingFy) {
                     selectedFyId = matchingFy.id;
@@ -502,16 +532,16 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
                 throw err;
             }
 
-            const [validFyRows] = await sequelize.query(
-                "SELECT id, name, code, description, currentYear, closed, status FROM `financeyear` WHERE id = ?",
-                { replacements: [selectedFyId], transaction: t }
-            );
-            if (validFyRows.length === 0) {
+            const selectedFy = await FinanceYear.findByPk(selectedFyId, {
+                attributes: ["id", "name", "code", "description", "currentYear", "closed", "status"],
+                raw: true,
+                transaction: t
+            });
+            if (!selectedFy) {
                 const err = new Error("Selected Financial Year does not exist in records");
                 err.statusCode = 400;
                 throw err;
             }
-            const selectedFy = validFyRows[0];
             if (selectedFy.status && String(selectedFy.status).toLowerCase() !== "active") {
                 const err = new Error("Selected Financial Year is inactive");
                 err.statusCode = 400;
@@ -536,34 +566,30 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
                 throw err;
             }
 
-            const [newDocId] = await sequelize.query(
-                `INSERT INTO \`document\` (
-                    type, document_type, document_reference_number, document_date,
-                    company_id, finance_year_id, private_note, public_note,
-                    created_date_time, created_by, update_date_time, updated_by,
-                    status, total_item, total_sub, total_discount, total_tax
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NOW(), ?, ?, ?, ?, ?, ?)`,
+            const now = new Date();
+            const createdDoc = await Document.create(
                 {
-                    replacements: [
-                        type.trim().toLowerCase(),
-                        document_type,
-                        refNo,
-                        formattedDocDate,
-                        company_id || null,
-                        selectedFyId,
-                        private_note || null,
-                        public_note || null,
-                        userId || null,
-                        userId || null,
-                        status === "inactive" ? "inactive" : "active",
-                        calculatedTotals.total_item,
-                        calculatedTotals.total_sub,
-                        calculatedTotals.total_discount,
-                        calculatedTotals.total_tax
-                    ],
-                    transaction: t
-                }
+                    type: type.trim().toLowerCase(),
+                    document_type,
+                    document_reference_number: refNo,
+                    document_date: formattedDocDate,
+                    company_id: company_id || null,
+                    finance_year_id: selectedFyId,
+                    private_note: private_note || null,
+                    public_note: public_note || null,
+                    created_date_time: now,
+                    created_by: userId || null,
+                    update_date_time: now,
+                    updated_by: userId || null,
+                    status: status === "inactive" ? "inactive" : "active",
+                    total_item: calculatedTotals.total_item,
+                    total_sub: calculatedTotals.total_sub,
+                    total_discount: calculatedTotals.total_discount,
+                    total_tax: calculatedTotals.total_tax
+                },
+                { transaction: t }
             );
+            const newDocId = createdDoc.id;
 
             if (document_items.length > 0) {
                 for (const item of document_items) {
@@ -576,30 +602,25 @@ router.post("/add", authMiddleware, uploadNone, async (req, res) => {
                     const line = Document.calculateLineTotal(p, discPct, taxPct, qty, inclusiveTax);
                     const lineTotal = line.total;
 
-                    await sequelize.query(
-                        `INSERT INTO \`document_item\` (
-                            document_id, item_id, scale_id, description, price, quantity,
-                            discountPercentage, taxPercentage, inclusive_tax, total,
-                            created_date_time, created_by, update_date_time, updated_by, status
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NOW(), ?, ?)`,
+                    await DocumentItem.create(
                         {
-                            replacements: [
-                                newDocId,
-                                item.item_id,
-                                item.scale_id ? Number(item.scale_id) : null,
-                                item.description || null,
-                                p,
-                                qty,
-                                line.discountPercentage,
-                                line.taxPercentage,
-                                inclusiveTax ? 1 : 0,
-                                lineTotal,
-                                userId || null,
-                                userId || null,
-                                item.status === "inactive" ? "inactive" : "active"
-                            ],
-                            transaction: t
-                        }
+                            document_id: newDocId,
+                            item_id: item.item_id,
+                            scale_id: item.scale_id ? Number(item.scale_id) : null,
+                            description: item.description || null,
+                            price: p,
+                            quantity: qty,
+                            discountPercentage: line.discountPercentage,
+                            taxPercentage: line.taxPercentage,
+                            inclusive_tax: inclusiveTax,
+                            total: lineTotal,
+                            created_date_time: now,
+                            created_by: userId || null,
+                            update_date_time: now,
+                            updated_by: userId || null,
+                            status: item.status === "inactive" ? "inactive" : "active"
+                        },
+                        { transaction: t }
                     );
                 }
 
@@ -658,18 +679,17 @@ const handleUpdateDocument = async (req, res) => {
         const userId = currentUser.id || null;
 
         await sequelize.transaction(async (t) => {
-            const [rows] = await sequelize.query(
-                "SELECT * FROM `document` WHERE id = ? FOR UPDATE",
-                { replacements: [doc_id], transaction: t }
-            );
+            const existingDoc = await Document.findByPk(doc_id, {
+                lock: t.LOCK.UPDATE,
+                raw: true,
+                transaction: t
+            });
 
-            if (!rows || rows.length === 0) {
+            if (!existingDoc) {
                 const err = new Error(`Document with ID ${doc_id} not found`);
                 err.statusCode = 404;
                 throw err;
             }
-
-            const existingDoc = rows[0];
 
             const type = data.type ? String(data.type).trim().toLowerCase() : existingDoc.type;
             const document_type = data.document_type ? String(data.document_type).trim() : existingDoc.document_type;
@@ -693,12 +713,12 @@ const handleUpdateDocument = async (req, res) => {
             }
 
             if (finance_year_id) {
-                const [fyRows] = await sequelize.query(
-                    "SELECT id, name, code, description, currentYear, closed, status FROM `financeyear` WHERE id = ?",
-                    { replacements: [finance_year_id], transaction: t }
-                );
-                if (fyRows && fyRows.length > 0) {
-                    const selectedFy = fyRows[0];
+                const selectedFy = await FinanceYear.findByPk(finance_year_id, {
+                    attributes: ["id", "name", "code", "description", "currentYear", "closed", "status"],
+                    raw: true,
+                    transaction: t
+                });
+                if (selectedFy) {
                     if (formattedDocDate && !isDateInFinancialYear(formattedDocDate, selectedFy)) {
                         const range = getFinancialYearDateRange(selectedFy);
                         const err = new Error(
@@ -712,43 +732,26 @@ const handleUpdateDocument = async (req, res) => {
                 }
             }
 
-            await sequelize.query(
-                `UPDATE \`document\` SET
-                    type = ?,
-                    document_type = ?,
-                    document_reference_number = ?,
-                    document_date = ?,
-                    company_id = ?,
-                    finance_year_id = ?,
-                    private_note = ?,
-                    public_note = ?,
-                    update_date_time = NOW(),
-                    updated_by = ?,
-                    status = ?
-                WHERE id = ?`,
+            const now = new Date();
+            await Document.update(
                 {
-                    replacements: [
-                        type,
-                        document_type,
-                        document_reference_number,
-                        formattedDocDate,
-                        company_id,
-                        finance_year_id,
-                        private_note,
-                        public_note,
-                        userId,
-                        status,
-                        doc_id
-                    ],
-                    transaction: t
-                }
+                    type,
+                    document_type,
+                    document_reference_number,
+                    document_date: formattedDocDate,
+                    company_id,
+                    finance_year_id,
+                    private_note,
+                    public_note,
+                    update_date_time: now,
+                    updated_by: userId,
+                    status
+                },
+                { where: { id: doc_id }, transaction: t }
             );
 
             if (Array.isArray(data.document_items)) {
-                await sequelize.query(
-                    "DELETE FROM `document_item` WHERE document_id = ?",
-                    { replacements: [doc_id], transaction: t }
-                );
+                await DocumentItem.destroy({ where: { document_id: doc_id }, transaction: t });
 
                 for (const item of data.document_items) {
                     if (!item.item_id) continue;
@@ -760,30 +763,25 @@ const handleUpdateDocument = async (req, res) => {
                     const line = Document.calculateLineTotal(p, discPct, taxPct, qty, inclusiveTax);
                     const lineTotal = line.total;
 
-                    await sequelize.query(
-                        `INSERT INTO \`document_item\` (
-                            document_id, item_id, scale_id, description, price, quantity,
-                            discountPercentage, taxPercentage, inclusive_tax, total,
-                            created_date_time, created_by, update_date_time, updated_by, status
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NOW(), ?, ?)`,
+                    await DocumentItem.create(
                         {
-                            replacements: [
-                                doc_id,
-                                item.item_id,
-                                item.scale_id ? Number(item.scale_id) : null,
-                                item.description ? String(item.description).trim() : null,
-                                p,
-                                qty,
-                                line.discountPercentage,
-                                line.taxPercentage,
-                                inclusiveTax ? 1 : 0,
-                                lineTotal,
-                                userId,
-                                userId,
-                                item.status === "inactive" ? "inactive" : "active"
-                            ],
-                            transaction: t
-                        }
+                            document_id: doc_id,
+                            item_id: item.item_id,
+                            scale_id: item.scale_id ? Number(item.scale_id) : null,
+                            description: item.description ? String(item.description).trim() : null,
+                            price: p,
+                            quantity: qty,
+                            discountPercentage: line.discountPercentage,
+                            taxPercentage: line.taxPercentage,
+                            inclusive_tax: inclusiveTax,
+                            total: lineTotal,
+                            created_date_time: now,
+                            created_by: userId,
+                            update_date_time: now,
+                            updated_by: userId,
+                            status: item.status === "inactive" ? "inactive" : "active"
+                        },
+                        { transaction: t }
                     );
                 }
 
@@ -838,20 +836,21 @@ router.delete("/delete/:id", authMiddleware, async (req, res) => {
 
     try {
         const targetDoc = await sequelize.transaction(async (t) => {
-            const [rows] = await sequelize.query(
-                "SELECT id, document_reference_number, type, document_type FROM `document` WHERE id = ? LIMIT 1",
-                { replacements: [doc_id], transaction: t }
-            );
+            const doc = await Document.findByPk(doc_id, {
+                attributes: ["id", "document_reference_number", "type", "document_type"],
+                raw: true,
+                transaction: t
+            });
 
-            if (!rows || rows.length === 0) {
+            if (!doc) {
                 const err = new Error(`Document with ID ${doc_id} not found`);
                 err.statusCode = 404;
                 throw err;
             }
 
-            await sequelize.query("DELETE FROM `document_item` WHERE document_id = ?", { replacements: [doc_id], transaction: t });
-            await sequelize.query("DELETE FROM `document` WHERE id = ?", { replacements: [doc_id], transaction: t });
-            return rows[0];
+            await DocumentItem.destroy({ where: { document_id: doc_id }, transaction: t });
+            await Document.destroy({ where: { id: doc_id }, transaction: t });
+            return doc;
         });
 
         try {
