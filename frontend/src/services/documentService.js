@@ -8,6 +8,10 @@ const cleanParams = (params = {}) => {
     if (params.type && params.type !== "all") cleaned.type = params.type;
     if (params.document_type && params.document_type !== "all") cleaned.document_type = params.document_type;
     if (params.company_id && params.company_id !== "all") cleaned.company_id = params.company_id;
+    if (params.company_ids) {
+        const val = Array.isArray(params.company_ids) ? params.company_ids.join(",") : String(params.company_ids).trim();
+        if (val) cleaned.company_ids = val;
+    }
     if (params.finance_year_id && params.finance_year_id !== "all") cleaned.finance_year_id = params.finance_year_id;
     if (params.status && params.status !== "all") cleaned.status = params.status;
     if (params.from_date) cleaned.from_date = params.from_date;

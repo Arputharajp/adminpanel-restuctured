@@ -295,8 +295,21 @@ router.get("/list", authMiddleware, async (req, res) => {
             allRows = allRows.filter((r) => r.document_type === dt);
         }
 
-        if (params.company_id && params.company_id !== "all") {
-            allRows = allRows.filter((r) => Number(r.company_id) === Number(params.company_id));
+        if (params.company_ids) {
+            const ids = (Array.isArray(params.company_ids) ? params.company_ids : String(params.company_ids).split(","))
+                .map((id) => Number(String(id).trim()))
+                .filter((id) => Number.isFinite(id) && id > 0);
+            if (ids.length > 0) {
+                allRows = allRows.filter((r) => ids.includes(Number(r.company_id)));
+            }
+        } else if (params.company_id && params.company_id !== "all") {
+            const ids = String(params.company_id)
+                .split(",")
+                .map((id) => Number(id.trim()))
+                .filter((id) => Number.isFinite(id) && id > 0);
+            if (ids.length > 0) {
+                allRows = allRows.filter((r) => ids.includes(Number(r.company_id)));
+            }
         }
 
         if (params.finance_year_id && params.finance_year_id !== "all") {

@@ -223,10 +223,10 @@ const Login = () => {
             <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
             <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-teal-500/20 blur-3xl pointer-events-none" />
 
-            <div className="relative w-full max-w-sm sm:max-w-md pt-12 pb-8 px-6 sm:px-10 rounded-3xl bg-white/10 dark:bg-slate-900/50 backdrop-blur-xl border border-white/20 shadow-2xl shadow-black/40 transition-all duration-300 hover:border-emerald-400/50 hover:shadow-emerald-900/30">
+            <div className="relative w-full max-w-sm sm:max-w-md pt-20 pb-8 px-6 sm:px-10 rounded-3xl bg-white/10 dark:bg-slate-900/50 backdrop-blur-xl border border-white/20 shadow-2xl shadow-black/40 transition-all duration-300 hover:border-emerald-400/50 hover:shadow-emerald-900/30">
 
                 {/* Herbs Green Brand Emblem */}
-                <div className="absolute -top-11 left-1/2 -translate-x-1/2 flex items-center justify-center w-20 h-20 rounded-full bg-white border-4 border-emerald-400/60 shadow-xl overflow-hidden p-1 transition-transform duration-300 hover:scale-105">
+                <div className="absolute -top-20 left-1/2 -translate-x-1/2 flex items-center justify-center w-36 h-36 rounded-full bg-white border-4 border-emerald-400/60 shadow-xl overflow-hidden p-1 transition-transform duration-300 hover:scale-105">
                     <img src={herbsGreenLogo} alt="Herbs Green Logo" className="w-full h-full object-contain rounded-full" />
                 </div>
 

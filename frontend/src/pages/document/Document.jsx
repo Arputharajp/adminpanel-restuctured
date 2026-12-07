@@ -15,7 +15,7 @@
  * ============================================================================
  */
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   FileText,
@@ -46,6 +46,113 @@ import ExcelExport from "../../components/ExcelExport";
 import documentService from "../../services/documentService";
 import authService from "../../services/authService";
 import { formatVoucherDisplayDate, formatVoucherCurrency, getLocalDateString } from "../../helper";
+
+function CompanyMultiSelect({ options = [], selectedIds = [], onChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  const filtered = options.filter((c) =>
+    String(c.name || "").toLowerCase().includes(searchTerm.toLowerCase())
+  );
+  const allSelected = options.length > 0 && selectedIds.length === options.length;
+
+  const toggleItem = (id) => {
+    const strId = String(id);
+    if (selectedIds.includes(strId)) {
+      onChange(selectedIds.filter((item) => item !== strId));
+    } else {
+      onChange([...selectedIds, strId]);
+    }
+  };
+
+  const getSummaryText = () => {
+    if (selectedIds.length === 0 || allSelected) return "All Companies";
+    if (selectedIds.length === 1) {
+      const found = options.find((c) => String(c.id) === String(selectedIds[0]));
+      return found ? found.name : "1 Selected";
+    }
+    return `${selectedIds.length} Companies`;
+  };
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="w-full flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+      >
+        <span className="truncate">{getSummaryText()}</span>
+        <ChevronDown size={14} className={`ml-1 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+      </button>
+
+      {isOpen && (
+        <div className="absolute z-50 mt-1 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          {options.length > 5 && (
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search company..."
+              className="mb-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          )}
+          <div className="flex items-center justify-between border-b border-slate-100 pb-1.5 mb-1.5 text-[11px] dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => onChange(allSelected ? [] : options.map((c) => String(c.id)))}
+              className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+            >
+              {allSelected ? "Unselect All" : "Select All"}
+            </button>
+            {selectedIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onChange([])}
+                className="text-slate-500 hover:text-slate-700 dark:text-slate-400"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="max-h-48 overflow-y-auto space-y-0.5">
+            {filtered.length === 0 ? (
+              <p className="py-2 text-center text-[11px] text-slate-400">No companies found</p>
+            ) : (
+              filtered.map((c) => {
+                const checked = selectedIds.includes(String(c.id));
+                return (
+                  <label
+                    key={c.id}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleItem(c.id)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span className="truncate text-slate-700 dark:text-slate-200">{c.name}</span>
+                  </label>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function DocumentPage() {
   const navigate = useNavigate();
@@ -79,7 +186,8 @@ export default function DocumentPage() {
   // Filters
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all"); // 'all' | 'sale' | 'purchase' | 'delivery challan'
-  const [companyFilter, setCompanyFilter] = useState("all");
+  const [selectedCompanies, setSelectedCompanies] = useState([]);
+  const [companySummaries, setCompanySummaries] = useState([]);
   const [fyFilter, setFyFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [startDate, setStartDate] = useState("");
@@ -111,12 +219,12 @@ export default function DocumentPage() {
   const getFilterSnapshot = useCallback(() => ({
     search: search.trim() || undefined,
     type: typeFilter !== "all" ? typeFilter : undefined,
-    company_id: companyFilter !== "all" ? companyFilter : undefined,
+    company_ids: selectedCompanies.length > 0 ? selectedCompanies.join(",") : undefined,
     finance_year_id: fyFilter !== "all" ? fyFilter : undefined,
     status: statusFilter !== "all" ? statusFilter : undefined,
     from_date: startDate || undefined,
     to_date: endDate || undefined
-  }), [search, typeFilter, companyFilter, fyFilter, statusFilter, startDate, endDate]);
+  }), [search, typeFilter, selectedCompanies, fyFilter, statusFilter, startDate, endDate]);
 
   // Load Documents from API
   const loadDocuments = useCallback(async (filtersToUse, pageToUse = currentPage, sizeToUse = pageSize) => {
@@ -172,10 +280,61 @@ export default function DocumentPage() {
           }
         }
 
+        const selectedIdsList = active.company_ids
+          ? String(active.company_ids).split(",").map((id) => id.trim()).filter(Boolean)
+          : [];
+
+        if (selectedIdsList.length > 1) {
+          try {
+            const allRes = await documentService.getDocuments({ ...active, all: true });
+            const allRows = allRes?.data || [];
+            const grouped = new Map();
+            selectedIdsList.forEach((cid) => {
+              const compObj = (metadata?.companies || []).find((c) => String(c.id) === String(cid));
+              grouped.set(String(cid), {
+                company_id: cid,
+                company_name: compObj ? compObj.name : `Company #${cid}`,
+                count: 0,
+                total_sub: 0,
+                total_discount: 0,
+                total_tax: 0,
+                grand_total: 0
+              });
+            });
+            for (const r of allRows) {
+              const key = String(r.company_id || "0");
+              if (!grouped.has(key)) {
+                grouped.set(key, {
+                  company_id: key,
+                  company_name: r.company_name || `Company #${key}`,
+                  count: 0,
+                  total_sub: 0,
+                  total_discount: 0,
+                  total_tax: 0,
+                  grand_total: 0
+                });
+              }
+              const entry = grouped.get(key);
+              entry.count += 1;
+              entry.total_sub += Number(r.total_sub) || 0;
+              entry.total_discount += Number(r.total_discount) || 0;
+              entry.total_tax += Number(r.total_tax) || 0;
+              entry.grand_total += Number(r.grand_total) || 0;
+            }
+            setCompanySummaries(Array.from(grouped.values()));
+          } catch (groupErr) {
+            console.warn("Could not compute company-wise totals:", groupErr);
+            setCompanySummaries([]);
+          }
+        } else {
+          setCompanySummaries([]);
+        }
+
         setHasLoaded(true);
       } else {
         setDocuments([]);
         setTotalItems(0);
+        setCompanySummaries([]);
         setSummary({
           total_sub: 0,
           total_discount: 0,
@@ -267,7 +426,8 @@ export default function DocumentPage() {
   const handleResetFilters = () => {
     setSearch("");
     setTypeFilter("all");
-    setCompanyFilter("all");
+    setSelectedCompanies([]);
+    setCompanySummaries([]);
     setFyFilter("all");
     setStatusFilter("all");
     setStartDate("");
@@ -396,19 +556,31 @@ export default function DocumentPage() {
             fileName="DOCUMENT_REPORT"
             data={documents}
             filterSummary={() => {
-              const active = appliedFilters || getFilterSnapshot();
+              const active = getFilterSnapshot();
               const fyObj = (metadata?.financeYears || []).find(
                 (fy) => String(fy.id) === String(active.finance_year_id)
               );
+              const selectedIds = active.company_ids
+                ? String(active.company_ids).split(",").map((id) => id.trim()).filter(Boolean)
+                : [];
+              const selectedNames = selectedIds
+                .map((id) => (metadata?.companies || []).find((c) => String(c.id) === String(id))?.name)
+                .filter(Boolean);
               return {
                 fromDate: active.from_date || "All",
                 toDate: active.to_date || "All",
+                companyName: selectedNames.length > 0 ? selectedNames.join(", ") : "All",
                 status: active.status && active.status !== "all" ? String(active.status).toUpperCase() : "All",
                 financialYear: fyObj ? (fyObj.name || fyObj.code) : "All",
                 totalLabel: "Total Number of Documents",
                 totalCount: totalItems || documents.length
               };
             }}
+            groupTotalBy={
+              selectedCompanies.length > 1
+                ? "company_name"
+                : undefined
+            }
             columns={[
               { header: "S.No", key: "sno" },
               { header: "Date", accessor: (r) => r.date || "-" },
@@ -422,13 +594,20 @@ export default function DocumentPage() {
               { header: "Subtotal", accessor: (r) => Number(r.subtotal) || 0 }
             ]}
             fetchData={async () => {
-              const active = appliedFilters || getFilterSnapshot();
+              const active = getFilterSnapshot();
               const res = await documentService.getDocuments({
                 ...active,
                 all: true,
                 includeItems: true
               });
-              const docs = res?.data || documents || [];
+              let docs = res?.data || documents || [];
+              if (selectedCompanies.length > 0) {
+                const selectedSet = new Set(selectedCompanies.map((id) => String(id)));
+                const orderMap = new Map(selectedCompanies.map((id, idx) => [String(id), idx]));
+                docs = docs
+                  .filter((d) => selectedSet.has(String(d.company_id)))
+                  .sort((a, b) => (orderMap.get(String(a.company_id)) ?? 999) - (orderMap.get(String(b.company_id)) ?? 999));
+              }
               const rows = [];
               for (const doc of docs) {
                 const rawDate = doc.document_date || doc.date;
@@ -634,19 +813,14 @@ export default function DocumentPage() {
             </select>
           </div>
 
-          {/* Company Filter */}
+          {/* Company Filter (Multi-select) */}
           <div>
             <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Company</label>
-            <select
-              value={companyFilter}
-              onChange={(e) => setCompanyFilter(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <option value="all">All Companies</option>
-              {metadata.companies.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+            <CompanyMultiSelect
+              options={metadata.companies || []}
+              selectedIds={selectedCompanies}
+              onChange={setSelectedCompanies}
+            />
           </div>
 
           {/* Fiscal Year Filter */}
@@ -881,6 +1055,44 @@ export default function DocumentPage() {
               </p>
             </div>
           </div>
+
+          {companySummaries.length > 1 && (
+            <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="mb-3 flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Company-wise Overall Totals
+                </h4>
+                <span className="text-[11px] text-slate-400">{companySummaries.length} companies selected</span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {companySummaries.map((cs, idx) => (
+                  <div
+                    key={cs.company_id || idx}
+                    className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
+                        {idx + 1}. {cs.company_name}
+                      </span>
+                      <span className="shrink-0 rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                        {cs.count} docs
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                      <div className="text-slate-500">Subtotal:</div>
+                      <div className="text-right font-semibold text-slate-700 dark:text-slate-200">{formatVoucherCurrency(cs.total_sub)}</div>
+                      <div className="text-slate-500">Discount:</div>
+                      <div className="text-right font-semibold text-amber-600 dark:text-amber-400">- {formatVoucherCurrency(cs.total_discount)}</div>
+                      <div className="text-slate-500">Tax:</div>
+                      <div className="text-right font-semibold text-sky-600 dark:text-sky-400">+ {formatVoucherCurrency(cs.total_tax)}</div>
+                      <div className="font-bold text-emerald-700 dark:text-emerald-400 border-t border-slate-200 pt-1 dark:border-slate-700">Overall Total:</div>
+                      <div className="text-right font-bold text-emerald-600 dark:text-emerald-400 border-t border-slate-200 pt-1 dark:border-slate-700">{formatVoucherCurrency(cs.grand_total)}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Table Container */}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">

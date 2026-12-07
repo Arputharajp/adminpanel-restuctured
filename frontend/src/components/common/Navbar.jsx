@@ -241,7 +241,7 @@ const Navbar = ({ onUserUpdate }) => {
                         <img
                             src={herbsGreenLogo}
                             alt="Herbs Green Logo"
-                            className="brand-logo-img"
+                            className="brand-logo-img h-20 w-20 object-cover rounded-full"
                         />
                         <div className="brand-text">
                             <span className="brand-title">Herbs Green</span>

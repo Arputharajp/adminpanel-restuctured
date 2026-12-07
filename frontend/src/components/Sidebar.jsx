@@ -61,17 +61,15 @@ const Sidebar = ({ open, onClose }) => {
                     ${open ? "translate-x-0" : "-translate-x-full"}`}
             >
                 {/* Logo */}
-                <div className="flex h-36 shrink-0 items-center justify-center border-b border-slate-200 dark:border-slate-800 px-2.5">
-                    <div className="flex items-center gap-2.5">
-                        <img
-                            src={logo}
-                            alt="Herbs Green Logo"
-                            className="h-28 w-28 shrink-0 object-cover scale-105 rounded-full shadow-md bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700"
-                        />
-                        <div className="flex flex-col">
-                            <span className="font-bold text-lg tracking-tight text-slate-800 dark:text-slate-100 leading-tight">Herbs Green</span>
-                            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Admin Panel</span>
-                        </div>
+                <div className="flex shrink-0 flex-col items-center justify-center border-b border-slate-200 dark:border-slate-800 px-3 py-4">
+                    <img
+                        src={logo}
+                        alt="Herbs Green Logo"
+                        className="h-48 w-48 shrink-0 object-cover scale-105 rounded-full shadow-md bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700"
+                    />
+                    <div className="mt-2 flex flex-col items-center text-center">
+                        <span className="font-bold text-lg tracking-tight text-slate-800 dark:text-slate-100 leading-tight">Herbs Green</span>
+                        <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Admin Panel</span>
                     </div>
                 </div>
 
