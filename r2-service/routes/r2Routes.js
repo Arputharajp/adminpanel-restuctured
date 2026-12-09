@@ -6,13 +6,7 @@
 
 import express from "express";
 import multer from "multer";
-import {
-  handleUpload,
-  handleUploadBuffer,
-  handleStream,
-  handleDelete,
-  handleHealth
-} from "../controllers/r2Controller.js";
+import {handleUpload,handleUploadBuffer,handleStream,handleDelete,handleHealth} from "../controllers/r2Controller.js";
 
 const router = express.Router();
 
