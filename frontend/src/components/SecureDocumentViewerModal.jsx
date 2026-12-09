@@ -62,12 +62,15 @@ export default function SecureDocumentViewerModal({ docUrl, title, onClose }) {
 
   // Load document stream inside website
   const loadDocument = async () => {
+    console.log("docUrl : ", docUrl);
     if (!docUrl) return;
     setLoading(true);
     setError("");
 
     try {
       const endpoint = resolveEndpoint(docUrl);
+      console.log("endpoint : ", endpoint);
+      console.log("docUrl : ", docUrl);
       const response = await api.get(endpoint, {
         responseType: "blob",
         headers: {
@@ -81,6 +84,7 @@ export default function SecureDocumentViewerModal({ docUrl, title, onClose }) {
       if (blobUrlRef.current) {
         URL.revokeObjectURL(blobUrlRef.current);
       }
+
       const objectUrl = URL.createObjectURL(response.data);
       blobUrlRef.current = objectUrl;
       setBlobUrl(objectUrl);

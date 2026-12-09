@@ -133,7 +133,7 @@ function extractDocKey(rawInput) {
   let decoded = str.trim();
   try {
     decoded = decodeURIComponent(decoded).trim();
-  } catch {}
+  } catch { }
 
   const qMatch = decoded.match(/[?&](?:url|key|path|file)=([^&]+)/i);
   if (qMatch) {
@@ -169,7 +169,7 @@ function getR2ResumeCredentials() {
   const accountId = configService.get("R2_ACCOUNT_ID") || process.env.R2_ACCOUNT_ID;
   const accessKeyId = configService.get("R2_ACCESS_KEY_ID") || process.env.R2_ACCESS_KEY_ID;
   const secretAccessKey = configService.get("R2_SECRET_ACCESS_KEY") || process.env.R2_SECRET_ACCESS_KEY;
-  const bucket = configService.get("R2_BUCKET_RESUME") || process.env.R2_BUCKET_RESUME || "herbsgreen-storage-resume";
+  const bucket = configService.get("R2_BUCKET_RESUME") || process.env.R2_BUCKET_RESUME || "herbsgreen-storage-private";
   const publicUrl = configService.get("R2_PUBLIC_URL_RESUME") || process.env.R2_PUBLIC_URL_RESUME || "";
 
   if (!accountId || !accessKeyId || !secretAccessKey) {
@@ -233,18 +233,21 @@ function signR2Request({ method, host, path, payloadHash, contentType, accessKey
 }
 
 async function uploadResumeToR2(file, customFileName = null) {
+  console.log("called");
   if (!file || !file.buffer) {
     throw new Error("Resume file buffer is required for upload.");
   }
 
   const { accountId, accessKeyId, secretAccessKey, bucket, publicUrl } = getR2ResumeCredentials();
+  console.log("bucket : ", bucket);
+  var bucketNew = "herbsgreen-storage-private";
   const rawName = String(customFileName || file.originalname || "resume.pdf").trim();
   const safeName = rawName.replace(/[^a-zA-Z0-9._-]+/g, "_");
   const objectKey = `resumes/${Date.now()}_${safeName}`;
   const encodedKey = objectKey.split("/").map(encodeURIComponent).join("/");
 
   const host = `${accountId}.r2.cloudflarestorage.com`;
-  const path = `/${bucket}/${encodedKey}`;
+  const path = `/${bucketNew}/${encodedKey}`;
   const contentType = file.mimetype || "application/octet-stream";
   const payloadHash = crypto.createHash("sha256").update(file.buffer).digest("hex");
 
@@ -272,7 +275,7 @@ async function uploadResumeToR2(file, customFileName = null) {
   } catch (err) {
     const status = err.response?.status;
     const errText = typeof err.response?.data === "string" ? err.response.data : err.message;
-    throw new Error(status ? `R2 resume upload failed (HTTP ${status}): ${errText}` : err.message);
+    throw new Error(status ? `R2 resume upload failedddd (HTTP ${status}): ${errText}` : err.message);
   }
 
   const cleanPublic = publicUrl ? publicUrl.replace(/\/$/, "") : "";

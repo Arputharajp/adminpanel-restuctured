@@ -588,10 +588,10 @@ export default function DocumentPage() {
               { header: "Document ID", accessor: (r) => r.document_id || "-" },
               { header: "Item", accessor: (r) => r.item_name || "-" },
               { header: "Qty", accessor: (r) => (r.qty !== undefined && r.qty !== null ? Number(r.qty) : 0) },
-              { header: "Total", accessor: (r) => Number(r.total) || 0 },
+              { header: "Subtotal", accessor: (r) => Number(r.subtotal) || 0 },
               { header: "Tax Percent", accessor: (r) => Number(r.tax_percent) || 0 },
               { header: "Tax Amount", accessor: (r) => Number(r.tax_amount) || 0 },
-              { header: "Subtotal", accessor: (r) => Number(r.subtotal) || 0 }
+              { header: "Total", accessor: (r) => Number(r.total) || 0 }
             ]}
             fetchData={async () => {
               const active = getFilterSnapshot();

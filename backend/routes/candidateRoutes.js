@@ -91,8 +91,9 @@ router.get("/genders", authMiddleware, async (req, res) => {
     }
 });
 
-// 0b. Upload candidate resume to Cloudflare R2 (bucket: herbsgreen-storage-resume)
+// 0b. Upload candidate resume to Cloudflare R2 (bucket: herbsgreen-storage-private)
 router.post("/upload-resume", authMiddleware, resumeUpload, async (req, res) => {
+    console.log("route called");
     try {
         const file = req.files?.[0] || req.file;
         if (!file) {

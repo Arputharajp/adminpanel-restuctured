@@ -263,7 +263,7 @@ function validateWebsiteAccess(req, requestedKey = "") {
             if (decoded && (req.headers["x-website-access"] === "herbsgreen-official" || hasWebsiteOrigin || hasWebsiteReferer)) {
                 return { allowed: true, reason: "authenticated_website_api" };
             }
-        } catch (_) {}
+        } catch (_) { }
     }
 
     // 4. In-browser navigation originating from official website
@@ -273,7 +273,7 @@ function validateWebsiteAccess(req, requestedKey = "") {
             try {
                 const decoded = jwt.verify(String(cookieToken).trim(), secret);
                 if (decoded) return { allowed: true, reason: "authenticated_website_navigation" };
-            } catch (_) {}
+            } catch (_) { }
         }
 
         return { allowed: true, reason: "website_referer" };
@@ -398,6 +398,7 @@ router.get("/", (req, res) => {
 
 // Specific query parameter endpoints first
 router.get("/view", (req, res) => streamPrivateDocument(req, res, "inline"));
+
 router.get("/download", (req, res) => streamPrivateDocument(req, res, "attachment"));
 
 // Wildcard path endpoints for clean URLs (e.g. /api/docs/view/Docs/2026-11-16/spec.pdf)
