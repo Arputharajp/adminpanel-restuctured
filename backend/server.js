@@ -164,20 +164,11 @@ app.get("/api/storage/status", authMiddleware, async (req, res) => {
 });
 
 app.get("/api/mail/status", authMiddleware, async (req, res) => {
-    const serviceUrl = (configService.get("MAIL_SERVICE_URL") || process.env.MAIL_SERVICE_URL || "http://127.0.0.1:5006").replace(/\/$/, "");
-    try {
-        const response = await axios.get(`${serviceUrl}/health`, { timeout: 3000 });
-        return res.json({ success: true, mode: "http_microservice", data: response.data });
-    } catch (err) {
-        if (err.response) {
-            return res.status(502).json({ success: false, mode: "http_microservice", status: err.response.status });
-        }
-        return res.status(503).json({
-            success: false,
-            mode: "http_microservice",
-            message: "Mail microservice is not reachable. Start it with: npm run mail-service"
-        });
-    }
+    return res.json({
+        success: true,
+        mode: "in_process_backend",
+        message: "Mail service is running inside the backend."
+    });
 });
 
 app.get("/api/current-ip", (req, res) => {

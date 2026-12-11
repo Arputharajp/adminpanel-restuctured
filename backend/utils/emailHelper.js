@@ -15,7 +15,7 @@ dotenv.config();
 const getTransporter = () => {
     const rawUser = configService.get("MAIL_USER") || process.env.MAIL_USER || "";
     const user = rawUser.trim();
-    const rawPass = configService.get("MAIL_PASS") || process.env.MAIL_PASS || "";
+    const rawPass = configService.get("MAIL_PASS") || "";
     const pass = rawPass.replace(/\s+/g, "");
 
     const mailService = configService.get("MAIL_SERVICE") || process.env.MAIL_SERVICE || "";
@@ -50,7 +50,7 @@ const getTransporter = () => {
 
 const verifySmtp = async () => {
     const user = configService.get("MAIL_USER") || process.env.MAIL_USER;
-    const pass = configService.get("MAIL_PASS") || process.env.MAIL_PASS;
+    const pass = configService.get("MAIL_PASS");
     if (!user || !pass) {
         throw new Error("MAIL_USER or MAIL_PASS is not configured in database config table");
     }
@@ -76,9 +76,9 @@ const sendEmail = async ({
     attachments = [],
 }) => {
     const user = configService.get("MAIL_USER") || process.env.MAIL_USER;
-    const pass = configService.get("MAIL_PASS") || process.env.MAIL_PASS;
+    const pass = configService.get("MAIL_PASS");
     if (!user || !pass) {
-        throw new Error("Email credentials (MAIL_USER / MAIL_PASS) are missing in database config or .env");
+        throw new Error("Email credentials (MAIL_USER / MAIL_PASS) are missing in database config");
     }
 
     const fromName = configService.get("MAIL_FROM_NAME") || process.env.MAIL_FROM_NAME || "Herbs Green Organic";

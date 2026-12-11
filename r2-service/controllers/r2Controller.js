@@ -20,7 +20,7 @@ import {
   extractDocKey
 } from "../services/r2Engine.js";
 import dbConfig from "../config/dbConfig.js";
-import { resume } from "react-dom/server";
+//import { resume } from "react-dom/server";
 
 const MIME_TYPES = {
   pdf: "application/pdf",
@@ -186,7 +186,6 @@ export const handleHealth = async (_req, res) => {
         products: dbConfig.get("R2_BUCKET_PRODUCTS") || "herbsgreen-storage-products",
         docs: dbConfig.get("R2_BUCKET_DOCS") || "herbsgreen-storage-docs",
         voucher: dbConfig.get("R2_BUCKET_VOUCHER") || "herbsgreen-storage-voucher",
-        resume: dbConfig.get("R2_BUCKET_RESUME") || "herbsgreen-storage-resume"
       },
       timestamp: new Date().toISOString()
     });
