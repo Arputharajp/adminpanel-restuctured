@@ -1,7 +1,33 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
-import { Tag, ArrowLeft, Save, AlertCircle } from "lucide-react";
+import { ArrowLeft, Save, RefreshCw, AlertCircle, X } from "lucide-react";
 import locationTypeService from "../../services/locationTypeService";
+
+const inputClass =
+    "w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-600/15 transition";
+const labelClass =
+    "block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5";
+
+function Section({ number, title, description, children }) {
+    return (
+        <section className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+            <div className="border-b border-gray-100 px-5 py-4 sm:px-6 bg-gray-50/50">
+                <div className="flex items-start gap-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-50 text-xs font-bold text-green-800 border border-green-200">
+                        {number}
+                    </div>
+                    <div>
+                        <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider">
+                            {title}
+                        </h2>
+                        <p className="mt-0.5 text-xs text-gray-500">{description}</p>
+                    </div>
+                </div>
+            </div>
+            <div className="space-y-5 p-5 sm:p-6">{children}</div>
+        </section>
+    );
+}
 
 export default function LocationTypeForm() {
     const navigate = useNavigate();
@@ -54,9 +80,10 @@ export default function LocationTypeForm() {
     }, [id, isEdit, locationRoute.state]);
 
     const handleSubmit = async (e) => {
-        e.preventDefault();
+        if (e) e.preventDefault();
         if (!formData.name.trim()) {
             setError("Location type name is required.");
+            window.scrollTo({ top: 0, behavior: "smooth" });
             return;
         }
         try {
@@ -73,6 +100,7 @@ export default function LocationTypeForm() {
 
             if (res?.status >= 400 || res?.success === false) {
                 setError(res?.message || "Failed to save location type.");
+                window.scrollTo({ top: 0, behavior: "smooth" });
                 return;
             }
             navigate("/location-types", {
@@ -80,108 +108,136 @@ export default function LocationTypeForm() {
             });
         } catch (err) {
             setError(err?.message || "Failed to save location type.");
+            window.scrollTo({ top: 0, behavior: "smooth" });
         } finally {
             setSaving(false);
         }
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-3xl mx-auto">
-            <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-600/20">
-                        <Tag size={22} />
-                    </div>
-                    <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                            {isEdit ? "Edit Location Type" : "Add Location Type"}
-                        </h1>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {isEdit ? "Update location type details" : "Create a new location type"}
-                        </p>
-                    </div>
-                </div>
+        <div className="min-h-screen bg-slate-50/60 pb-20">
+            {/* TOP HEADER */}
+            <div className="bg-white border-b border-gray-200">
+                <div className="w-full px-2 sm:px-3 py-4">
+                    <button
+                        type="button"
+                        onClick={() => navigate("/location-types")}
+                        className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-green-700 transition"
+                    >
+                        <ArrowLeft size={15} />
+                        <span>Back to Location Types</span>
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={() => navigate("/location-types")}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-                >
-                    <ArrowLeft size={14} />
-                    <span>Back</span>
-                </button>
-            </div>
-
-            {error && (
-                <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
-                    <AlertCircle size={16} />
-                    <span>{error}</span>
-                </div>
-            )}
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                {loading ? (
-                    <div className="py-10 text-center text-xs text-slate-400">Loading location type...</div>
-                ) : (
-                    <form onSubmit={handleSubmit} className="space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                                Location Type Name <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                value={formData.name}
-                                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                placeholder="e.g. Warehouse, Branch, Store"
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                                required
-                            />
+                            <div className="flex items-center gap-2.5">
+                                <h1 className="text-xl font-bold text-gray-900 tracking-tight sm:text-2xl">
+                                    {isEdit ? "Edit Location Type" : "Add New Location Type"}
+                                </h1>
+                                <span className="inline-flex rounded-md border border-green-200 bg-green-50 px-2.5 py-0.5 text-[11px] font-bold text-green-800">
+                                    {isEdit ? "Editing Mode" : "New Location Type"}
+                                </span>
+                            </div>
+                            <p className="mt-1 text-xs text-gray-500">
+                                Location type details will be recorded in Database.
+                            </p>
                         </div>
 
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                                Description
-                            </label>
-                            <textarea
-                                rows={4}
-                                value={formData.description}
-                                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                placeholder="Optional description..."
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                                Status
-                            </label>
-                            <select
-                                value={formData.status}
-                                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                            >
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                        </div>
-
-                        <div className="flex justify-end gap-2.5 pt-2">
+                        <div className="flex items-center gap-2.5">
                             <button
                                 type="button"
                                 onClick={() => navigate("/location-types")}
-                                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                                className="px-4 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
                             >
                                 Cancel
                             </button>
                             <button
-                                type="submit"
-                                disabled={saving}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+                                type="button"
+                                onClick={handleSubmit}
+                                disabled={saving || loading}
+                                className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-green-700 rounded-lg hover:bg-green-800 transition shadow-sm disabled:opacity-50"
                             >
-                                <Save size={14} />
-                                <span>{saving ? "Saving..." : isEdit ? "Update Location Type" : "Create Location Type"}</span>
+                                {saving ? (
+                                    <>
+                                        <RefreshCw size={14} className="animate-spin" />
+                                        <span>Saving...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Save size={14} />
+                                        <span>{isEdit ? "Update Location Type" : "Save Location Type"}</span>
+                                    </>
+                                )}
                             </button>
                         </div>
+                    </div>
+
+                    {error && (
+                        <div className="mt-4 flex items-center justify-between p-3.5 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg">
+                            <div className="flex items-center gap-2 font-medium">
+                                <AlertCircle size={16} className="text-rose-600 shrink-0" />
+                                <span>{error}</span>
+                            </div>
+                            <button type="button" onClick={() => setError("")} className="text-rose-600 hover:text-rose-800">
+                                <X size={14} />
+                            </button>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* MAIN FORM BODY */}
+            <div className="w-full px-2 sm:px-3 pt-6">
+                {loading ? (
+                    <div className="rounded-xl border border-gray-200 bg-white p-10 text-center text-xs text-gray-400">
+                        Loading location type...
+                    </div>
+                ) : (
+                    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+                        <Section
+                            number="1"
+                            title="Basic Information"
+                            description="Enter the location type name, status, and description."
+                        >
+                            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                <div>
+                                    <label className={labelClass}>
+                                        Location Type Name <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                        placeholder="e.g. Warehouse, Branch, Store"
+                                        className={inputClass}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className={labelClass}>Status</label>
+                                    <select
+                                        value={formData.status}
+                                        onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                                        className={inputClass}
+                                    >
+                                        <option value="active">Active</option>
+                                        <option value="inactive">Inactive</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className={labelClass}>Description</label>
+                                <textarea
+                                    rows={4}
+                                    value={formData.description}
+                                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                                    placeholder="Describe this location type..."
+                                    className={inputClass}
+                                />
+                            </div>
+                        </Section>
                     </form>
                 )}
             </div>
