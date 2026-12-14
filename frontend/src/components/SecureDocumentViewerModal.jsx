@@ -18,7 +18,22 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import api from "../services/api";
+import axios from "axios";
+import config from "../config";
+
+const buildConfigUrl = (endpoint) => {
+  const base = String(config.apiUrl || "/api/").replace(/\/$/, "");
+  const path = String(endpoint || "").replace(/^\/+/, "");
+  return `${base}/${path}`;
+};
+
+const getAuthHeaders = (extra = {}) => {
+  const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  };
+};
 import {
   X,
   FileText,
@@ -71,12 +86,12 @@ export default function SecureDocumentViewerModal({ docUrl, title, onClose }) {
       const endpoint = resolveEndpoint(docUrl);
       console.log("endpoint : ", endpoint);
       console.log("docUrl : ", docUrl);
-      const response = await api.get(endpoint, {
+      const response = await axios.get(buildConfigUrl(endpoint), {
         responseType: "blob",
         timeout: 60000,
-        headers: {
-          "X-Website-Access": "herbsgreen-official"
-        }
+        headers: getAuthHeaders({
+          "X-Website-Access": "herbsgreen-official",
+        }),
       });
 
       const mime = response.headers["content-type"] || "application/pdf";
@@ -126,7 +141,11 @@ export default function SecureDocumentViewerModal({ docUrl, title, onClose }) {
     try {
       const endpoint = resolveEndpoint(docUrl);
       const cleanKey = endpoint.replace(/^\/docs\/(?:view|download)\//i, "").replace(/^\/+/, "");
-      const res = await api.post("/docs/ticket", { key: cleanKey });
+      const res = await axios.post(
+        buildConfigUrl("/docs/ticket"),
+        { key: cleanKey },
+        { headers: getAuthHeaders() }
+      );
       if (res.data?.success && res.data?.viewUrl) {
         // Open without 'noreferrer' so browser keeps official website Referer
         window.open(res.data.viewUrl, "_blank");

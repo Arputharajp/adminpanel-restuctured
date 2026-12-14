@@ -147,20 +147,18 @@ app.use("/api/investors", investorRoutes);
 // ======================================
 
 app.get("/api/storage/status", authMiddleware, async (req, res) => {
-    const serviceUrl = (configService.get("R2_SERVICE_URL") || process.env.R2_SERVICE_URL || "https://herbsgreen.org/r2api").replace(/\/$/, "");
-    try {
-        const response = await axios.get(`${serviceUrl}/health`, { timeout: 3000 });
-        return res.json({ success: true, mode: "http_microservice", data: response.data });
-    } catch (err) {
-        if (err.response) {
-            return res.status(502).json({ success: false, mode: "http_microservice", status: err.response.status });
-        }
-        return res.json({
-            success: true,
-            mode: "direct_engine_fallback",
-            message: "R2 microservice HTTP daemon not reachable; gateway falling back to outside r2Engine seamlessly."
-        });
-    }
+    const hasCreds = Boolean(
+        (configService.get("R2_ACCOUNT_ID") || process.env.R2_ACCOUNT_ID) &&
+        (configService.get("R2_ACCESS_KEY_ID") || process.env.R2_ACCESS_KEY_ID) &&
+        (configService.get("R2_SECRET_ACCESS_KEY") || process.env.R2_SECRET_ACCESS_KEY)
+    );
+    return res.json({
+        success: hasCreds,
+        mode: "in_process_backend",
+        message: hasCreds
+            ? "R2 storage is running inside the backend."
+            : "R2 credentials are not configured."
+    });
 });
 
 app.get("/api/mail/status", authMiddleware, async (req, res) => {

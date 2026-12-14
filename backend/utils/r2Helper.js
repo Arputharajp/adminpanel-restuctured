@@ -1,28 +1,15 @@
 /**
  * ============================================================================
- * R2 HTTP SERVICE CLIENT + DIRECT R2 S3 FALLBACK (backend/utils/r2Helper.js)
+ * IN-PROCESS CLOUDFLARE R2 STORAGE HELPER (backend/utils/r2Helper.js)
+ * ============================================================================
+ * Runs directly inside the backend using AWS4-HMAC-SHA256 signed S3 requests
+ * against Cloudflare R2 with credentials and buckets from configService / .env.
  * ============================================================================
  */
 
 const crypto = require("crypto");
 const axios = require("axios");
 const configService = require("./configHelper");
-
-function getR2ServiceUrl() {
-  const url = (typeof configService?.get === "function" ? configService.get("R2_SERVICE_URL") : null) ||
-    process.env.R2_SERVICE_URL ||
-    "https://herbsgreen.org/r2api";
-  return url.replace(/\/$/, "");
-}
-
-function getR2AuthHeaders(extra = {}) {
-  const secret = (typeof configService?.get === "function" ? configService.get("R2_INTERNAL_SECRET") : null) ||
-    process.env.R2_INTERNAL_SECRET;
-  return {
-    ...extra,
-    ...(secret ? { "x-r2-secret": secret } : {}),
-  };
-}
 
 function getConfigVal(key, fallback = "") {
   const val = (typeof configService?.get === "function" ? configService.get(key) : null) || process.env[key];
@@ -264,112 +251,28 @@ async function directDeleteFromR2(fileUrlOrKey, location = "Product") {
   return { success: true, key: cleanKey, bucket: cfg.bucket };
 }
 
-async function uploadToR2(file, location = "Product", customFileName = null, shouldCompress = true) {
+async function uploadToR2(file, location = "Product", customFileName = null) {
   if (!file || !file.buffer) {
     throw new Error("File buffer is required for upload.");
   }
-
-  const serviceUrl = getR2ServiceUrl();
-  const formData = new FormData();
-  const blob = new Blob([file.buffer], { type: file.mimetype || "application/octet-stream" });
-  formData.append("file", blob, file.originalname || "file.bin");
-  formData.append("location", location || "Product");
-  if (customFileName) formData.append("fileName", customFileName);
-  if (shouldCompress !== undefined) formData.append("compress", String(shouldCompress));
-
-  const headers = getR2AuthHeaders();
-
-  try {
-    const response = await axios.post(`${serviceUrl}/r2/upload`, formData, {
-      headers,
-      timeout: 8000,
-      maxBodyLength: Infinity,
-      maxContentLength: Infinity,
-    });
-    return response.data;
-  } catch (err) {
-    console.warn(`[r2Helper] Microservice upload failed (${err.response?.status || err.message}), falling back to direct R2 S3.`);
-    return directPutToR2(file, location, customFileName);
-  }
+  return directPutToR2(file, location, customFileName);
 }
 
-async function uploadDirectBufferToR2(buffer, location = "Product", customFileName = null, mimetype = "image/png", shouldCompress = true) {
-  const serviceUrl = getR2ServiceUrl();
+async function uploadDirectBufferToR2(buffer, location = "Product", customFileName = null, mimetype = "image/png") {
   const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(String(buffer), "base64");
-  const base64Data = buf.toString("base64");
-
-  const headers = getR2AuthHeaders({ "Content-Type": "application/json" });
-
-  try {
-    const response = await axios.post(
-      `${serviceUrl}/r2/upload-buffer`,
-      {
-        buffer: base64Data,
-        location,
-        fileName: customFileName,
-        mimetype,
-        compress: shouldCompress,
-      },
-      {
-        headers,
-        timeout: 8000,
-        maxBodyLength: Infinity,
-        maxContentLength: Infinity,
-      }
-    );
-    return response.data;
-  } catch (err) {
-    console.warn(`[r2Helper] Microservice upload-buffer failed (${err.response?.status || err.message}), falling back to direct R2 S3.`);
-    return directPutToR2({ buffer: buf, mimetype, originalname: customFileName || "file.png" }, location, customFileName);
-  }
+  return directPutToR2({ buffer: buf, mimetype, originalname: customFileName || "file.png" }, location, customFileName);
 }
 
 async function getDocumentStream(key) {
-  const serviceUrl = getR2ServiceUrl();
   const cleanKey = extractDocKey(key);
   if (!cleanKey) {
     throw new Error("Invalid document key provided.");
   }
-
-  try {
-    const response = await axios.get(`${serviceUrl}/r2/stream`, {
-      params: { key: cleanKey },
-      headers: getR2AuthHeaders(),
-      responseType: "stream",
-      timeout: 4000,
-    });
-
-    return {
-      stream: response.data,
-      contentType: response.headers["content-type"] || "application/pdf",
-      contentLength: response.headers["content-length"] ? Number(response.headers["content-length"]) : null,
-      lastModified: response.headers["last-modified"] ? new Date(response.headers["last-modified"]) : null,
-    };
-  } catch (err) {
-    const status = err.response?.status;
-    if (status === 404) {
-      const notFoundErr = new Error("Document not found in private bucket.");
-      notFoundErr.name = "NoSuchKey";
-      throw notFoundErr;
-    }
-    console.warn(`[r2Helper] Microservice stream failed (${status || err.message}), falling back to direct R2 S3.`);
-    return directGetDocumentStream(cleanKey);
-  }
+  return directGetDocumentStream(cleanKey);
 }
 
 async function deleteFromR2(fileUrlOrKey, location = "Product") {
-  const serviceUrl = getR2ServiceUrl();
-  try {
-    const response = await axios.delete(`${serviceUrl}/r2/delete`, {
-      headers: getR2AuthHeaders({ "Content-Type": "application/json" }),
-      data: { key: fileUrlOrKey, location },
-      timeout: 10000,
-    });
-    return response.data;
-  } catch (err) {
-    console.warn(`[r2Helper] Microservice delete failed (${err.response?.status || err.message}), falling back to direct R2 S3.`);
-    return directDeleteFromR2(fileUrlOrKey, location);
-  }
+  return directDeleteFromR2(fileUrlOrKey, location);
 }
 
 function extractDocKey(rawInput) {
