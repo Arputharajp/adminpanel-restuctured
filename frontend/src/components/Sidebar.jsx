@@ -125,7 +125,7 @@ const Sidebar = ({ open, onClose }) => {
                     </NavLink>
                     )}
 
-                    {/* Locations & Location Types */}
+                    {/* Locations */}
                     {authService.canAccessPage("locations") && (
                     <NavLink
                         to="/locations"

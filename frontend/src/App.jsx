@@ -15,6 +15,7 @@ import ItemTypeList from "./pages/product/ItemTypeList";
 import ItemTypeForm from "./pages/product/ItemTypeForm";
 import LocationList from "./pages/location/LocationList";
 import LocationForm from "./pages/location/LocationForm";
+import LocationTypeList from "./pages/location/LocationTypeList";
 import LocationTypeForm from "./pages/location/LocationTypeForm";
 import Customers from "./pages/Customers";
 import Payments from "./pages/Payments";
@@ -116,7 +117,7 @@ const App = () => {
                     <Route path="/locations" element={<PageRoute pageKey="locations"><LocationList /></PageRoute>} />
                     <Route path="/locations/add" element={<PageRoute pageKey="locations"><LocationForm /></PageRoute>} />
                     <Route path="/locations/edit/:id" element={<PageRoute pageKey="locations"><LocationForm /></PageRoute>} />
-                    <Route path="/location-types" element={<PageRoute pageKey="location-types"><LocationList defaultTab="location-types" /></PageRoute>} />
+                    <Route path="/location-types" element={<PageRoute pageKey="location-types"><LocationTypeList /></PageRoute>} />
                     <Route path="/location-types/add" element={<PageRoute pageKey="location-types"><LocationTypeForm /></PageRoute>} />
                     <Route path="/location-types/edit/:id" element={<PageRoute pageKey="location-types"><LocationTypeForm /></PageRoute>} />
                     <Route path="/product-gallery" element={<PageRoute pageKey="product-gallery"><ProductGallery /></PageRoute>} />
