@@ -73,6 +73,7 @@ export default function SecureDocumentViewerModal({ docUrl, title, onClose }) {
       console.log("docUrl : ", docUrl);
       const response = await api.get(endpoint, {
         responseType: "blob",
+        timeout: 60000,
         headers: {
           "X-Website-Access": "herbsgreen-official"
         }

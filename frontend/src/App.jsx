@@ -11,6 +11,11 @@ import InventoryWarehouses from "./pages/InventoryWarehouses";
 import ProductList from "./pages/product/ProductList";
 import ProductForm from "./pages/product/ProductForm";
 import ProductGallery from "./pages/product/ProductGallery";
+import ItemTypeList from "./pages/product/ItemTypeList";
+import ItemTypeForm from "./pages/product/ItemTypeForm";
+import LocationList from "./pages/location/LocationList";
+import LocationForm from "./pages/location/LocationForm";
+import LocationTypeForm from "./pages/location/LocationTypeForm";
 import Customers from "./pages/Customers";
 import Payments from "./pages/Payments";
 import Users from "./pages/Users";
@@ -105,6 +110,15 @@ const App = () => {
                     {/* Products, Categories, Gallery & Inventory */}
                     <Route path="/products" element={<PageRoute pageKey="products"><ProductList /></PageRoute>} />
                     <Route path="/categories" element={<PageRoute pageKey="categories"><ProductList defaultTab="categories" /></PageRoute>} />
+                    <Route path="/item-types" element={<PageRoute pageKey="item-types"><ItemTypeList /></PageRoute>} />
+                    <Route path="/item-types/add" element={<PageRoute pageKey="item-types"><ItemTypeForm /></PageRoute>} />
+                    <Route path="/item-types/edit/:id" element={<PageRoute pageKey="item-types"><ItemTypeForm /></PageRoute>} />
+                    <Route path="/locations" element={<PageRoute pageKey="locations"><LocationList /></PageRoute>} />
+                    <Route path="/locations/add" element={<PageRoute pageKey="locations"><LocationForm /></PageRoute>} />
+                    <Route path="/locations/edit/:id" element={<PageRoute pageKey="locations"><LocationForm /></PageRoute>} />
+                    <Route path="/location-types" element={<PageRoute pageKey="location-types"><LocationList defaultTab="location-types" /></PageRoute>} />
+                    <Route path="/location-types/add" element={<PageRoute pageKey="location-types"><LocationTypeForm /></PageRoute>} />
+                    <Route path="/location-types/edit/:id" element={<PageRoute pageKey="location-types"><LocationTypeForm /></PageRoute>} />
                     <Route path="/product-gallery" element={<PageRoute pageKey="product-gallery"><ProductGallery /></PageRoute>} />
                     <Route path="/inventory" element={<PageRoute pageKey="inventory"><InventoryWarehouses /></PageRoute>} />
                     <Route path="/addproduct" element={<PageRoute pageKey="products"><ProductForm /></PageRoute>} />

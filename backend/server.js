@@ -147,7 +147,7 @@ app.use("/api/investors", investorRoutes);
 // ======================================
 
 app.get("/api/storage/status", authMiddleware, async (req, res) => {
-    const serviceUrl = (configService.get("R2_SERVICE_URL") || process.env.R2_SERVICE_URL || "http://127.0.0.1:5005").replace(/\/$/, "");
+    const serviceUrl = (configService.get("R2_SERVICE_URL") || process.env.R2_SERVICE_URL || "https://herbsgreen.org/r2api").replace(/\/$/, "");
     try {
         const response = await axios.get(`${serviceUrl}/health`, { timeout: 3000 });
         return res.json({ success: true, mode: "http_microservice", data: response.data });

@@ -20,6 +20,8 @@ import {
     UserCheck,
     Mail,
     TrendingUp,
+    Layers,
+    MapPin,
 } from "lucide-react";
 
 import logo from "../assets/img/herbs-green-logo.jpg";
@@ -108,6 +110,30 @@ const Sidebar = ({ open, onClose }) => {
                     >
                         <Tag size={18} />
                         <span>Categories</span>
+                    </NavLink>
+                    )}
+
+                    {/* Item Types */}
+                    {authService.canAccessPage("item-types") && (
+                    <NavLink
+                        to="/item-types"
+                        className={linkClass}
+                        onClick={() => { if (window.matchMedia("(max-width: 767px)").matches) onClose?.(); }}
+                    >
+                        <Layers size={18} />
+                        <span>Item Types</span>
+                    </NavLink>
+                    )}
+
+                    {/* Locations & Location Types */}
+                    {authService.canAccessPage("locations") && (
+                    <NavLink
+                        to="/locations"
+                        className={linkClass}
+                        onClick={() => { if (window.matchMedia("(max-width: 767px)").matches) onClose?.(); }}
+                    >
+                        <MapPin size={18} />
+                        <span>Locations</span>
                     </NavLink>
                     )}
 

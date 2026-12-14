@@ -93,6 +93,60 @@ export default function Breadcrumbs() {
       { label: "Products", to: "/products" },
       { label: "Add Product" },
     ];
+  } else if (cleanPath === "/item-types/add") {
+    crumbs = [
+      { label: "Dashboard", to: "/dashboard" },
+      { label: "Item Types", to: "/item-types" },
+      { label: "Add Item Type" },
+    ];
+  } else if (cleanPath.startsWith("/item-types/edit")) {
+    crumbs = [
+      { label: "Dashboard", to: "/dashboard" },
+      { label: "Item Types", to: "/item-types" },
+      { label: "Edit Item Type" },
+    ];
+  } else if (cleanPath === "/item-types") {
+    crumbs = [
+      { label: "Dashboard", to: "/dashboard" },
+      { label: "Item Types" },
+    ];
+  } else if (cleanPath === "/locations/add") {
+    crumbs = [
+      { label: "Dashboard", to: "/dashboard" },
+      { label: "Locations", to: "/locations" },
+      { label: "Add Location" },
+    ];
+  } else if (cleanPath.startsWith("/locations/edit")) {
+    crumbs = [
+      { label: "Dashboard", to: "/dashboard" },
+      { label: "Locations", to: "/locations" },
+      { label: "Edit Location" },
+    ];
+  } else if (cleanPath === "/locations") {
+    crumbs = [
+      { label: "Dashboard", to: "/dashboard" },
+      { label: "Locations" },
+    ];
+  } else if (cleanPath === "/location-types/add") {
+    crumbs = [
+      { label: "Dashboard", to: "/dashboard" },
+      { label: "Locations", to: "/locations" },
+      { label: "Location Types", to: "/location-types" },
+      { label: "Add Location Type" },
+    ];
+  } else if (cleanPath.startsWith("/location-types/edit")) {
+    crumbs = [
+      { label: "Dashboard", to: "/dashboard" },
+      { label: "Locations", to: "/locations" },
+      { label: "Location Types", to: "/location-types" },
+      { label: "Edit Location Type" },
+    ];
+  } else if (cleanPath === "/location-types") {
+    crumbs = [
+      { label: "Dashboard", to: "/dashboard" },
+      { label: "Locations", to: "/locations" },
+      { label: "Location Types" },
+    ];
   } else if (
     cleanPath === "/company/add" ||
     cleanPath === "/companies/add" ||
