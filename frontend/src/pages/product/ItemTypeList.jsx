@@ -126,7 +126,7 @@ export default function ItemTypeList() {
         { header: "Item Type Name", key: "name" },
         { header: "Description", key: "description" },
         { header: "Status", key: "status" },
-        { header: "Created Date", accessor: (r) => formatDate(r.created_date_time || r.createdAt) }
+        { header: "Created Date", accessor: (r) => formatDate(r.created_date_time || r.created_at || r.createdAt || r.createdDate) }
     ], []);
 
     return (
@@ -250,7 +250,7 @@ export default function ItemTypeList() {
                                 <th className="py-3 px-4">Item Type Name</th>
                                 <th className="py-3 px-4">Description</th>
                                 <th className="py-3 px-4 text-center">Status</th>
-                                <th className="py-3 px-4">Created</th>
+                                <th className="py-3 px-4">Created Date</th>
                                 <th className="py-3 px-4 text-right">Actions</th>
                             </tr>
                         </thead>
@@ -294,7 +294,7 @@ export default function ItemTypeList() {
                                             </button>
                                         </td>
                                         <td className="py-3 px-4 text-slate-500">
-                                            {formatDate(row.created_date_time || row.createdAt)}
+                                            {formatDate(row.created_date_time || row.created_at || row.createdAt || row.createdDate)}
                                         </td>
                                         <td className="py-3 px-4 text-right">
                                             <div className="inline-flex items-center gap-1">
@@ -369,8 +369,8 @@ export default function ItemTypeList() {
                                 <p className="capitalize font-semibold">{viewItem.status || "active"}</p>
                             </div>
                             <div>
-                                <span className="text-slate-400">Created:</span>
-                                <p>{formatDate(viewItem.created_date_time || viewItem.createdAt)}</p>
+                                <span className="text-slate-400">Created Date:</span>
+                                <p>{formatDate(viewItem.created_date_time || viewItem.created_at || viewItem.createdAt || viewItem.createdDate)}</p>
                             </div>
                         </div>
                     </div>

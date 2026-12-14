@@ -120,7 +120,7 @@ export default function LocationTypeList() {
         { header: "Location Type Name", key: "name" },
         { header: "Description", key: "description" },
         { header: "Status", key: "status" },
-        { header: "Created Date", accessor: (r) => formatDate(r.created_date_time || r.createdAt) }
+        { header: "Created Date", accessor: (r) => formatDate(r.created_date_time || r.created_at || r.createdAt || r.createdDate) }
     ], []);
 
     return (
@@ -264,7 +264,7 @@ export default function LocationTypeList() {
                                 <th className="py-3 px-4">Location Type Name</th>
                                 <th className="py-3 px-4">Description</th>
                                 <th className="py-3 px-4 text-center">Status</th>
-                                <th className="py-3 px-4">Created</th>
+                                <th className="py-3 px-4">Created Date</th>
                                 <th className="py-3 px-4 text-right">Actions</th>
                             </tr>
                         </thead>
@@ -308,7 +308,7 @@ export default function LocationTypeList() {
                                             </button>
                                         </td>
                                         <td className="py-3 px-4 text-slate-500">
-                                            {formatDate(row.created_date_time || row.createdAt)}
+                                            {formatDate(row.created_date_time || row.created_at || row.createdAt || row.createdDate)}
                                         </td>
                                         <td className="py-3 px-4 text-right">
                                             <div className="inline-flex items-center gap-1">
@@ -383,8 +383,8 @@ export default function LocationTypeList() {
                                 <p className="capitalize font-semibold">{viewRow.status || "active"}</p>
                             </div>
                             <div>
-                                <span className="text-slate-400">Created:</span>
-                                <p>{formatDate(viewRow.created_date_time || viewRow.createdAt)}</p>
+                                <span className="text-slate-400">Created Date:</span>
+                                <p>{formatDate(viewRow.created_date_time || viewRow.created_at || viewRow.createdAt || viewRow.createdDate)}</p>
                             </div>
                         </div>
                     </div>
