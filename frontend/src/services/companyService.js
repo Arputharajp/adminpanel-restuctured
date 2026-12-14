@@ -1,4 +1,9 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
+
+const API_BASE_URL = JWT_HOST_API;
 
 const cleanParams = (params = {}) => {
     const cleaned = {};
@@ -10,53 +15,96 @@ const cleanParams = (params = {}) => {
     return cleaned;
 };
 
-const GetCompanies = (params = {}) =>
-    safeApiRequest(() => api.get("/companies/list", { params }), "Unable to fetch companies. Please try again.");
-
-const GetCompanyById = (id) =>
-    safeApiRequest(() => api.get(`/companies/${id}`), "Unable to fetch company. Please try again.");
-
-const CreateCompany = (data) =>
-    safeApiRequest(() => api.post("/companies/add", data), "Unable to create company. Please try again.");
-
-const UpdateCompany = (id, data) =>
-    safeApiRequest(() => api.put(`/companies/update/${id}`, data), "Unable to update company. Please try again.");
-
-const DeleteCompany = (id) =>
-    safeApiRequest(() => api.delete(`/companies/delete/${id}`), "Unable to delete company. Please try again.");
-
-const GetAdminUsers = () =>
-    safeApiRequest(() => api.get("/companies/admin-users"), "Unable to fetch admin users. Please try again.");
-
-const UploadCompanyLogo = (file, compress = true) => {
-    const body = new FormData();
-    body.append("logo", file);
-    body.append("compress", String(compress !== false));
-    return safeApiRequest(
-        () => api.post(`/companies/upload-logo?compress=${compress !== false}`, body, {
-            headers: { "Content-Type": "multipart/form-data" },
-            timeout: 60000
-        }),
-        "Unable to upload company logo. Please try again."
-    );
+const GetCompanies = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}companies/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
 };
 
-export const companyService = {
-    getCompanies: async (params = {}) => (await api.get("/companies/list", { params: cleanParams(params) })).data,
-    getCompanyById: async (id) => (await api.get(`/companies/${id}`)).data,
-    createCompany: async (data) => (await api.post("/companies/add", data)).data,
-    updateCompany: async (id, data) => (await api.put(`/companies/update/${id}`, data)).data,
-    deleteCompany: async (id) => (await api.delete(`/companies/delete/${id}`)).data,
-    getAdminUsers: async () => (await api.get("/companies/admin-users")).data,
-    uploadLogo: async (file, compress = true) => {
+const GetCompanyById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}companies/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const CreateCompany = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}companies/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const UpdateCompany = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}companies/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const DeleteCompany = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}companies/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const GetAdminUsers = async () => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}companies/admin-users`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const UploadCompanyLogo = async (file, compress = true) => {
+    try {
         const body = new FormData();
         body.append("logo", file);
         body.append("compress", String(compress !== false));
-        return (await api.post(`/companies/upload-logo?compress=${compress !== false}`, body, {
-            headers: { "Content-Type": "multipart/form-data" },
-            timeout: 60000
-        })).data;
+        const response = await axios.post(`${API_BASE_URL}companies/upload-logo?compress=${compress !== false}`, body, {
+            headers: getAuthHeaders(),
+            timeout: 60000,
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
     }
+};
+
+export const companyService = {
+    getCompanies: GetCompanies,
+    getCompanyById: GetCompanyById,
+    createCompany: CreateCompany,
+    updateCompany: UpdateCompany,
+    deleteCompany: DeleteCompany,
+    getAdminUsers: GetAdminUsers,
+    uploadLogo: UploadCompanyLogo,
 };
 
 export {
@@ -66,7 +114,7 @@ export {
     UpdateCompany,
     DeleteCompany,
     GetAdminUsers,
-    UploadCompanyLogo
+    UploadCompanyLogo,
 };
 
 export default companyService;

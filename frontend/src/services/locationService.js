@@ -1,29 +1,72 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
 
-const GetLocations = (params = {}) =>
-    safeApiRequest(() => api.get("/locations/list", { params }), "Unable to fetch locations.");
+const API_BASE_URL = JWT_HOST_API;
 
-const CreateLocation = (data) =>
-    safeApiRequest(() => api.post("/locations/add", data), "Unable to create location.");
+// Get Location List
+const GetLocations = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}locations/list`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateLocation = (id, data) =>
-    safeApiRequest(() => api.put(`/locations/update/${id}`, data), "Unable to update location.");
+// Create Location
+const CreateLocation = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}locations/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteLocation = (id) =>
-    safeApiRequest(() => api.delete(`/locations/delete/${id}`), "Unable to delete location.");
+// Update Location
+const UpdateLocation = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}locations/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
+// Delete Location
+const DeleteLocation = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}locations/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+// Export Service
 export const locationService = {
     list: GetLocations,
     create: CreateLocation,
     update: UpdateLocation,
-    delete: DeleteLocation
+    delete: DeleteLocation,
 };
 
 export {
     GetLocations,
     CreateLocation,
     UpdateLocation,
-    DeleteLocation
+    DeleteLocation,
 };
 
 export default locationService;

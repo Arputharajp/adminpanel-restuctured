@@ -47,6 +47,19 @@ function resolveBucketConfig(location = "Product", file = null) {
     };
   }
 
+  if (loc === "resume" || loc === "resumes" || loc.includes("resume")) {
+    const resumePub = getConfigVal("R2_PUBLIC_URL_RESUME");
+    return {
+      type: "resume",
+      bucket: getConfigVal("R2_BUCKET_RESUME", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private")),
+      publicUrl: (resumePub && !resumePub.includes("r2.dev")) ? resumePub.replace(/\/$/, "") : "/api/candidates/resume/view",
+      isPrivate: true,
+      folder: "resumes",
+      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_RESUME", getConfigVal("R2_ACCESS_KEY_ID")),
+      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_RESUME", getConfigVal("R2_SECRET_ACCESS_KEY")),
+    };
+  }
+
   if (isPdf || loc === "docs" || loc === "doc" || loc === "pdf" || loc.includes("doc") || loc.includes("pdf") || loc.includes("spec")) {
     const docPub = getConfigVal("R2_PUBLIC_URL_DOCS");
     return {
@@ -102,7 +115,9 @@ async function directPutToR2(file, location = "Product", customFileName = null) 
   const sanitized = sanitizeFileName(customFileName || file.originalname, extFromMime);
   const key = cfg.type === "logo"
     ? `${cfg.folder}/${sanitized}`
-    : `${cfg.folder}/${new Date().toISOString().slice(0, 10)}/${sanitized}`;
+    : cfg.type === "resume"
+      ? `${cfg.folder}/${Date.now()}_${sanitized}`
+      : `${cfg.folder}/${new Date().toISOString().slice(0, 10)}/${sanitized}`;
 
   const encodedKey = key.split("/").map(encodeURIComponent).join("/");
   const host = `${accountId}.r2.cloudflarestorage.com`;
@@ -131,7 +146,9 @@ async function directPutToR2(file, location = "Product", customFileName = null) 
   });
 
   const resolvedUrl = cfg.isPrivate
-    ? (cfg.publicUrl.startsWith("http") ? `${cfg.publicUrl}/${key}` : `/api/docs/view/${key}`)
+    ? (cfg.type === "resume"
+      ? (cfg.publicUrl.startsWith("http") ? `${cfg.publicUrl}/${encodedKey}` : `/api/candidates/resume/view?key=${encodeURIComponent(key)}`)
+      : (cfg.publicUrl.startsWith("http") ? `${cfg.publicUrl}/${key}` : `/api/docs/view/${key}`))
     : `${cfg.publicUrl}/${key}`;
 
   return {
@@ -155,17 +172,24 @@ async function directGetDocumentStream(cleanKey) {
   }
 
   const isVoucher = /^vouchers?\//i.test(cleanKey);
+  const isResume = /^resumes?\//i.test(cleanKey);
   const primaryBucket = isVoucher
     ? getConfigVal("R2_BUCKET_VOUCHER", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private"))
-    : getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private");
+    : isResume
+      ? getConfigVal("R2_BUCKET_RESUME", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private"))
+      : getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private");
 
   const primaryKeyId = isVoucher
     ? getConfigVal("R2_ACCESS_KEY_ID_VOUCHER", getConfigVal("R2_ACCESS_KEY_ID"))
-    : getConfigVal("R2_ACCESS_KEY_ID_DOCS", getConfigVal("R2_ACCESS_KEY_ID"));
+    : isResume
+      ? getConfigVal("R2_ACCESS_KEY_ID_RESUME", getConfigVal("R2_ACCESS_KEY_ID"))
+      : getConfigVal("R2_ACCESS_KEY_ID_DOCS", getConfigVal("R2_ACCESS_KEY_ID"));
 
   const primarySecret = isVoucher
     ? getConfigVal("R2_SECRET_ACCESS_KEY_VOUCHER", getConfigVal("R2_SECRET_ACCESS_KEY"))
-    : getConfigVal("R2_SECRET_ACCESS_KEY_DOCS", getConfigVal("R2_SECRET_ACCESS_KEY"));
+    : isResume
+      ? getConfigVal("R2_SECRET_ACCESS_KEY_RESUME", getConfigVal("R2_SECRET_ACCESS_KEY"))
+      : getConfigVal("R2_SECRET_ACCESS_KEY_DOCS", getConfigVal("R2_SECRET_ACCESS_KEY"));
 
   const defaultBucket = getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage");
   const candidates = [{ bucket: primaryBucket, accessKeyId: primaryKeyId, secretAccessKey: primarySecret }];
@@ -313,6 +337,7 @@ const uploadProductImage = (file, customFileName, shouldCompress = true) => uplo
 const uploadCompanyLogo = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Company", customFileName, shouldCompress);
 const uploadDocument = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Docs", customFileName, shouldCompress);
 const uploadVoucherDocument = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Voucher", customFileName, shouldCompress);
+const uploadResume = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Resume", customFileName, shouldCompress);
 
 function getR2ResumeCredentials() {
   const accountId = configService.get("R2_ACCOUNT_ID") || process.env.R2_ACCOUNT_ID;
@@ -494,6 +519,7 @@ uploadToR2.uploadProductImage = uploadProductImage;
 uploadToR2.uploadCompanyLogo = uploadCompanyLogo;
 uploadToR2.uploadDocument = uploadDocument;
 uploadToR2.uploadVoucherDocument = uploadVoucherDocument;
+uploadToR2.uploadResume = uploadResume;
 uploadToR2.uploadResumeToR2 = uploadResumeToR2;
 uploadToR2.getResumeStreamFromR2 = getResumeStreamFromR2;
 

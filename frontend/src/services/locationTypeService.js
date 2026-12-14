@@ -1,29 +1,72 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
 
-const GetLocationTypes = (params = {}) =>
-    safeApiRequest(() => api.get("/location-types/list", { params }), "Unable to fetch location types.");
+const API_BASE_URL = JWT_HOST_API;
 
-const CreateLocationType = (data) =>
-    safeApiRequest(() => api.post("/location-types/add", data), "Unable to create location type.");
+// Get Location Types
+const GetLocationTypes = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}location-types/list`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateLocationType = (id, data) =>
-    safeApiRequest(() => api.put(`/location-types/update/${id}`, data), "Unable to update location type.");
+// Create Location Type
+const CreateLocationType = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}location-types/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteLocationType = (id) =>
-    safeApiRequest(() => api.delete(`/location-types/delete/${id}`), "Unable to delete location type.");
+// Update Location Type
+const UpdateLocationType = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}location-types/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
+// Delete Location Type
+const DeleteLocationType = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}location-types/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+// Export Service
 export const locationTypeService = {
     list: GetLocationTypes,
     create: CreateLocationType,
     update: UpdateLocationType,
-    delete: DeleteLocationType
+    delete: DeleteLocationType,
 };
 
 export {
     GetLocationTypes,
     CreateLocationType,
     UpdateLocationType,
-    DeleteLocationType
+    DeleteLocationType,
 };
 
 export default locationTypeService;

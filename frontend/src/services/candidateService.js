@@ -1,32 +1,90 @@
-import api, { API_BASE_URL, safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
 
-const GetCandidates = (params = {}) =>
-    safeApiRequest(() => api.get("/candidates/list", { params }), "Unable to fetch candidates.");
+const API_BASE_URL = JWT_HOST_API;
 
-const GetCandidateById = (id) =>
-    safeApiRequest(() => api.get(`/candidates/${id}`), "Unable to fetch candidate.");
-
-const GetGenders = async () => {
-    const res = await safeApiRequest(() => api.get("/candidates/genders"), "Unable to fetch genders.");
-    return res.status >= 400 ? { data: [], ...res } : res;
+const GetCandidates = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}candidates/list`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
 };
 
-const CreateCandidate = (data) =>
-    safeApiRequest(() => api.post("/candidates/add", data), "Unable to create candidate.");
+const GetCandidateById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}candidates/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateCandidate = (id, data) =>
-    safeApiRequest(() => api.put(`/candidates/update/${id}`, data), "Unable to update candidate.");
+const GetGenders = async () => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}candidates/genders`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        const errRes = handleError(error);
+        return errRes.status >= 400 ? { data: [], ...errRes } : errRes;
+    }
+};
 
-const DeleteCandidate = (id) =>
-    safeApiRequest(() => api.delete(`/candidates/delete/${id}`), "Unable to delete candidate.");
+const CreateCandidate = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}candidates/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UploadResume = (file) => {
-    const formData = new FormData();
-    formData.append("resume", file);
-    return safeApiRequest(
-        () => api.post("/candidates/upload-resume", formData, { headers: { "Content-Type": "multipart/form-data" } }),
-        "Unable to upload resume."
-    );
+const UpdateCandidate = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}candidates/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const DeleteCandidate = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}candidates/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const UploadResume = async (file) => {
+    try {
+        const formData = new FormData();
+        formData.append("resume", file);
+        const response = await axios.post(`${API_BASE_URL}candidates/upload-resume`, formData, {
+            headers: getAuthHeaders(),
+            timeout: 60000,
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
 };
 
 const ViewResume = async (resumeValue) => {
@@ -47,13 +105,17 @@ const ViewResume = async (resumeValue) => {
         }
     }
 
-    const res = await api.post("/candidates/resume/ticket", { key });
+    const res = await axios.post(
+        `${API_BASE_URL}candidates/resume/ticket`,
+        { key },
+        { headers: getAuthHeaders() }
+    );
     const ticket = res?.data?.ticket;
     if (!ticket) {
         throw new Error(res?.data?.message || "Unable to generate resume access ticket.");
     }
 
-    const baseApi = String(API_BASE_URL || "/api").replace(/\/api\/?$/, "");
+    const baseApi = String(API_BASE_URL || "/api/").replace(/\/api\/?$/, "");
     const viewUrl = `${baseApi}/api/candidates/resume/view?key=${encodeURIComponent(key)}&ticket=${encodeURIComponent(ticket)}`;
     window.open(viewUrl, "_blank", "noopener,noreferrer");
 };
@@ -66,7 +128,18 @@ const candidateService = {
     updateCandidate: UpdateCandidate,
     deleteCandidate: DeleteCandidate,
     uploadResume: UploadResume,
-    viewResume: ViewResume
+    viewResume: ViewResume,
+};
+
+export {
+    GetCandidates,
+    GetCandidateById,
+    GetGenders,
+    CreateCandidate,
+    UpdateCandidate,
+    DeleteCandidate,
+    UploadResume,
+    ViewResume,
 };
 
 export default candidateService;

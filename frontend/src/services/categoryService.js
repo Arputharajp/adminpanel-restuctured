@@ -1,26 +1,90 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
 
-const GetCategories = (params = {}) =>
-    safeApiRequest(() => api.get("/categories/list", { params }), "Unable to fetch categories. Please try again.");
+const API_BASE_URL = JWT_HOST_API;
 
-const GetCategoryById = (id) =>
-    safeApiRequest(() => api.get(`/categories/${id}`), "Unable to fetch category. Please try again.");
+/**
+ * Get all categories
+ */
+const GetCategories = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}categories/list`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateCategory = (data) =>
-    safeApiRequest(() => api.post("/categories/add", data), "Unable to create category. Please try again.");
+/**
+ * Get category by ID
+ */
+const GetCategoryById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}categories/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateCategory = (id, data) =>
-    safeApiRequest(() => api.put(`/categories/update/${id}`, data), "Unable to update category. Please try again.");
+/**
+ * Create category
+ */
+const CreateCategory = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}categories/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteCategory = (id) =>
-    safeApiRequest(() => api.delete(`/categories/delete/${id}`), "Unable to delete category. Please try again.");
+/**
+ * Update category
+ */
+const UpdateCategory = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}categories/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
+/**
+ * Delete category
+ */
+const DeleteCategory = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}categories/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+/**
+ * Category service
+ */
 export const categoryService = {
-    list: async (params = {}) => (await api.get("/categories/list", { params })).data,
-    get: async (id) => (await api.get(`/categories/${id}`)).data,
-    create: async (data) => (await api.post("/categories/add", data)).data,
-    update: async (id, data) => (await api.put(`/categories/update/${id}`, data)).data,
-    delete: async (id) => (await api.delete(`/categories/delete/${id}`)).data
+    list: GetCategories,
+    get: GetCategoryById,
+    create: CreateCategory,
+    update: UpdateCategory,
+    delete: DeleteCategory,
 };
 
 export {
@@ -28,7 +92,7 @@ export {
     GetCategoryById,
     CreateCategory,
     UpdateCategory,
-    DeleteCategory
+    DeleteCategory,
 };
 
 export default categoryService;

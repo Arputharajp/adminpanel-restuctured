@@ -1,35 +1,109 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
 
-const GetJobs = (params = {}) =>
-    safeApiRequest(() => api.get("/jobs/list", { params }), "Unable to fetch jobs.");
+const API_BASE_URL = JWT_HOST_API;
 
-const GetJobById = (id) =>
-    safeApiRequest(() => api.get(`/jobs/${id}`), "Unable to fetch job.");
+const GetJobs = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}jobs/list`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateJob = (data) =>
-    safeApiRequest(() => api.post("/jobs/add", data), "Unable to create job.");
+const GetJobById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}jobs/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateJob = (id, data) =>
-    safeApiRequest(() => api.put(`/jobs/update/${id}`, data), "Unable to update job.");
+const CreateJob = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}jobs/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteJob = (id) =>
-    safeApiRequest(() => api.delete(`/jobs/delete/${id}`), "Unable to delete job.");
+const UpdateJob = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}jobs/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetCompanyJobs = (params = {}) =>
-    safeApiRequest(() => api.get("/company-jobs/list", { params }), "Unable to fetch company jobs.");
+const DeleteJob = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}jobs/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const AssignCompanyJobs = (payload) =>
-    safeApiRequest(() => api.post("/company-jobs/add", payload), "Unable to assign company jobs.");
+const GetCompanyJobs = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}company-jobs/list`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const AssignCompanyJobs = async (payload) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}company-jobs/add`, payload, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const DeleteCompanyJob = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}company-jobs/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 export const jobService = {
-    getJobs: async (params = {}) => (await api.get("/jobs/list", { params })).data,
-    getJobById: async (id) => (await api.get(`/jobs/${id}`)).data,
-    createJob: async (data) => (await api.post("/jobs/add", data)).data,
-    updateJob: async (id, data) => (await api.put(`/jobs/update/${id}`, data)).data,
-    deleteJob: async (id) => (await api.delete(`/jobs/delete/${id}`)).data,
-    getCompanyJobs: async (params = {}) => (await api.get("/company-jobs/list", { params })).data,
-    assignCompanyJobs: async (payload) => (await api.post("/company-jobs/add", payload)).data,
-    deleteCompanyJob: async (id) => (await api.delete(`/company-jobs/delete/${id}`)).data
+    getJobs: GetJobs,
+    getJobById: GetJobById,
+    createJob: CreateJob,
+    updateJob: UpdateJob,
+    deleteJob: DeleteJob,
+    getCompanyJobs: GetCompanyJobs,
+    assignCompanyJobs: AssignCompanyJobs,
+    deleteCompanyJob: DeleteCompanyJob,
 };
 
 export {
@@ -39,7 +113,8 @@ export {
     UpdateJob,
     DeleteJob,
     GetCompanyJobs,
-    AssignCompanyJobs
+    AssignCompanyJobs,
+    DeleteCompanyJob,
 };
 
 export default jobService;

@@ -1,26 +1,90 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
 
-const GetItemTypes = (params = {}) =>
-    safeApiRequest(() => api.get("/item-types/list", { params }), "Unable to fetch item types.");
+const API_BASE_URL = JWT_HOST_API;
 
-const GetItemTypeById = (id) =>
-    safeApiRequest(() => api.get(`/item-types/${id}`), "Unable to fetch item type.");
+/**
+ * Get all item types
+ */
+const GetItemTypes = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}item-types/list`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateItemType = (data) =>
-    safeApiRequest(() => api.post("/item-types/add", data), "Unable to create item type.");
+/**
+ * Get item type by ID
+ */
+const GetItemTypeById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}item-types/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateItemType = (id, data) =>
-    safeApiRequest(() => api.put(`/item-types/update/${id}`, data), "Unable to update item type.");
+/**
+ * Create item type
+ */
+const CreateItemType = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}item-types/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteItemType = (id) =>
-    safeApiRequest(() => api.delete(`/item-types/delete/${id}`), "Unable to delete item type.");
+/**
+ * Update item type
+ */
+const UpdateItemType = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}item-types/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
+/**
+ * Delete item type
+ */
+const DeleteItemType = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}item-types/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+/**
+ * Item Type Service
+ */
 export const itemTypeService = {
     list: GetItemTypes,
     get: GetItemTypeById,
     create: CreateItemType,
     update: UpdateItemType,
-    delete: DeleteItemType
+    delete: DeleteItemType,
 };
 
 export {
@@ -28,7 +92,7 @@ export {
     GetItemTypeById,
     CreateItemType,
     UpdateItemType,
-    DeleteItemType
+    DeleteItemType,
 };
 
 export default itemTypeService;

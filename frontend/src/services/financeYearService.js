@@ -1,4 +1,9 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
+
+const API_BASE_URL = JWT_HOST_API;
 
 const cleanParams = (params = {}) => {
     const cleaned = {};
@@ -11,29 +16,92 @@ const cleanParams = (params = {}) => {
     return cleaned;
 };
 
-const GetFinanceYears = (params = {}) =>
-    safeApiRequest(() => api.get("/finance-years/list", { params }), "Unable to fetch financial years. Please try again.");
+const GetFinanceYears = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}finance-years/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetFinanceYearById = (id) =>
-    safeApiRequest(() => api.get(`/finance-years/${id}`), "Unable to fetch financial year. Please try again.");
+const GetFinanceYearById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}finance-years/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateFinanceYear = (data) =>
-    safeApiRequest(() => api.post("/finance-years/add", data), "Unable to create financial year. Please try again.");
+const CreateFinanceYear = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}finance-years/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateFinanceYear = (id, data) =>
-    safeApiRequest(() => api.put(`/finance-years/update/${id}`, data), "Unable to update financial year. Please try again.");
+const UpdateFinanceYear = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}finance-years/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteFinanceYear = (id) =>
-    safeApiRequest(() => api.delete(`/finance-years/delete/${id}`), "Unable to delete financial year. Please try again.");
+const SetCurrentFinanceYear = async (id) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}finance-years/${id}/current`, {}, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const ToggleClosedFinanceYear = async (id) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}finance-years/${id}/toggle-closed`, {}, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const DeleteFinanceYear = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}finance-years/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 export const financeYearService = {
-    getFinanceYears: async (params = {}) => (await api.get("/finance-years/list", { params: cleanParams(params) })).data,
-    getFinanceYearById: async (id) => (await api.get(`/finance-years/${id}`)).data,
-    createFinanceYear: async (data) => (await api.post("/finance-years/add", data)).data,
-    updateFinanceYear: async (id, data) => (await api.put(`/finance-years/update/${id}`, data)).data,
-    setCurrentYear: async (id) => (await api.put(`/finance-years/${id}/current`, {})).data,
-    toggleClosed: async (id) => (await api.put(`/finance-years/${id}/toggle-closed`, {})).data,
-    deleteFinanceYear: async (id) => (await api.delete(`/finance-years/delete/${id}`)).data
+    getFinanceYears: GetFinanceYears,
+    getFinanceYearById: GetFinanceYearById,
+    createFinanceYear: CreateFinanceYear,
+    updateFinanceYear: UpdateFinanceYear,
+    setCurrentYear: SetCurrentFinanceYear,
+    toggleClosed: ToggleClosedFinanceYear,
+    deleteFinanceYear: DeleteFinanceYear,
 };
 
 export {
@@ -41,7 +109,7 @@ export {
     GetFinanceYearById,
     CreateFinanceYear,
     UpdateFinanceYear,
-    DeleteFinanceYear
+    DeleteFinanceYear,
 };
 
 export default financeYearService;

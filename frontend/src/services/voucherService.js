@@ -1,4 +1,9 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
+
+const API_BASE_URL = JWT_HOST_API;
 
 const cleanParams = (params = {}) => {
   const cleaned = {};
@@ -36,52 +41,134 @@ const cleanParams = (params = {}) => {
   return cleaned;
 };
 
-const GetVouchers = (params = {}) =>
-  safeApiRequest(() => api.get("/vouchers/list", { params }), "Unable to fetch vouchers. Please try again.");
+const GetVouchers = async (params = {}) => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}vouchers/list`, {
+      params: cleanParams(params),
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
-const GetVoucherMetadata = (params = {}) =>
-  safeApiRequest(() => api.get("/vouchers/metadata", { params }), "Unable to fetch voucher metadata.");
+const GetVoucherMetadata = async (params = {}) => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}vouchers/metadata`, {
+      params,
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
-const GetBanks = () =>
-  safeApiRequest(() => api.get("/vouchers/banks"), "Unable to fetch banks.");
+const GetBanks = async () => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}vouchers/banks`, {
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
-const CreateBank = (data) =>
-  safeApiRequest(() => api.post("/vouchers/banks", data), "Unable to create bank.");
+const CreateBank = async (data) => {
+  try {
+    const response = await axios.post(`${API_BASE_URL}vouchers/banks`, data, {
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
-const GetCurrencies = () =>
-  safeApiRequest(() => api.get("/vouchers/currencies"), "Unable to fetch currencies.");
+const GetCurrencies = async () => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}vouchers/currencies`, {
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
-const CreateCurrency = (data) =>
-  safeApiRequest(() => api.post("/vouchers/currencies", data), "Unable to create currency.");
+const CreateCurrency = async (data) => {
+  try {
+    const response = await axios.post(`${API_BASE_URL}vouchers/currencies`, data, {
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
-const GetVoucherById = (id) =>
-  safeApiRequest(() => api.get(`/vouchers/${id}`), "Unable to fetch voucher.");
+const GetVoucherById = async (id) => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}vouchers/${id}`, {
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
-const CreateVoucher = (data) =>
-  safeApiRequest(() => api.post("/vouchers/add", data), "Unable to create voucher.");
+const CreateVoucher = async (data) => {
+  try {
+    const response = await axios.post(`${API_BASE_URL}vouchers/add`, data, {
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
-const UpdateVoucher = (id, data) =>
-  safeApiRequest(() => api.put(`/vouchers/update/${id}`, data), "Unable to update voucher.");
+const UpdateVoucher = async (id, data) => {
+  try {
+    const response = await axios.put(`${API_BASE_URL}vouchers/update/${id}`, data, {
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
-const DeleteVoucher = (id) =>
-  safeApiRequest(() => api.delete(`/vouchers/delete/${id}`), "Unable to delete voucher.");
+const DeleteVoucher = async (id) => {
+  try {
+    const response = await axios.delete(`${API_BASE_URL}vouchers/delete/${id}`, {
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    return handleError(error);
+  }
+};
 
 export const voucherService = {
-  getVouchers: async (params = {}) => (await api.get("/vouchers/list", { params: cleanParams(params) })).data,
-  getMetadata: async (params = {}) => (await api.get("/vouchers/metadata", { params })).data,
-  getBanks: async () => (await api.get("/vouchers/banks")).data,
-  createBank: async (data) => (await api.post("/vouchers/banks", data)).data,
-  getCurrencies: async () => (await api.get("/vouchers/currencies")).data,
-  createCurrency: async (data) => (await api.post("/vouchers/currencies", data)).data,
-  getVoucherById: async (id) => (await api.get(`/vouchers/${id}`)).data,
-  createVoucher: async (data) => (await api.post("/vouchers/add", data)).data,
-  updateVoucher: async (id, data) => (await api.put(`/vouchers/update/${id}`, data)).data,
-  deleteVoucher: async (id) => (await api.delete(`/vouchers/delete/${id}`)).data,
+  getVouchers: GetVouchers,
+  getMetadata: GetVoucherMetadata,
+  getBanks: GetBanks,
+  createBank: CreateBank,
+  getCurrencies: GetCurrencies,
+  createCurrency: CreateCurrency,
+  getVoucherById: GetVoucherById,
+  createVoucher: CreateVoucher,
+  updateVoucher: UpdateVoucher,
+  deleteVoucher: DeleteVoucher,
   getEntries(params) { return this.getVouchers(params); },
   getEntryById(id) { return this.getVoucherById(id); },
   createEntry(data) { return this.createVoucher(data); },
   updateEntry(id, data) { return this.updateVoucher(id, data); },
-  deleteEntry(id) { return this.deleteVoucher(id); }
+  deleteEntry(id) { return this.deleteVoucher(id); },
 };
 
 export {
@@ -94,7 +181,7 @@ export {
   GetVoucherById,
   CreateVoucher,
   UpdateVoucher,
-  DeleteVoucher
+  DeleteVoucher,
 };
 
 export default voucherService;

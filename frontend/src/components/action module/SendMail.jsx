@@ -1,7 +1,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Send, X, Loader2, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
-import api from "../../services/api";
+import axios from "axios";
+import config from "../../config";
+
+const buildConfigUrl = (endpoint) => {
+    const base = String(config.apiUrl || "/api/").replace(/\/$/, "");
+    const path = String(endpoint || "").replace(/^\/+/, "");
+    return `${base}/${path}`;
+};
+
+const getAuthHeaders = () => {
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
 const SendMail = ({
     recipientEmail = "",
@@ -88,7 +100,11 @@ const handleSubmit = async (e) => {
             enquiryId: String(enquiryId),
         };
 
-        const response = await api.post("/email/send", payload);
+        const response = await axios.post(
+            buildConfigUrl("/email/send"),
+            payload,
+            { headers: getAuthHeaders() }
+        );
 
         const result = response.data;
 

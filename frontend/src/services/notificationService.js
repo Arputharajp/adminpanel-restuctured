@@ -1,4 +1,9 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
+
+const API_BASE_URL = JWT_HOST_API;
 
 const cleanParams = (params = {}) => {
     const cleaned = {};
@@ -16,56 +21,84 @@ const emitEvent = (name, detail) => {
     }
 };
 
-const GetNotifications = (params = {}) =>
-    safeApiRequest(() => api.get("/notifications/list", { params }), "Unable to fetch notifications. Please try again.");
+const GetNotifications = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}notifications/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetUnreadCount = () =>
-    safeApiRequest(() => api.get("/notifications/unread-count"), "Unable to fetch unread count. Please try again.");
+const GetUnreadCount = async () => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}notifications/unread-count`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const MarkAsRead = (id) =>
-    safeApiRequest(async () => {
-        const res = await api.put(`/notifications/${id}/read`, {});
+const MarkAsRead = async (id) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}notifications/${id}/read`, {}, {
+            headers: getAuthHeaders(),
+        });
         emitEvent("notification-read", { id });
-        return res;
-    }, "Unable to mark notification as read.");
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const MarkAllAsRead = () =>
-    safeApiRequest(async () => {
-        const res = await api.put("/notifications/mark-all-read", {});
+const MarkAllAsRead = async () => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}notifications/mark-all-read`, {}, {
+            headers: getAuthHeaders(),
+        });
         emitEvent("notifications-cleared");
-        return res;
-    }, "Unable to mark all notifications as read.");
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteNotification = (id) =>
-    safeApiRequest(async () => {
-        const res = await api.delete(`/notifications/delete/${id}`);
+const DeleteNotification = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}notifications/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
         emitEvent("notification-deleted", { id });
-        return res;
-    }, "Unable to delete notification.");
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const ClearAllRead = async () => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}notifications/clear-read`, {
+            headers: getAuthHeaders(),
+        });
+        emitEvent("notifications-cleared");
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 export const notificationService = {
-    getNotifications: async (params = {}) => (await api.get("/notifications/list", { params: cleanParams(params) })).data,
-    getUnreadCount: async () => (await api.get("/notifications/unread-count")).data,
-    markAsRead: async (id) => {
-        const res = await api.put(`/notifications/${id}/read`, {});
-        emitEvent("notification-read", { id });
-        return res.data;
-    },
-    markAllAsRead: async () => {
-        const res = await api.put("/notifications/mark-all-read", {});
-        emitEvent("notifications-cleared");
-        return res.data;
-    },
-    deleteNotification: async (id) => {
-        const res = await api.delete(`/notifications/delete/${id}`);
-        emitEvent("notification-deleted", { id });
-        return res.data;
-    },
-    clearAllRead: async () => {
-        const res = await api.delete("/notifications/clear-read");
-        emitEvent("notifications-cleared");
-        return res.data;
-    }
+    getNotifications: GetNotifications,
+    getUnreadCount: GetUnreadCount,
+    markAsRead: MarkAsRead,
+    markAllAsRead: MarkAllAsRead,
+    deleteNotification: DeleteNotification,
+    clearAllRead: ClearAllRead,
 };
 
 export {
@@ -73,7 +106,7 @@ export {
     GetUnreadCount,
     MarkAsRead,
     MarkAllAsRead,
-    DeleteNotification
+    DeleteNotification,
 };
 
 export default notificationService;

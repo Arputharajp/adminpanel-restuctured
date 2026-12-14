@@ -1,5 +1,9 @@
-import api, { safeApiRequest } from "./api";
-import authService from "./authService";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import authService, { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
+
+const API_BASE_URL = JWT_HOST_API;
 
 const cleanParams = (params = {}) => {
     const cleaned = {};
@@ -12,39 +16,71 @@ const cleanParams = (params = {}) => {
     return cleaned;
 };
 
-const GetUsers = (params = {}) =>
-    safeApiRequest(() => api.get("/users/list", { params }), "Unable to fetch users. Please try again.");
+const GetUsers = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}users/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateUser = (userData) =>
-    safeApiRequest(() => api.post("/users/add", userData), "Unable to create user. Please try again.");
+const CreateUser = async (userData) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}users/add`, userData, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateUser = (id, userData) =>
-    safeApiRequest(async () => {
-        const res = await api.put(`/users/update/${id}`, userData);
-        if (res.data?.success && res.data.user && authService.isSelf(id)) {
-            authService.setCurrentUser(res.data.user);
+const UpdateUser = async (id, userData) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}users/update/${id}`, userData, {
+            headers: getAuthHeaders(),
+        });
+        if (response.data?.success && response.data.user && authService.isSelf(id)) {
+            authService.setCurrentUser(response.data.user);
         }
-        return res;
-    }, "Unable to update user. Please try again.");
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const ResetUserPassword = (id, newPassword) =>
-    safeApiRequest(() => api.put(`/users/${id}/reset-password`, { newPassword }), "Unable to reset password. Please try again.");
+const ResetUserPassword = async (id, newPassword) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}users/${id}/reset-password`, { newPassword }, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const ToggleUserBlock = (id) =>
-    safeApiRequest(() => api.put(`/users/${id}/toggle-block`, {}), "Unable to update user status. Please try again.");
+const ToggleUserBlock = async (id) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}users/${id}/toggle-block`, {}, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 export const userService = {
-    getUsers: async (params = {}) => (await api.get("/users/list", { params: cleanParams(params) })).data,
-    addUser: async (userData) => (await api.post("/users/add", userData)).data,
-    editUser: async (id, userData) => {
-        const res = await api.put(`/users/update/${id}`, userData);
-        if (res.data?.success && res.data.user && authService.isSelf(id)) {
-            authService.setCurrentUser(res.data.user);
-        }
-        return res.data;
-    },
-    resetUserPassword: async (id, newPassword) => (await api.put(`/users/${id}/reset-password`, { newPassword })).data,
-    toggleUserBlock: async (id) => (await api.put(`/users/${id}/toggle-block`, {})).data
+    getUsers: GetUsers,
+    addUser: CreateUser,
+    editUser: UpdateUser,
+    resetUserPassword: ResetUserPassword,
+    toggleUserBlock: ToggleUserBlock,
 };
 
 export {
@@ -52,7 +88,7 @@ export {
     CreateUser,
     UpdateUser,
     ResetUserPassword,
-    ToggleUserBlock
+    ToggleUserBlock,
 };
 
 export default userService;

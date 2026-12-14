@@ -1,26 +1,72 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
 
-const GetPayments = (limit = 50) =>
-    safeApiRequest(() => api.get("/payments/list", { params: { limit } }), "Unable to fetch payments. Please try again.");
+const API_BASE_URL = JWT_HOST_API;
 
-const GetPaymentConfig = () =>
-    safeApiRequest(() => api.get("/payments/config"), "Unable to fetch payment config. Please try again.");
+const GetPayments = async (limit = 50) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}payments/list`, {
+            params: { limit },
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateCheckoutSession = (payload) =>
-    safeApiRequest(() => api.post("/payments/checkout", payload), "Unable to create checkout session. Please try again.");
+const GetPaymentConfig = async () => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}payments/config`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreatePaymentIntent = (payload) =>
-    safeApiRequest(() => api.post("/payments/create-intent", payload), "Unable to create payment intent. Please try again.");
+const CreateCheckoutSession = async (payload) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}payments/checkout`, payload, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const RefundPayment = (payload) =>
-    safeApiRequest(() => api.post("/payments/refund", payload), "Unable to process refund. Please try again.");
+const CreatePaymentIntent = async (payload) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}payments/create-intent`, payload, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const RefundPayment = async (payload) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}payments/refund`, payload, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 export const paymentService = {
-    getPayments: async (limit = 50) => (await api.get("/payments/list", { params: { limit } })).data,
-    getConfig: async () => (await api.get("/payments/config")).data,
-    createCheckoutSession: async (payload) => (await api.post("/payments/checkout", payload)).data,
-    createPaymentIntent: async (payload) => (await api.post("/payments/create-intent", payload)).data,
-    refundPayment: async (payload) => (await api.post("/payments/refund", payload)).data
+    getPayments: GetPayments,
+    getConfig: GetPaymentConfig,
+    createCheckoutSession: CreateCheckoutSession,
+    createPaymentIntent: CreatePaymentIntent,
+    refundPayment: RefundPayment,
 };
 
 export {
@@ -28,7 +74,7 @@ export {
     GetPaymentConfig,
     CreateCheckoutSession,
     CreatePaymentIntent,
-    RefundPayment
+    RefundPayment,
 };
 
 export default paymentService;

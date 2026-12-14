@@ -1,4 +1,9 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
+
+const API_BASE_URL = JWT_HOST_API;
 
 const cleanParams = (params = {}) => {
     const cleaned = {};
@@ -21,32 +26,93 @@ const cleanParams = (params = {}) => {
     return cleaned;
 };
 
-const GetDocuments = (params = {}) =>
-    safeApiRequest(() => api.get("/documents/list", { params }), "Unable to fetch documents. Please try again.");
+const GetDocuments = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}documents/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetDocumentById = (id) =>
-    safeApiRequest(() => api.get(`/documents/${id}`), "Unable to fetch document. Please try again.");
+const GetDocumentById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}documents/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateDocument = (data) =>
-    safeApiRequest(() => api.post("/documents/add", data), "Unable to create document. Please try again.");
+const CreateDocument = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}documents/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateDocument = (id, data) =>
-    safeApiRequest(() => api.put(`/documents/update/${id}`, data), "Unable to update document. Please try again.");
+const UpdateDocument = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}documents/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteDocument = (id) =>
-    safeApiRequest(() => api.delete(`/documents/delete/${id}`), "Unable to delete document. Please try again.");
+const DeleteDocument = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}documents/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetDocumentMetadata = () =>
-    safeApiRequest(() => api.get("/documents/meta"), "Unable to fetch document metadata. Please try again.");
+const GetDocumentMetadata = async () => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}documents/meta`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const CalculateLineTotal = async (params) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}documents/items/calculate`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 export const documentService = {
-    getDocuments: async (params = {}) => (await api.get("/documents/list", { params: cleanParams(params) })).data,
-    getDocumentById: async (id) => (await api.get(`/documents/${id}`)).data,
-    createDocument: async (data) => (await api.post("/documents/add", data)).data,
-    updateDocument: async (id, data) => (await api.put(`/documents/update/${id}`, data)).data,
-    deleteDocument: async (id) => (await api.delete(`/documents/delete/${id}`)).data,
-    getMetadata: async () => (await api.get("/documents/meta")).data,
-    calculateLineTotal: async (params) => (await api.get("/documents/items/calculate", { params })).data
+    getDocuments: GetDocuments,
+    getDocumentById: GetDocumentById,
+    createDocument: CreateDocument,
+    updateDocument: UpdateDocument,
+    deleteDocument: DeleteDocument,
+    getMetadata: GetDocumentMetadata,
+    calculateLineTotal: CalculateLineTotal,
 };
 
 export {
@@ -55,7 +121,7 @@ export {
     CreateDocument,
     UpdateDocument,
     DeleteDocument,
-    GetDocumentMetadata
+    GetDocumentMetadata,
 };
 
 export default documentService;

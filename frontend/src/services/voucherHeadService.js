@@ -1,4 +1,9 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
+
+const API_BASE_URL = JWT_HOST_API;
 
 const cleanParams = (params = {}) => {
     const cleaned = {};
@@ -10,27 +15,68 @@ const cleanParams = (params = {}) => {
     return cleaned;
 };
 
-const GetVoucherHeads = (params = {}) =>
-    safeApiRequest(() => api.get("/voucher-heads/list", { params }), "Unable to fetch voucher heads. Please try again.");
+const GetVoucherHeads = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}voucher-heads/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetVoucherHeadById = (id) =>
-    safeApiRequest(() => api.get(`/voucher-heads/${id}`), "Unable to fetch voucher head. Please try again.");
+const GetVoucherHeadById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}voucher-heads/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateVoucherHead = (data) =>
-    safeApiRequest(() => api.post("/voucher-heads/add", data), "Unable to create voucher head. Please try again.");
+const CreateVoucherHead = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}voucher-heads/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateVoucherHead = (id, data) =>
-    safeApiRequest(() => api.put(`/voucher-heads/update/${id}`, data), "Unable to update voucher head. Please try again.");
+const UpdateVoucherHead = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}voucher-heads/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteVoucherHead = (id) =>
-    safeApiRequest(() => api.delete(`/voucher-heads/delete/${id}`), "Unable to delete voucher head. Please try again.");
+const DeleteVoucherHead = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}voucher-heads/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 export const voucherHeadService = {
-    getVoucherHeads: async (params = {}) => (await api.get("/voucher-heads/list", { params: cleanParams(params) })).data,
-    getVoucherHeadById: async (id) => (await api.get(`/voucher-heads/${id}`)).data,
-    createVoucherHead: async (data) => (await api.post("/voucher-heads/add", data)).data,
-    updateVoucherHead: async (id, data) => (await api.put(`/voucher-heads/update/${id}`, data)).data,
-    deleteVoucherHead: async (id) => (await api.delete(`/voucher-heads/delete/${id}`)).data
+    getVoucherHeads: GetVoucherHeads,
+    getVoucherHeadById: GetVoucherHeadById,
+    createVoucherHead: CreateVoucherHead,
+    updateVoucherHead: UpdateVoucherHead,
+    deleteVoucherHead: DeleteVoucherHead,
 };
 
 export {
@@ -38,7 +84,7 @@ export {
     GetVoucherHeadById,
     CreateVoucherHead,
     UpdateVoucherHead,
-    DeleteVoucherHead
+    DeleteVoucherHead,
 };
 
 export default voucherHeadService;

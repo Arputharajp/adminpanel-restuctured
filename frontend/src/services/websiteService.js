@@ -1,4 +1,9 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
+
+const API_BASE_URL = JWT_HOST_API;
 
 const cleanParams = (params = {}) => {
     const cleaned = {};
@@ -8,38 +13,109 @@ const cleanParams = (params = {}) => {
     return cleaned;
 };
 
-const GetWebsites = (params = {}) =>
-    safeApiRequest(() => api.get("/websites/list", { params }), "Unable to fetch websites. Please try again.");
+const GetWebsites = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}websites/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetWebsiteById = (id) =>
-    safeApiRequest(() => api.get(`/websites/${id}`), "Unable to fetch website. Please try again.");
+const GetWebsiteById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}websites/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateWebsite = (payload) =>
-    safeApiRequest(() => api.post("/websites/add", payload), "Unable to create website. Please try again.");
+const CreateWebsite = async (payload) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}websites/add`, payload, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateWebsite = (id, payload) =>
-    safeApiRequest(() => api.put(`/websites/update/${id}`, payload), "Unable to update website. Please try again.");
+const UpdateWebsite = async (id, payload) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}websites/update/${id}`, payload, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetWebsiteContent = (id) =>
-    safeApiRequest(() => api.get(`/websites/${id}/content`), "Unable to fetch website content. Please try again.");
+const GetWebsiteContent = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}websites/${id}/content`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-export const websiteService = {
-    getWebsites: async (params = {}) => (await api.get("/websites/list", { params: cleanParams(params) })).data,
-    getWebsite: async (id) => (await api.get(`/websites/${id}`)).data,
-    createWebsite: async (payload) => (await api.post("/websites/add", payload)).data,
-    updateWebsite: async (id, payload) => (await api.put(`/websites/update/${id}`, payload)).data,
-    getWebsiteContent: async (id) => (await api.get(`/websites/${id}/content`)).data,
-    saveWebsiteSection: async (id, payload) => (await api.post(`/websites/${id}/content`, payload)).data,
-    updateContentEntry: async (id, configId, payload) => (await api.put(`/websites/${id}/content/${configId}`, payload)).data,
-    uploadLogo: async (file) => {
+const SaveWebsiteSection = async (id, payload) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}websites/${id}/content`, payload, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const UpdateContentEntry = async (id, configId, payload) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}websites/${id}/content/${configId}`, payload, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const UploadWebsiteLogo = async (file) => {
+    try {
         const formData = new FormData();
         formData.append("file", file);
         formData.append("location", "Logo");
         formData.append("compress", "true");
-        return (await api.post("/upload", formData, {
-            headers: { "Content-Type": "multipart/form-data" }
-        })).data;
+        const response = await axios.post(`${API_BASE_URL}upload`, formData, {
+            headers: getAuthHeaders(),
+            timeout: 60000,
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
     }
+};
+
+export const websiteService = {
+    getWebsites: GetWebsites,
+    getWebsite: GetWebsiteById,
+    createWebsite: CreateWebsite,
+    updateWebsite: UpdateWebsite,
+    getWebsiteContent: GetWebsiteContent,
+    saveWebsiteSection: SaveWebsiteSection,
+    updateContentEntry: UpdateContentEntry,
+    uploadLogo: UploadWebsiteLogo,
 };
 
 export {
@@ -47,7 +123,7 @@ export {
     GetWebsiteById,
     CreateWebsite,
     UpdateWebsite,
-    GetWebsiteContent
+    GetWebsiteContent,
 };
 
 export default websiteService;

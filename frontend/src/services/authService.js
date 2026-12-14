@@ -1,4 +1,15 @@
-import api from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+
+const API_BASE_URL = JWT_HOST_API;
+
+export const getAuthHeaders = (extra = {}) => {
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    return {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...extra,
+    };
+};
 
 /**
  * Authentication and OAuth Service
@@ -12,7 +23,7 @@ class AuthService {
      * @returns {Promise<Object>} Response data containing token and user details
      */
     async login(email, password) {
-        const response = await api.post("/auth/login", {
+        const response = await axios.post(`${API_BASE_URL}auth/login`, {
             email: email.trim(),
             password
         });
@@ -44,7 +55,7 @@ class AuthService {
      * @returns {Promise<Object>}
      */
     async forgotPassword(email) {
-        const response = await api.post("/auth/forgot-password", {
+        const response = await axios.post(`${API_BASE_URL}auth/forgot-password`, {
             email: email.trim()
         });
         return response.data;
@@ -58,7 +69,7 @@ class AuthService {
      * @returns {Promise<Object>}
      */
     async resetPassword(email, otp, newPassword) {
-        const response = await api.post("/auth/reset-password", {
+        const response = await axios.post(`${API_BASE_URL}auth/reset-password`, {
             email: email.trim(),
             otp: String(otp).trim(),
             newPassword
@@ -71,7 +82,9 @@ class AuthService {
      * @returns {Promise<Object>} Profile details
      */
     async getProfile() {
-        const response = await api.get("/auth/profile");
+        const response = await axios.get(`${API_BASE_URL}auth/profile`, {
+            headers: getAuthHeaders(),
+        });
         if (response.data?.success && response.data.user) {
             sessionStorage.setItem("user", JSON.stringify(response.data.user));
             localStorage.setItem("user", JSON.stringify(response.data.user));
@@ -94,7 +107,9 @@ class AuthService {
             payload.mobile = profileData.mobile?.trim();
         }
 
-        const response = await api.put("/auth/profile", payload);
+        const response = await axios.put(`${API_BASE_URL}auth/profile`, payload, {
+            headers: getAuthHeaders(),
+        });
 
         if (response.data?.success && response.data.user) {
             sessionStorage.setItem("user", JSON.stringify(response.data.user));
@@ -112,9 +127,11 @@ class AuthService {
      * @returns {Promise<Object>}
      */
     async changePassword(oldPassword, newPassword) {
-        const response = await api.put("/auth/change-password", {
+        const response = await axios.put(`${API_BASE_URL}auth/change-password`, {
             oldPassword,
             newPassword
+        }, {
+            headers: getAuthHeaders(),
         });
         return response.data;
     }

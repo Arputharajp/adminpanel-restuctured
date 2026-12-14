@@ -1,26 +1,80 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
 
-const GetInvestors = (params = {}) =>
-    safeApiRequest(() => api.get("/investors/list", { params }), "Unable to fetch investors.");
+const API_BASE_URL = JWT_HOST_API;
 
-const GetInvestorById = (id) =>
-    safeApiRequest(() => api.get(`/investors/${id}`), "Unable to fetch investor.");
+const GetInvestors = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}investors/list`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateInvestor = (data) =>
-    safeApiRequest(() => api.post("/investors/add", data), "Unable to create investor.");
+const GetInvestorById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}investors/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateInvestor = (id, data) =>
-    safeApiRequest(() => api.put(`/investors/update/${id}`, data), "Unable to update investor.");
+const CreateInvestor = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}investors/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteInvestor = (id) =>
-    safeApiRequest(() => api.delete(`/investors/delete/${id}`), "Unable to delete investor.");
+const UpdateInvestor = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}investors/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const DeleteInvestor = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}investors/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 const investorService = {
     getInvestors: GetInvestors,
     getInvestorById: GetInvestorById,
     createInvestor: CreateInvestor,
     updateInvestor: UpdateInvestor,
-    deleteInvestor: DeleteInvestor
+    deleteInvestor: DeleteInvestor,
+};
+
+export {
+    GetInvestors,
+    GetInvestorById,
+    CreateInvestor,
+    UpdateInvestor,
+    DeleteInvestor,
 };
 
 export default investorService;

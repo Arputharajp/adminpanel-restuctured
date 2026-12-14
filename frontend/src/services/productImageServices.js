@@ -1,5 +1,8 @@
 import axios from "axios";
-import api from "./api";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+
+const API_BASE_URL = JWT_HOST_API;
 
 function dataUrlToFile(dataUrl, filename) {
   const [header, data] = dataUrl.split(",");
@@ -100,11 +103,11 @@ export async function uploadToR2IfNeeded(fileOrImage, locationOrOptions = "Produ
   body.append("compress", String(shouldCompress !== false));
 
   // Calls single unified endpoint /api/upload with location parameter
-  const response = await api.post(
-    `/upload?location=${encodeURIComponent(location)}&compress=${shouldCompress !== false}`,
+  const response = await axios.post(
+    `${API_BASE_URL}upload?location=${encodeURIComponent(location)}&compress=${shouldCompress !== false}`,
     body,
     {
-      headers: { "Content-Type": "multipart/form-data" },
+      headers: getAuthHeaders(),
       timeout: 60000,
     }
   );

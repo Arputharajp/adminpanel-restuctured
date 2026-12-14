@@ -1,26 +1,80 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
 
-const GetContactForms = (params = {}) =>
-    safeApiRequest(() => api.get("/contacts/list", { params }), "Unable to fetch contact form submissions.");
+const API_BASE_URL = JWT_HOST_API;
 
-const GetContactFormById = (id) =>
-    safeApiRequest(() => api.get(`/contacts/${id}`), "Unable to fetch contact form record.");
+const GetContactForms = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}contacts/list`, {
+            params,
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateContactForm = (data) =>
-    safeApiRequest(() => api.post("/contacts/add", data), "Unable to create contact form record.");
+const GetContactFormById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}contacts/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateContactForm = (id, data) =>
-    safeApiRequest(() => api.put(`/contacts/update/${id}`, data), "Unable to update contact form record.");
+const CreateContactForm = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}contacts/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteContactForm = (id) =>
-    safeApiRequest(() => api.delete(`/contacts/delete/${id}`), "Unable to delete contact form record.");
+const UpdateContactForm = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}contacts/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const DeleteContactForm = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}contacts/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 const contactFormService = {
     getContactForms: GetContactForms,
     getContactFormById: GetContactFormById,
     createContactForm: CreateContactForm,
     updateContactForm: UpdateContactForm,
-    deleteContactForm: DeleteContactForm
+    deleteContactForm: DeleteContactForm,
+};
+
+export {
+    GetContactForms,
+    GetContactFormById,
+    CreateContactForm,
+    UpdateContactForm,
+    DeleteContactForm,
 };
 
 export default contactFormService;

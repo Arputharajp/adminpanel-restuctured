@@ -1,4 +1,9 @@
-import api, { safeApiRequest } from "./api";
+import axios from "axios";
+import { JWT_HOST_API } from "../config";
+import { getAuthHeaders } from "./authService";
+import { handleError } from "./ErrorHandler";
+
+const API_BASE_URL = JWT_HOST_API;
 
 const cleanParams = (params = {}) => {
     const cleaned = {};
@@ -12,65 +17,202 @@ const cleanParams = (params = {}) => {
     return cleaned;
 };
 
-const GetGeoStats = () =>
-    safeApiRequest(() => api.get("/geo/stats"), "Unable to fetch geo stats. Please try again.");
+const GetGeoStats = async () => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}geo/stats`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetCountries = (params = {}) =>
-    safeApiRequest(() => api.get("/geo/countries/list", { params }), "Unable to fetch countries. Please try again.");
+const GetCountries = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}geo/countries/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetCountryById = (id) =>
-    safeApiRequest(() => api.get(`/geo/countries/${id}`), "Unable to fetch country. Please try again.");
+const GetCountryById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}geo/countries/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateCountry = (data) =>
-    safeApiRequest(() => api.post("/geo/countries/add", data), "Unable to create country. Please try again.");
+const CreateCountry = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}geo/countries/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateCountry = (id, data) =>
-    safeApiRequest(() => api.put(`/geo/countries/update/${id}`, data), "Unable to update country. Please try again.");
+const UpdateCountry = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}geo/countries/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteCountry = (id) =>
-    safeApiRequest(() => api.delete(`/geo/countries/delete/${id}`), "Unable to delete country. Please try again.");
+const DeleteCountry = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}geo/countries/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetStates = (params = {}) =>
-    safeApiRequest(() => api.get("/geo/states/list", { params }), "Unable to fetch states. Please try again.");
+const GetStates = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}geo/states/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateState = (data) =>
-    safeApiRequest(() => api.post("/geo/states/add", data), "Unable to create state. Please try again.");
+const GetStateById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}geo/states/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateState = (id, data) =>
-    safeApiRequest(() => api.put(`/geo/states/update/${id}`, data), "Unable to update state. Please try again.");
+const CreateState = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}geo/states/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteState = (id) =>
-    safeApiRequest(() => api.delete(`/geo/states/delete/${id}`), "Unable to delete state. Please try again.");
+const UpdateState = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}geo/states/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const GetCities = (params = {}) =>
-    safeApiRequest(() => api.get("/geo/cities/list", { params }), "Unable to fetch cities. Please try again.");
+const DeleteState = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}geo/states/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const CreateCity = (data) =>
-    safeApiRequest(() => api.post("/geo/cities/add", data), "Unable to create city. Please try again.");
+const GetCities = async (params = {}) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}geo/cities/list`, {
+            params: cleanParams(params),
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const UpdateCity = (id, data) =>
-    safeApiRequest(() => api.put(`/geo/cities/update/${id}`, data), "Unable to update city. Please try again.");
+const GetCityById = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}geo/cities/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
-const DeleteCity = (id) =>
-    safeApiRequest(() => api.delete(`/geo/cities/delete/${id}`), "Unable to delete city. Please try again.");
+const CreateCity = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE_URL}geo/cities/add`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const UpdateCity = async (id, data) => {
+    try {
+        const response = await axios.put(`${API_BASE_URL}geo/cities/update/${id}`, data, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
+const DeleteCity = async (id) => {
+    try {
+        const response = await axios.delete(`${API_BASE_URL}geo/cities/delete/${id}`, {
+            headers: getAuthHeaders(),
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
 
 export const geoService = {
-    getStats: async () => (await api.get("/geo/stats")).data,
-    getCountries: async (params = {}) => (await api.get("/geo/countries/list", { params: cleanParams(params) })).data,
-    getCountryById: async (id) => (await api.get(`/geo/countries/${id}`)).data,
-    createCountry: async (data) => (await api.post("/geo/countries/add", data)).data,
-    updateCountry: async (id, data) => (await api.put(`/geo/countries/update/${id}`, data)).data,
-    deleteCountry: async (id) => (await api.delete(`/geo/countries/delete/${id}`)).data,
-    getStates: async (params = {}) => (await api.get("/geo/states/list", { params: cleanParams(params) })).data,
-    getStateById: async (id) => (await api.get(`/geo/states/${id}`)).data,
-    createState: async (data) => (await api.post("/geo/states/add", data)).data,
-    updateState: async (id, data) => (await api.put(`/geo/states/update/${id}`, data)).data,
-    deleteState: async (id) => (await api.delete(`/geo/states/delete/${id}`)).data,
-    getCities: async (params = {}) => (await api.get("/geo/cities/list", { params: cleanParams(params) })).data,
-    getCityById: async (id) => (await api.get(`/geo/cities/${id}`)).data,
-    createCity: async (data) => (await api.post("/geo/cities/add", data)).data,
-    updateCity: async (id, data) => (await api.put(`/geo/cities/update/${id}`, data)).data,
-    deleteCity: async (id) => (await api.delete(`/geo/cities/delete/${id}`)).data
+    getStats: GetGeoStats,
+    getCountries: GetCountries,
+    getCountryById: GetCountryById,
+    createCountry: CreateCountry,
+    updateCountry: UpdateCountry,
+    deleteCountry: DeleteCountry,
+    getStates: GetStates,
+    getStateById: GetStateById,
+    createState: CreateState,
+    updateState: UpdateState,
+    deleteState: DeleteState,
+    getCities: GetCities,
+    getCityById: GetCityById,
+    createCity: CreateCity,
+    updateCity: UpdateCity,
+    deleteCity: DeleteCity,
 };
 
 export {
@@ -87,7 +229,7 @@ export {
     GetCities,
     CreateCity,
     UpdateCity,
-    DeleteCity
+    DeleteCity,
 };
 
 export default geoService;
