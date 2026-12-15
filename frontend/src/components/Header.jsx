@@ -911,7 +911,7 @@ function R2BucketDropdown() {
       >
         <HardDrive size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
         <span className="hidden md:inline max-w-[140px] truncate">
-          {selectedBucket || 'R2 Buckets'}
+          R2 Bucket
         </span>
         <ChevronDown size={13} className="text-slate-400 shrink-0" />
       </button>

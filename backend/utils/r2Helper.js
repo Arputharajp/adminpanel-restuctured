@@ -628,11 +628,18 @@ async function listAccountPublicBuckets() {
       const name = decodeXmlEntities(m[1]).trim();
       if (!name) continue;
       const lower = name.toLowerCase();
-      if (lower.includes("private") || privateSet.has(lower)) continue;
+      if (
+        lower.includes("private") ||
+        lower === "herbsgreen-storage" ||
+        lower.startsWith("herbsgreen-storage-") ||
+        privateSet.has(lower)
+      ) {
+        continue;
+      }
       names.push(name);
     }
 
-    if (!names.length) return configured;
+    if (!names.length) return [];
 
     const merged = new Map();
     for (const name of names) {
@@ -651,11 +658,6 @@ async function listAccountPublicBuckets() {
           accessKeyId,
           secretAccessKey,
         });
-      }
-    }
-    for (const c of configured) {
-      if (!merged.has(c.bucket)) {
-        merged.set(c.bucket, c);
       }
     }
     return Array.from(merged.values());
@@ -817,7 +819,7 @@ async function uploadFileToBucket(file, bucketName) {
   const extFromMime = contentType.split("/")[1]?.split(";")[0] || "bin";
   const sanitized = sanitizeFileName(file.originalname, extFromMime);
   const folder = meta.folder || "uploads";
-  const key = `${folder}/${new Date().toISOString().slice(0, 10)}/${Date.now()}_${sanitized}`;
+  const key = `${folder}/${new Date().toISOString().slice(0, 10)}/${sanitized}`;
 
   const encodedKey = key.split("/").map(encodeURIComponent).join("/");
   const host = `${accountId}.r2.cloudflarestorage.com`;
