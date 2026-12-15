@@ -21,6 +21,21 @@ import Pagination from "../../components/Pagination";
 import r2Service from "../../services/r2Service";
 
 const STORAGE_KEY = "selected_r2_bucket";
+const MAX_R2_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_R2_EXT_REGEX = /\.(jpg|jpeg|png|mp4|pdf|xls|xlsx|doc|docx|ppt|pptx)$/i;
+const ALLOWED_R2_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "video/mp4",
+  "application/pdf",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+]);
 
 function formatBytes(bytes = 0) {
   const n = Number(bytes) || 0;
@@ -30,7 +45,7 @@ function formatBytes(bytes = 0) {
 }
 
 function isImageKey(key = "") {
-  return /\.(jpg|jpeg|png|webp|gif|svg|bmp|avif)$/i.test(String(key));
+  return /\.(jpg|jpeg|png)$/i.test(String(key));
 }
 
 export default function R2Buckets() {
@@ -134,25 +149,35 @@ export default function R2Buckets() {
   const addImagesToQueue = (incomingFiles) => {
     setError("");
     setSuccessMsg("");
-    const valid = Array.from(incomingFiles || []).filter(
-      (f) => f.type?.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(f.name)
-    );
-    if (!valid.length) {
-      setError("Only image files (JPG, PNG, WEBP, GIF, SVG) are allowed.");
-      return;
+    const incoming = Array.from(incomingFiles || []);
+    const valid = [];
+    for (const f of incoming) {
+      const mime = String(f.type || "").toLowerCase();
+      if (!ALLOWED_R2_MIMES.has(mime) && !ALLOWED_R2_EXT_REGEX.test(f.name || "")) {
+        setError("Allowed formats: JPEG, PNG, MP4, PDF, Excel, Word, and PowerPoint.");
+        continue;
+      }
+      if (f.size > MAX_R2_FILE_SIZE) {
+        setError(`"${f.name}" exceeds the 10 MB per-file size limit.`);
+        continue;
+      }
+      valid.push(f);
     }
+    if (!valid.length) return;
 
     setQueuedImages((prev) => {
       const combined = [...prev];
       for (const file of valid) {
         if (combined.length >= 10) {
-          setError("You can upload up to 10 images at a time.");
+          setError("You can upload up to 10 files at a time.");
           break;
         }
+        const isImg = String(file.type || "").startsWith("image/") || /\.(jpg|jpeg|png)$/i.test(file.name || "");
         combined.push({
           id: `${file.name}-${file.size}-${Date.now()}-${Math.random()}`,
           file,
-          preview: URL.createObjectURL(file),
+          isImage: isImg,
+          preview: isImg ? URL.createObjectURL(file) : null,
         });
       }
       return combined;
@@ -323,15 +348,15 @@ export default function R2Buckets() {
         </div>
       )}
 
-      {/* Drag & Drop Upload (Up to 10 images at a time) */}
+      {/* Drag & Drop Upload (Up to 10 files at a time, max 10 MB each) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Drag &amp; Drop Image Upload
+              Drag &amp; Drop File Upload
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Target bucket: <span className="font-semibold text-emerald-700 dark:text-emerald-400">{selectedBucket || "None"}</span> • Up to 10 images at a time
+              Target bucket: <span className="font-semibold text-emerald-700 dark:text-emerald-400">{selectedBucket || "None"}</span> • Up to 10 files at a time (max 10 MB each)
             </p>
           </div>
           {queuedImages.length > 0 && (
@@ -354,7 +379,7 @@ export default function R2Buckets() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
               >
                 {uploading ? <Loader2 size={14} className="animate-spin" /> : <UploadCloud size={14} />}
-                {uploading ? "Uploading..." : `Upload ${queuedImages.length} Image${queuedImages.length > 1 ? "s" : ""}`}
+                {uploading ? "Uploading..." : `Upload ${queuedImages.length} File${queuedImages.length > 1 ? "s" : ""}`}
               </button>
             </div>
           )}
@@ -386,7 +411,7 @@ export default function R2Buckets() {
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept=".jpg,.jpeg,.png,.mp4,.pdf,.xls,.xlsx,.doc,.docx,.ppt,.pptx,image/jpeg,image/png,video/mp4,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
             multiple
             onChange={(e) => {
               if (e.target.files?.length) {
@@ -398,10 +423,10 @@ export default function R2Buckets() {
           />
           <UploadCloud size={28} className="mx-auto text-emerald-600 dark:text-emerald-400 mb-2" />
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-            Drag &amp; drop up to 10 images here, or click to browse
+            Drag &amp; drop up to 10 files here, or click to browse
           </p>
           <p className="text-[11px] text-slate-400 mt-1">
-            Supports JPG, PNG, WEBP, GIF, SVG (max 20 MB each)
+            Allowed: JPEG, PNG, MP4, PDF, Excel, Word, PowerPoint (max 10 MB per file)
           </p>
         </div>
 
@@ -412,11 +437,20 @@ export default function R2Buckets() {
                 key={item.id}
                 className="relative group rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 overflow-hidden"
               >
-                <img
-                  src={item.preview}
-                  alt={item.file.name}
-                  className="w-full h-24 object-cover"
-                />
+                {item.isImage && item.preview ? (
+                  <img
+                    src={item.preview}
+                    alt={item.file.name}
+                    className="w-full h-24 object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-24 flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-800/80 text-slate-500">
+                    <FileText size={24} />
+                    <span className="text-[10px] font-semibold uppercase mt-1">
+                      {item.file.name.split(".").pop()}
+                    </span>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={(e) => {

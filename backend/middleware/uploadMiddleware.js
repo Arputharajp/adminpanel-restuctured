@@ -14,21 +14,34 @@ const multer = require("multer");
 const storage = multer.memoryStorage();
 
 // ----------------------------------------------------------------------------
-// 1. CLOUDFLARE R2 MEDIA UPLOAD MIDDLEWARE (Images, Videos, PDFs up to 50MB)
+// 1. CLOUDFLARE R2 MEDIA UPLOAD MIDDLEWARE (JPEG, PNG, MP4, PDF, Office up to 10MB)
 // ----------------------------------------------------------------------------
+const R2_ALLOWED_MIMES = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "video/mp4",
+    "application/pdf",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+]);
+
 const r2Multer = multer({
     storage,
-    limits: { fileSize: 50 * 1024 * 1024, files: 1 },
+    limits: { fileSize: 10 * 1024 * 1024, files: 1 },
     fileFilter: (_req, file, cb) => {
+        const mime = String(file.mimetype || "").toLowerCase();
         if (
-            file.mimetype?.startsWith("image/") ||
-            file.mimetype?.startsWith("video/") ||
-            file.mimetype === "application/pdf" ||
-            /\.(jpg|jpeg|png|webp|gif|svg|mp4|webm|mov|ogg|pdf|doc|docx)$/i.test(file.originalname)
+            R2_ALLOWED_MIMES.has(mime) ||
+            /\.(jpg|jpeg|png|mp4|pdf|xls|xlsx|doc|docx|ppt|pptx)$/i.test(file.originalname || "")
         ) {
             cb(null, true);
         } else {
-            cb(new Error("Only image, video, and document files are allowed."));
+            cb(new Error("Only JPEG, PNG, MP4, PDF, Excel, Word, and PowerPoint files are allowed."));
         }
     }
 });
@@ -37,7 +50,7 @@ const r2UploadMiddleware = (req, res, next) => {
     r2Multer.any()(req, res, (err) => {
         if (err instanceof multer.MulterError) {
             if (err.code === "LIMIT_FILE_SIZE") {
-                return res.status(400).json({ success: false, message: "File exceeds the 50 MB size limit." });
+                return res.status(400).json({ success: false, message: "File exceeds the 10 MB size limit." });
             }
             return res.status(400).json({ success: false, message: err.message });
         } else if (err) {

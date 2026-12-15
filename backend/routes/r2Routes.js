@@ -14,6 +14,7 @@
 const express = require("express");
 const multer = require("multer");
 const authMiddleware = require("../middleware/authMiddleware");
+const { notifyAdmins } = require("../utils/notificationHelper");
 const {
     listAccountPublicBuckets,
     listObjectsInR2Bucket,
@@ -23,33 +24,47 @@ const {
 
 const router = express.Router();
 
-const multiImageMulter = multer({
+const ALLOWED_R2_MIMES = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "video/mp4",
+    "application/pdf",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+]);
+
+const ALLOWED_R2_EXT_REGEX = /\.(jpg|jpeg|png|mp4|pdf|xls|xlsx|doc|docx|ppt|pptx)$/i;
+
+const multiFileMulter = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 20 * 1024 * 1024, files: 10 },
+    limits: { fileSize: 10 * 1024 * 1024, files: 10 },
     fileFilter: (_req, file, cb) => {
-        if (
-            file.mimetype?.startsWith("image/") ||
-            /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(file.originalname)
-        ) {
+        const mime = String(file.mimetype || "").toLowerCase();
+        if (ALLOWED_R2_MIMES.has(mime) || ALLOWED_R2_EXT_REGEX.test(file.originalname || "")) {
             cb(null, true);
         } else {
-            cb(new Error("Only image files are allowed."));
+            cb(new Error("Only JPEG, PNG, MP4, PDF, Excel, Word, and PowerPoint files are allowed."));
         }
     },
 });
 
-const uploadUpTo10Images = (req, res, next) => {
-    multiImageMulter.array("files", 10)(req, res, (err) => {
+const uploadUpTo10Files = (req, res, next) => {
+    multiFileMulter.array("files", 10)(req, res, (err) => {
         if (err instanceof multer.MulterError) {
             if (err.code === "LIMIT_FILE_SIZE") {
-                return res.status(400).json({ success: false, message: "Each image must be 20 MB or smaller." });
+                return res.status(400).json({ success: false, message: "Each file must be 10 MB or smaller." });
             }
             if (err.code === "LIMIT_FILE_COUNT" || err.code === "LIMIT_UNEXPECTED_FILE") {
-                return res.status(400).json({ success: false, message: "You can upload up to 10 images at a time." });
+                return res.status(400).json({ success: false, message: "You can upload up to 10 files at a time." });
             }
             return res.status(400).json({ success: false, message: err.message });
         } else if (err) {
-            return res.status(400).json({ success: false, message: err.message || "Invalid image file." });
+            return res.status(400).json({ success: false, message: err.message || "Invalid file." });
         }
         next();
     });
@@ -108,8 +123,8 @@ router.get("/files", authMiddleware, async (req, res) => {
     }
 });
 
-// Upload up to 10 images to selected R2 bucket
-router.post("/upload", authMiddleware, uploadUpTo10Images, async (req, res) => {
+// Upload up to 10 files to selected R2 bucket
+router.post("/upload", authMiddleware, uploadUpTo10Files, async (req, res) => {
     try {
         const files = req.files || [];
         if (!files.length) {
@@ -134,6 +149,15 @@ router.post("/upload", authMiddleware, uploadUpTo10Images, async (req, res) => {
             const result = await uploadFileToBucket(file, bucket);
             uploaded.push(result);
         }
+
+        const actorName = req.user?.name || req.user?.email || "User";
+        await notifyAdmins({
+            title: "R2 Images Uploaded",
+            body: `${actorName} uploaded ${uploaded.length} image(s) to R2 bucket "${bucket}".`,
+            type: "system",
+            severity: "info",
+            link: `/r2-buckets?bucket=${encodeURIComponent(bucket)}`,
+        });
 
         return res.status(201).json({
             success: true,
@@ -162,6 +186,16 @@ router.delete("/file", authMiddleware, async (req, res) => {
         }
 
         const result = await deleteFileFromBucket(bucket, key);
+
+        const actorName = req.user?.name || req.user?.email || "User";
+        await notifyAdmins({
+            title: "R2 File Deleted",
+            body: `${actorName} deleted "${key}" from R2 bucket "${bucket}".`,
+            type: "system",
+            severity: "warning",
+            link: `/r2-buckets?bucket=${encodeURIComponent(bucket)}`,
+        });
+
         return res.json({ success: true, ...result, message: "File deleted from R2." });
     } catch (error) {
         console.error("R2 delete file error:", error.message);
