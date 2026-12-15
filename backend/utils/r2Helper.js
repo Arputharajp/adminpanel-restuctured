@@ -553,36 +553,6 @@ function getConfiguredBuckets() {
       secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_LOGOS", getConfigVal("R2_SECRET_ACCESS_KEY")),
     },
     {
-      id: "voucher",
-      label: "Private Vouchers & Docs",
-      bucket: getConfigVal("R2_BUCKET_VOUCHER", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private")),
-      publicUrl: "",
-      isPrivate: true,
-      folder: "Voucher",
-      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_VOUCHER", getConfigVal("R2_ACCESS_KEY_ID")),
-      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_VOUCHER", getConfigVal("R2_SECRET_ACCESS_KEY")),
-    },
-    {
-      id: "docs",
-      label: "Private Docs",
-      bucket: getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private"),
-      publicUrl: "",
-      isPrivate: true,
-      folder: "Docs",
-      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_DOCS", getConfigVal("R2_ACCESS_KEY_ID")),
-      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_DOCS", getConfigVal("R2_SECRET_ACCESS_KEY")),
-    },
-    {
-      id: "resume",
-      label: "Candidate Resumes",
-      bucket: getConfigVal("R2_BUCKET_RESUME", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private")),
-      publicUrl: "",
-      isPrivate: true,
-      folder: "resumes",
-      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_RESUME", getConfigVal("R2_ACCESS_KEY_ID")),
-      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_RESUME", getConfigVal("R2_SECRET_ACCESS_KEY")),
-    },
-    {
       id: "general",
       label: "General Storage",
       bucket: getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage"),
@@ -596,12 +566,101 @@ function getConfiguredBuckets() {
 
   const byBucket = new Map();
   for (const s of specs) {
-    if (!s.bucket) continue;
+    if (!s.bucket || s.isPrivate || String(s.bucket).toLowerCase().includes("private")) continue;
     if (!byBucket.has(s.bucket)) {
       byBucket.set(s.bucket, s);
     }
   }
   return Array.from(byBucket.values());
+}
+
+function getPrivateBucketSet() {
+  return new Set(
+    [
+      getConfigVal("R2_BUCKET_VOUCHER"),
+      getConfigVal("R2_BUCKET_DOCS"),
+      getConfigVal("R2_BUCKET_RESUME"),
+      "herbsgreen-storage-private",
+    ]
+      .filter(Boolean)
+      .map((b) => String(b).trim().toLowerCase())
+  );
+}
+
+async function listAccountPublicBuckets() {
+  const configured = getConfiguredBuckets();
+  const configuredMap = new Map(configured.map((b) => [b.bucket, b]));
+  const privateSet = getPrivateBucketSet();
+
+  const accountId = getConfigVal("R2_ACCOUNT_ID");
+  const accessKeyId = getConfigVal("R2_ACCESS_KEY_ID");
+  const secretAccessKey = getConfigVal("R2_SECRET_ACCESS_KEY");
+
+  if (!accountId || !accessKeyId || !secretAccessKey) {
+    return configured;
+  }
+
+  try {
+    const host = `${accountId}.r2.cloudflarestorage.com`;
+    const payloadHash = crypto.createHash("sha256").update("").digest("hex");
+    const authHeaders = signR2Request({
+      method: "GET",
+      host,
+      path: "/",
+      queryString: "",
+      payloadHash,
+      contentType: null,
+      accessKeyId,
+      secretAccessKey,
+    });
+
+    const response = await axios.get(`https://${host}/`, {
+      headers: authHeaders,
+      responseType: "text",
+      timeout: 15000,
+    });
+
+    const xml = String(response.data || "");
+    const names = [];
+    const bucketRegex = /<Bucket>[\s\S]*?<Name>([\s\S]*?)<\/Name>[\s\S]*?<\/Bucket>/g;
+    let m;
+    while ((m = bucketRegex.exec(xml)) !== null) {
+      const name = decodeXmlEntities(m[1]).trim();
+      if (!name) continue;
+      const lower = name.toLowerCase();
+      if (lower.includes("private") || privateSet.has(lower)) continue;
+      names.push(name);
+    }
+
+    if (!names.length) return configured;
+
+    const merged = new Map();
+    for (const name of names) {
+      if (configuredMap.has(name)) {
+        merged.set(name, configuredMap.get(name));
+      } else {
+        merged.set(name, {
+          id: name,
+          label: name,
+          bucket: name,
+          publicUrl: getConfigVal("R2_PUBLIC_URL").replace(/\/$/, ""),
+          isPrivate: false,
+          folder: "uploads",
+          accessKeyId,
+          secretAccessKey,
+        });
+      }
+    }
+    for (const c of configured) {
+      if (!merged.has(c.bucket)) {
+        merged.set(c.bucket, c);
+      }
+    }
+    return Array.from(merged.values());
+  } catch (err) {
+    console.warn("R2 ListBuckets fallback to configured buckets:", err.message);
+    return configured;
+  }
 }
 
 function resolveBucketMeta(bucketName) {
@@ -801,6 +860,7 @@ uploadToR2.uploadResume = uploadResume;
 uploadToR2.uploadResumeToR2 = uploadResumeToR2;
 uploadToR2.getResumeStreamFromR2 = getResumeStreamFromR2;
 uploadToR2.getConfiguredBuckets = getConfiguredBuckets;
+uploadToR2.listAccountPublicBuckets = listAccountPublicBuckets;
 uploadToR2.listObjectsInR2Bucket = listObjectsInR2Bucket;
 uploadToR2.uploadFileToBucket = uploadFileToBucket;
 uploadToR2.deleteFileFromBucket = deleteFileFromBucket;

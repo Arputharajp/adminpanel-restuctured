@@ -27,7 +27,6 @@ import {
   HardDrive,
   ChevronDown,
   Check,
-  Lock,
 } from 'lucide-react';
 
 import { useOutside } from '../hooks';
@@ -932,7 +931,7 @@ function R2BucketDropdown() {
 
           <div className="space-y-1 max-h-64 overflow-y-auto">
             {buckets.length === 0 ? (
-              <div className="px-3 py-2 text-xs text-slate-400">No R2 buckets found</div>
+              <div className="px-3 py-2 text-xs text-slate-400">No public R2 buckets found</div>
             ) : (
               buckets.map((b) => {
                 const isSelected = b.bucket === selectedBucket;
@@ -948,10 +947,7 @@ function R2BucketDropdown() {
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="font-semibold truncate flex items-center gap-1.5">
-                        {b.isPrivate && <Lock size={11} className="text-amber-500 shrink-0" />}
-                        <span className="truncate">{b.bucket}</span>
-                      </div>
+                      <div className="font-semibold truncate">{b.bucket}</div>
                       <div className="text-[11px] text-slate-400 truncate">{b.label}</div>
                     </div>
                     {isSelected && <Check size={14} className="text-emerald-600 shrink-0" />}

@@ -15,7 +15,9 @@ import {
   X,
   AlertTriangle,
   Loader2,
+  Search,
 } from "lucide-react";
+import Pagination from "../../components/Pagination";
 import r2Service from "../../services/r2Service";
 
 const STORAGE_KEY = "selected_r2_bucket";
@@ -49,7 +51,10 @@ export default function R2Buckets() {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
 
-  // Copy & Delete confirmation state
+  // Copy, Search, Pagination & Delete confirmation state
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [copiedKey, setCopiedKey] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -120,6 +125,7 @@ export default function R2Buckets() {
 
   const handleSelectBucket = (bucketName) => {
     setSelectedBucket(bucketName);
+    setPage(1);
     localStorage.setItem(STORAGE_KEY, bucketName);
     setSearchParams({ bucket: bucketName });
     window.dispatchEvent(new CustomEvent("r2-bucket-changed", { detail: { bucket: bucketName } }));
@@ -226,6 +232,20 @@ export default function R2Buckets() {
   };
 
   const activeBucketMeta = buckets.find((b) => b.bucket === selectedBucket);
+
+  const filteredFiles = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return files;
+    return files.filter(
+      (f) =>
+        String(f.fileName || "").toLowerCase().includes(q) ||
+        String(f.key || "").toLowerCase().includes(q)
+    );
+  }, [files, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredFiles.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedFiles = filteredFiles.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-5">
@@ -457,20 +477,49 @@ export default function R2Buckets() {
 
       {/* Uploaded Files Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               Uploaded Files
             </h2>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-              {files.length}
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+              {filteredFiles.length}
             </span>
           </div>
-          {selectedBucket && (
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Bucket: <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedBucket}</span>
-            </span>
-          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search file name or key..."
+                className="pl-8 pr-7 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 w-56"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setPage(1);
+                  }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+
+            {selectedBucket && (
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Bucket: <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedBucket}</span>
+              </span>
+            )}
+          </div>
         </div>
 
         {loadingFiles ? (
@@ -478,7 +527,7 @@ export default function R2Buckets() {
             <Loader2 size={16} className="animate-spin text-emerald-600" />
             Loading files from {selectedBucket}...
           </div>
-        ) : files.length === 0 ? (
+        ) : filteredFiles.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-500">
             No files found in <span className="font-semibold">{selectedBucket || "this bucket"}</span>.
           </div>
@@ -487,6 +536,7 @@ export default function R2Buckets() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  <th className="py-3 px-4 w-14">S.NO</th>
                   <th className="py-3 px-4">File</th>
                   <th className="py-3 px-4">Key</th>
                   <th className="py-3 px-4">Size</th>
@@ -495,11 +545,15 @@ export default function R2Buckets() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                {files.map((file) => {
+                {paginatedFiles.map((file, idx) => {
                   const isImg = isImageKey(file.key);
                   const isCopied = copiedKey === file.key;
+                  const serialNo = (safePage - 1) * pageSize + idx + 1;
                   return (
                     <tr key={`${file.bucket}:${file.key}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                      <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-medium">
+                        {serialNo}
+                      </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
@@ -563,6 +617,23 @@ export default function R2Buckets() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Unified Panel Pagination */}
+        {!loadingFiles && filteredFiles.length > 0 && (
+          <div className="border-t border-slate-100 dark:border-slate-800 px-5 py-3">
+            <Pagination
+              currentPage={safePage}
+              totalItems={filteredFiles.length}
+              pageSize={pageSize}
+              onPageChange={(nextPage) => setPage(nextPage)}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+              itemLabel="files"
+            />
           </div>
         )}
       </div>

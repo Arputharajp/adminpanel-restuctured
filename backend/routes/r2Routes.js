@@ -15,7 +15,7 @@ const express = require("express");
 const multer = require("multer");
 const authMiddleware = require("../middleware/authMiddleware");
 const {
-    getConfiguredBuckets,
+    listAccountPublicBuckets,
     listObjectsInR2Bucket,
     uploadFileToBucket,
     deleteFileFromBucket,
@@ -55,10 +55,11 @@ const uploadUpTo10Images = (req, res, next) => {
     });
 };
 
-// List configured R2 buckets
-router.get("/buckets", authMiddleware, (_req, res) => {
+// List all public R2 buckets on the account
+router.get("/buckets", authMiddleware, async (_req, res) => {
     try {
-        const buckets = getConfiguredBuckets().map(({ id, label, bucket, publicUrl, isPrivate, folder }) => ({
+        const allBuckets = await listAccountPublicBuckets();
+        const buckets = allBuckets.map(({ id, label, bucket, publicUrl, isPrivate, folder }) => ({
             id,
             label,
             bucket,
@@ -72,12 +73,12 @@ router.get("/buckets", authMiddleware, (_req, res) => {
     }
 });
 
-// List files in selected R2 bucket (or all buckets)
+// List files in selected R2 bucket (or all public buckets)
 router.get("/files", authMiddleware, async (req, res) => {
     try {
         const bucket = String(req.query?.bucket || "").trim();
         const prefix = String(req.query?.prefix || "").trim();
-        const buckets = getConfiguredBuckets();
+        const buckets = await listAccountPublicBuckets();
 
         if (!bucket || bucket === "all") {
             const results = await Promise.all(
@@ -92,6 +93,11 @@ router.get("/files", authMiddleware, async (req, res) => {
             );
             const allFiles = results.flat().sort((a, b) => new Date(b.lastModified || 0) - new Date(a.lastModified || 0));
             return res.json({ success: true, data: allFiles });
+        }
+
+        const isPublicBucket = buckets.some((b) => b.bucket === bucket);
+        if (!isPublicBucket) {
+            return res.status(403).json({ success: false, message: "Only public R2 buckets are accessible here." });
         }
 
         const files = await listObjectsInR2Bucket(bucket, prefix);
@@ -116,6 +122,11 @@ router.post("/upload", authMiddleware, uploadUpTo10Images, async (req, res) => {
         const bucket = String(req.body?.bucket || req.query?.bucket || "").trim();
         if (!bucket) {
             return res.status(400).json({ success: false, message: "R2 bucket is required." });
+        }
+        const publicBuckets = await listAccountPublicBuckets();
+        const isPublicBucket = publicBuckets.some((b) => b.bucket === bucket);
+        if (!isPublicBucket) {
+            return res.status(403).json({ success: false, message: "Only public R2 buckets are accessible here." });
         }
 
         const uploaded = [];
@@ -143,6 +154,11 @@ router.delete("/file", authMiddleware, async (req, res) => {
         const key = String(req.body?.key || req.query?.key || "").trim();
         if (!bucket || !key) {
             return res.status(400).json({ success: false, message: "Bucket and file key are required." });
+        }
+        const publicBuckets = await listAccountPublicBuckets();
+        const isPublicBucket = publicBuckets.some((b) => b.bucket === bucket);
+        if (!isPublicBucket) {
+            return res.status(403).json({ success: false, message: "Only public R2 buckets are accessible here." });
         }
 
         const result = await deleteFileFromBucket(bucket, key);
