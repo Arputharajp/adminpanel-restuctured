@@ -82,6 +82,7 @@ const documentRoutes = require("./routes/documentRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
 const productImageRoutes = require("./routes/productImageRoutes");
 const docRoutes = require("./routes/docRoutes");
+const r2Routes = require("./routes/r2Routes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const emailRoutes = require("./routes/emailRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
@@ -126,6 +127,7 @@ app.use("/api/product-images", productImageRoutes);
 
 // Secure Private Documents Streaming
 app.use("/api/docs", docRoutes);
+app.use("/api/r2", r2Routes);
 
 // Payments, Email & Notifications
 app.use("/api/payments", paymentRoutes);

@@ -24,10 +24,15 @@ import {
   AlertTriangle,
   Info,
   Globe,
+  HardDrive,
+  ChevronDown,
+  Check,
+  Lock,
 } from 'lucide-react';
 
 import { useOutside } from '../hooks';
 import authService from '../services/authService';
+import r2Service from '../services/r2Service';
 import notificationService from '../services/notificationService';
 
 // ============================================================
@@ -845,6 +850,136 @@ function Profile() {
 
 
 // ============================================================
+// R2 BUCKET DROPDOWN COMPONENT (Near Gear Icon)
+// ============================================================
+
+function R2BucketDropdown() {
+  const navigate = useNavigate();
+  const [isOpen, setIsOpen] = useState(false);
+  const [buckets, setBuckets] = useState([]);
+  const [selectedBucket, setSelectedBucket] = useState(
+    () => localStorage.getItem('selected_r2_bucket') || ''
+  );
+
+  const closeDropdown = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
+  const dropdownRef = useOutside(isOpen, closeDropdown);
+
+  useEffect(() => {
+    let active = true;
+    r2Service.getBuckets().then((res) => {
+      if (!active || !res?.success || !Array.isArray(res.data)) return;
+      setBuckets(res.data);
+      setSelectedBucket((prev) => {
+        const valid = prev && res.data.some((b) => b.bucket === prev);
+        const next = valid ? prev : (res.data[0]?.bucket || '');
+        if (next) localStorage.setItem('selected_r2_bucket', next);
+        return next;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const onChanged = (e) => {
+      const next = e?.detail?.bucket;
+      if (next) setSelectedBucket(next);
+    };
+    window.addEventListener('r2-bucket-changed', onChanged);
+    return () => window.removeEventListener('r2-bucket-changed', onChanged);
+  }, []);
+
+  const handleSelectBucket = (bucketName) => {
+    setSelectedBucket(bucketName);
+    localStorage.setItem('selected_r2_bucket', bucketName);
+    window.dispatchEvent(new CustomEvent('r2-bucket-changed', { detail: { bucket: bucketName } }));
+    setIsOpen(false);
+    navigate(`/r2-buckets?bucket=${encodeURIComponent(bucketName)}`);
+  };
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        title={selectedBucket ? `Selected R2 Bucket: ${selectedBucket}` : 'Select R2 Bucket'}
+        aria-label="Select R2 Bucket"
+        className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-colors"
+      >
+        <HardDrive size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <span className="hidden md:inline max-w-[140px] truncate">
+          {selectedBucket || 'R2 Buckets'}
+        </span>
+        <ChevronDown size={13} className="text-slate-400 shrink-0" />
+      </button>
+
+      {isOpen && (
+        <div className="absolute right-0 top-full z-50 mt-2 w-72 origin-top-right rounded-2xl border border-slate-200/90 bg-white p-2 shadow-2xl ring-1 ring-black/5 dark:border-slate-800 dark:bg-slate-900 animate-slide-up">
+          <div className="px-3 py-2 flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              R2 Buckets
+            </span>
+            {selectedBucket && (
+              <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate max-w-[150px]">
+                {selectedBucket}
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-1 max-h-64 overflow-y-auto">
+            {buckets.length === 0 ? (
+              <div className="px-3 py-2 text-xs text-slate-400">No R2 buckets found</div>
+            ) : (
+              buckets.map((b) => {
+                const isSelected = b.bucket === selectedBucket;
+                return (
+                  <button
+                    key={b.bucket}
+                    type="button"
+                    onClick={() => handleSelectBucket(b.bucket)}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors ${
+                      isSelected
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate flex items-center gap-1.5">
+                        {b.isPrivate && <Lock size={11} className="text-amber-500 shrink-0" />}
+                        <span className="truncate">{b.bucket}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">{b.label}</div>
+                    </div>
+                    {isSelected && <Check size={14} className="text-emerald-600 shrink-0" />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                navigate(selectedBucket ? `/r2-buckets?bucket=${encodeURIComponent(selectedBucket)}` : '/r2-buckets');
+              }}
+              className="w-full rounded-xl bg-emerald-600 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
+            >
+              Open R2 Bucket Manager
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
 // SETTINGS DROPDOWN COMPONENT (Header Gear Dropdown)
 // Quick access to Administration & Geography tools
 // ============================================================
@@ -1003,6 +1138,9 @@ export default function Header({
             />
           )}
         </button>
+
+        {/* R2 Bucket Dropdown (near gear icon) */}
+        <R2BucketDropdown />
 
         {/* Settings / Gear icon dropdown */}
         {authService.canAccessPage("geo-map") && <SettingsDropdown />}

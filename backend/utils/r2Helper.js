@@ -372,7 +372,7 @@ function getR2ResumeCredentials() {
   return { accountId, accessKeyId, secretAccessKey, bucket, publicUrl };
 }
 
-function signR2Request({ method, host, path, payloadHash, contentType, accessKeyId, secretAccessKey }) {
+function signR2Request({ method, host, path, queryString = "", payloadHash, contentType, accessKeyId, secretAccessKey }) {
   const now = new Date();
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
   const dateStamp = amzDate.slice(0, 8);
@@ -397,7 +397,7 @@ function signR2Request({ method, host, path, payloadHash, contentType, accessKey
   const canonicalRequest = [
     method,
     path,
-    "",
+    queryString,
     canonicalHeaders,
     signedHeaders,
     payloadHash,
@@ -530,6 +530,264 @@ async function getResumeStreamFromR2(rawKey) {
   }
 }
 
+function getConfiguredBuckets() {
+  const specs = [
+    {
+      id: "product",
+      label: "Product Storage",
+      bucket: getConfigVal("R2_BUCKET_PRODUCTS", getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage-products")),
+      publicUrl: getConfigVal("R2_PUBLIC_URL_PRODUCTS", getConfigVal("R2_PUBLIC_URL")).replace(/\/$/, ""),
+      isPrivate: false,
+      folder: "Product",
+      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_PRODUCTS", getConfigVal("R2_ACCESS_KEY_ID")),
+      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_PRODUCTS", getConfigVal("R2_SECRET_ACCESS_KEY")),
+    },
+    {
+      id: "logo",
+      label: "Company Logos",
+      bucket: getConfigVal("R2_BUCKET_LOGOS", getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage")),
+      publicUrl: getConfigVal("R2_PUBLIC_URL_LOGOS", getConfigVal("R2_PUBLIC_URL")).replace(/\/$/, ""),
+      isPrivate: false,
+      folder: "Logo",
+      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_LOGOS", getConfigVal("R2_ACCESS_KEY_ID")),
+      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_LOGOS", getConfigVal("R2_SECRET_ACCESS_KEY")),
+    },
+    {
+      id: "voucher",
+      label: "Private Vouchers & Docs",
+      bucket: getConfigVal("R2_BUCKET_VOUCHER", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private")),
+      publicUrl: "",
+      isPrivate: true,
+      folder: "Voucher",
+      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_VOUCHER", getConfigVal("R2_ACCESS_KEY_ID")),
+      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_VOUCHER", getConfigVal("R2_SECRET_ACCESS_KEY")),
+    },
+    {
+      id: "docs",
+      label: "Private Docs",
+      bucket: getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private"),
+      publicUrl: "",
+      isPrivate: true,
+      folder: "Docs",
+      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_DOCS", getConfigVal("R2_ACCESS_KEY_ID")),
+      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_DOCS", getConfigVal("R2_SECRET_ACCESS_KEY")),
+    },
+    {
+      id: "resume",
+      label: "Candidate Resumes",
+      bucket: getConfigVal("R2_BUCKET_RESUME", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private")),
+      publicUrl: "",
+      isPrivate: true,
+      folder: "resumes",
+      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_RESUME", getConfigVal("R2_ACCESS_KEY_ID")),
+      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_RESUME", getConfigVal("R2_SECRET_ACCESS_KEY")),
+    },
+    {
+      id: "general",
+      label: "General Storage",
+      bucket: getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage"),
+      publicUrl: getConfigVal("R2_PUBLIC_URL").replace(/\/$/, ""),
+      isPrivate: false,
+      folder: "General",
+      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID"),
+      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY"),
+    },
+  ];
+
+  const byBucket = new Map();
+  for (const s of specs) {
+    if (!s.bucket) continue;
+    if (!byBucket.has(s.bucket)) {
+      byBucket.set(s.bucket, s);
+    }
+  }
+  return Array.from(byBucket.values());
+}
+
+function resolveBucketMeta(bucketName) {
+  const all = getConfiguredBuckets();
+  const match = all.find((b) => b.bucket === bucketName);
+  if (match) return match;
+  return {
+    id: "custom",
+    label: bucketName,
+    bucket: bucketName,
+    publicUrl: getConfigVal("R2_PUBLIC_URL").replace(/\/$/, ""),
+    isPrivate: String(bucketName || "").toLowerCase().includes("private"),
+    folder: "uploads",
+    accessKeyId: getConfigVal("R2_ACCESS_KEY_ID"),
+    secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY"),
+  };
+}
+
+function buildObjectUrl(meta, key) {
+  const encodedKey = String(key).split("/").map(encodeURIComponent).join("/");
+  if (meta.isPrivate) {
+    if (/^resumes?\//i.test(key)) {
+      return `/api/candidates/resume/view?key=${encodeURIComponent(key)}`;
+    }
+    return `/api/docs/view/${encodedKey}`;
+  }
+  if (meta.publicUrl) {
+    return `${meta.publicUrl}/${encodedKey}`;
+  }
+  return `/api/docs/view/${encodedKey}`;
+}
+
+function decodeXmlEntities(str = "") {
+  return String(str)
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+async function listObjectsInR2Bucket(bucketName, prefix = "", maxKeys = 200) {
+  const accountId = getConfigVal("R2_ACCOUNT_ID");
+  const meta = resolveBucketMeta(bucketName);
+  if (!accountId || !meta.accessKeyId || !meta.secretAccessKey) {
+    throw new Error("Cloudflare R2 credentials are not configured.");
+  }
+
+  const host = `${accountId}.r2.cloudflarestorage.com`;
+  const reqPath = `/${meta.bucket}`;
+  const queryParts = [`list-type=2`, `max-keys=${Math.min(1000, Math.max(1, Number(maxKeys) || 200))}`];
+  if (prefix) {
+    queryParts.push(`prefix=${encodeURIComponent(prefix)}`);
+  }
+  queryParts.sort();
+  const queryString = queryParts.join("&");
+
+  const payloadHash = crypto.createHash("sha256").update("").digest("hex");
+  const authHeaders = signR2Request({
+    method: "GET",
+    host,
+    path: reqPath,
+    queryString,
+    payloadHash,
+    contentType: null,
+    accessKeyId: meta.accessKeyId,
+    secretAccessKey: meta.secretAccessKey,
+  });
+
+  const response = await axios.get(`https://${host}${reqPath}?${queryString}`, {
+    headers: authHeaders,
+    responseType: "text",
+    timeout: 30000,
+  });
+
+  const xml = String(response.data || "");
+  const items = [];
+  const blockRegex = /<Contents>([\s\S]*?)<\/Contents>/g;
+  let match;
+  while ((match = blockRegex.exec(xml)) !== null) {
+    const block = match[1];
+    const keyMatch = block.match(/<Key>([\s\S]*?)<\/Key>/);
+    const sizeMatch = block.match(/<Size>(\d+)<\/Size>/);
+    const dateMatch = block.match(/<LastModified>([\s\S]*?)<\/LastModified>/);
+    const key = keyMatch ? decodeXmlEntities(keyMatch[1]) : "";
+    if (!key || key.endsWith("/")) continue;
+    items.push({
+      bucket: meta.bucket,
+      isPrivate: meta.isPrivate,
+      key,
+      fileName: key.split("/").pop() || key,
+      size: sizeMatch ? Number(sizeMatch[1]) : 0,
+      lastModified: dateMatch ? dateMatch[1] : null,
+      url: buildObjectUrl(meta, key),
+    });
+  }
+
+  items.sort((a, b) => new Date(b.lastModified || 0) - new Date(a.lastModified || 0));
+  return items;
+}
+
+async function uploadFileToBucket(file, bucketName) {
+  if (!file || !file.buffer) {
+    throw new Error("File buffer is required.");
+  }
+  const accountId = getConfigVal("R2_ACCOUNT_ID");
+  const meta = resolveBucketMeta(bucketName);
+  if (!accountId || !meta.accessKeyId || !meta.secretAccessKey) {
+    throw new Error("Cloudflare R2 credentials are not configured.");
+  }
+
+  const contentType = (file.mimetype || "application/octet-stream").toLowerCase();
+  const extFromMime = contentType.split("/")[1]?.split(";")[0] || "bin";
+  const sanitized = sanitizeFileName(file.originalname, extFromMime);
+  const folder = meta.folder || "uploads";
+  const key = `${folder}/${new Date().toISOString().slice(0, 10)}/${Date.now()}_${sanitized}`;
+
+  const encodedKey = key.split("/").map(encodeURIComponent).join("/");
+  const host = `${accountId}.r2.cloudflarestorage.com`;
+  const reqPath = `/${meta.bucket}/${encodedKey}`;
+  const payloadHash = crypto.createHash("sha256").update(file.buffer).digest("hex");
+
+  const authHeaders = signR2Request({
+    method: "PUT",
+    host,
+    path: reqPath,
+    payloadHash,
+    contentType,
+    accessKeyId: meta.accessKeyId,
+    secretAccessKey: meta.secretAccessKey,
+  });
+
+  await axios.put(`https://${host}${reqPath}`, file.buffer, {
+    headers: {
+      ...authHeaders,
+      "Content-Type": contentType,
+      "Content-Length": String(file.buffer.length),
+    },
+    timeout: 60000,
+    maxBodyLength: Infinity,
+    maxContentLength: Infinity,
+  });
+
+  return {
+    success: true,
+    bucket: meta.bucket,
+    isPrivate: meta.isPrivate,
+    key,
+    fileName: sanitized,
+    size: file.buffer.length,
+    url: buildObjectUrl(meta, key),
+    lastModified: new Date().toISOString(),
+  };
+}
+
+async function deleteFileFromBucket(bucketName, rawKey) {
+  const cleanKey = extractDocKey(rawKey);
+  if (!cleanKey) throw new Error("File key is required.");
+  const accountId = getConfigVal("R2_ACCOUNT_ID");
+  const meta = resolveBucketMeta(bucketName);
+  if (!accountId || !meta.accessKeyId || !meta.secretAccessKey) {
+    throw new Error("Cloudflare R2 credentials are not configured.");
+  }
+
+  const encodedKey = cleanKey.split("/").map(encodeURIComponent).join("/");
+  const host = `${accountId}.r2.cloudflarestorage.com`;
+  const reqPath = `/${meta.bucket}/${encodedKey}`;
+  const payloadHash = crypto.createHash("sha256").update("").digest("hex");
+  const authHeaders = signR2Request({
+    method: "DELETE",
+    host,
+    path: reqPath,
+    payloadHash,
+    contentType: null,
+    accessKeyId: meta.accessKeyId,
+    secretAccessKey: meta.secretAccessKey,
+  });
+
+  await axios.delete(`https://${host}${reqPath}`, {
+    headers: authHeaders,
+    timeout: 15000,
+  });
+
+  return { success: true, bucket: meta.bucket, key: cleanKey };
+}
+
 uploadToR2.uploadToR2 = uploadToR2;
 uploadToR2.uploadDirectBufferToR2 = uploadDirectBufferToR2;
 uploadToR2.getDocumentStream = getDocumentStream;
@@ -542,5 +800,9 @@ uploadToR2.uploadVoucherDocument = uploadVoucherDocument;
 uploadToR2.uploadResume = uploadResume;
 uploadToR2.uploadResumeToR2 = uploadResumeToR2;
 uploadToR2.getResumeStreamFromR2 = getResumeStreamFromR2;
+uploadToR2.getConfiguredBuckets = getConfiguredBuckets;
+uploadToR2.listObjectsInR2Bucket = listObjectsInR2Bucket;
+uploadToR2.uploadFileToBucket = uploadFileToBucket;
+uploadToR2.deleteFileFromBucket = deleteFileFromBucket;
 
 module.exports = uploadToR2;
