@@ -543,8 +543,8 @@ export default function CandidateForm() {
                     accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
                     disabled={uploadingResume}
                     onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
+                      const inputEl = e.target;
+                      const file = inputEl.files?.[0];
                       if (!file) return;
                       setError("");
                       setUploadingResume(true);
@@ -558,6 +558,7 @@ export default function CandidateForm() {
                       } catch (err) {
                         setError(err?.response?.data?.message || err?.message || "Resume upload failed.");
                       } finally {
+                        inputEl.value = "";
                         setUploadingResume(false);
                       }
                     }}

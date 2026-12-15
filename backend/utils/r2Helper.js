@@ -134,22 +134,28 @@ async function directPutToR2(file, location = "Product", customFileName = null) 
     secretAccessKey: cfg.secretAccessKey,
   });
 
-  await axios.put(`https://${host}${reqPath}`, file.buffer, {
-    headers: {
-      ...authHeaders,
-      "Content-Type": contentType,
-      "Content-Length": String(file.buffer.length),
-    },
-    timeout: 60000,
-    maxBodyLength: Infinity,
-    maxContentLength: Infinity,
-  });
+  try {
+    await axios.put(`https://${host}${reqPath}`, file.buffer, {
+      headers: {
+        ...authHeaders,
+        "Content-Type": contentType,
+        "Content-Length": String(file.buffer.length),
+      },
+      timeout: 60000,
+      maxBodyLength: Infinity,
+      maxContentLength: Infinity,
+    });
+  } catch (err) {
+    const status = err.response?.status;
+    const errText = typeof err.response?.data === "string" ? err.response.data : err.message;
+    throw new Error(status ? `R2 upload failed (HTTP ${status}): ${errText}` : err.message);
+  }
 
   const resolvedUrl = cfg.isPrivate
     ? (cfg.type === "resume"
       ? (cfg.publicUrl.startsWith("http") ? `${cfg.publicUrl}/${encodedKey}` : `/api/candidates/resume/view?key=${encodeURIComponent(key)}`)
       : (cfg.publicUrl.startsWith("http") ? `${cfg.publicUrl}/${key}` : `/api/docs/view/${key}`))
-    : `${cfg.publicUrl}/${key}`;
+    : (cfg.publicUrl ? `${cfg.publicUrl}/${key}` : `/api/docs/view/${key}`);
 
   return {
     success: true,
@@ -173,23 +179,37 @@ async function directGetDocumentStream(cleanKey) {
 
   const isVoucher = /^vouchers?\//i.test(cleanKey);
   const isResume = /^resumes?\//i.test(cleanKey);
+  const isProduct = /^products?\//i.test(cleanKey);
+  const isLogo = /^logos?\//i.test(cleanKey);
   const primaryBucket = isVoucher
     ? getConfigVal("R2_BUCKET_VOUCHER", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private"))
     : isResume
       ? getConfigVal("R2_BUCKET_RESUME", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private"))
-      : getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private");
+      : isProduct
+        ? getConfigVal("R2_BUCKET_PRODUCTS", getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage-products"))
+        : isLogo
+          ? getConfigVal("R2_BUCKET_LOGOS", getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage"))
+          : getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private");
 
   const primaryKeyId = isVoucher
     ? getConfigVal("R2_ACCESS_KEY_ID_VOUCHER", getConfigVal("R2_ACCESS_KEY_ID"))
     : isResume
       ? getConfigVal("R2_ACCESS_KEY_ID_RESUME", getConfigVal("R2_ACCESS_KEY_ID"))
-      : getConfigVal("R2_ACCESS_KEY_ID_DOCS", getConfigVal("R2_ACCESS_KEY_ID"));
+      : isProduct
+        ? getConfigVal("R2_ACCESS_KEY_ID_PRODUCTS", getConfigVal("R2_ACCESS_KEY_ID"))
+        : isLogo
+          ? getConfigVal("R2_ACCESS_KEY_ID_LOGOS", getConfigVal("R2_ACCESS_KEY_ID"))
+          : getConfigVal("R2_ACCESS_KEY_ID_DOCS", getConfigVal("R2_ACCESS_KEY_ID"));
 
   const primarySecret = isVoucher
     ? getConfigVal("R2_SECRET_ACCESS_KEY_VOUCHER", getConfigVal("R2_SECRET_ACCESS_KEY"))
     : isResume
       ? getConfigVal("R2_SECRET_ACCESS_KEY_RESUME", getConfigVal("R2_SECRET_ACCESS_KEY"))
-      : getConfigVal("R2_SECRET_ACCESS_KEY_DOCS", getConfigVal("R2_SECRET_ACCESS_KEY"));
+      : isProduct
+        ? getConfigVal("R2_SECRET_ACCESS_KEY_PRODUCTS", getConfigVal("R2_SECRET_ACCESS_KEY"))
+        : isLogo
+          ? getConfigVal("R2_SECRET_ACCESS_KEY_LOGOS", getConfigVal("R2_SECRET_ACCESS_KEY"))
+          : getConfigVal("R2_SECRET_ACCESS_KEY_DOCS", getConfigVal("R2_SECRET_ACCESS_KEY"));
 
   const defaultBucket = getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage");
   const candidates = [{ bucket: primaryBucket, accessKeyId: primaryKeyId, secretAccessKey: primarySecret }];
@@ -340,11 +360,11 @@ const uploadVoucherDocument = (file, customFileName, shouldCompress = true) => u
 const uploadResume = (file, customFileName, shouldCompress = true) => uploadToR2(file, "Resume", customFileName, shouldCompress);
 
 function getR2ResumeCredentials() {
-  const accountId = configService.get("R2_ACCOUNT_ID") || process.env.R2_ACCOUNT_ID;
-  const accessKeyId = configService.get("R2_ACCESS_KEY_ID") || process.env.R2_ACCESS_KEY_ID;
-  const secretAccessKey = configService.get("R2_SECRET_ACCESS_KEY") || process.env.R2_SECRET_ACCESS_KEY;
-  const bucket = configService.get("R2_BUCKET_RESUME") || process.env.R2_BUCKET_RESUME || "herbsgreen-storage-private";
-  const publicUrl = configService.get("R2_PUBLIC_URL_RESUME") || process.env.R2_PUBLIC_URL_RESUME || "";
+  const accountId = getConfigVal("R2_ACCOUNT_ID");
+  const accessKeyId = getConfigVal("R2_ACCESS_KEY_ID_RESUME", getConfigVal("R2_ACCESS_KEY_ID"));
+  const secretAccessKey = getConfigVal("R2_SECRET_ACCESS_KEY_RESUME", getConfigVal("R2_SECRET_ACCESS_KEY"));
+  const bucket = getConfigVal("R2_BUCKET_RESUME", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private"));
+  const publicUrl = getConfigVal("R2_PUBLIC_URL_RESUME");
 
   if (!accountId || !accessKeyId || !secretAccessKey) {
     throw new Error("Cloudflare R2 credentials (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) are not configured.");
@@ -449,7 +469,7 @@ async function uploadResumeToR2(file, customFileName = null) {
     throw new Error(status ? `R2 resume upload failed (HTTP ${status}): ${errText}` : err.message);
   }
 
-  const cleanPublic = publicUrl ? publicUrl.replace(/\/$/, "") : "";
+  const cleanPublic = publicUrl && !publicUrl.includes("r2.dev") ? publicUrl.replace(/\/$/, "") : "";
   const url = cleanPublic
     ? `${cleanPublic}/${encodedKey}`
     : `/api/candidates/resume/view?key=${encodeURIComponent(objectKey)}`;

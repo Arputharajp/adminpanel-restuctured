@@ -10,6 +10,8 @@ const Item = require("../models/Item");
 const Category = require("../models/Category");
 const authMiddleware = require("../middleware/authMiddleware");
 const { validId, uploadNone } = require("../utils/routeHelper");
+const { r2UploadMiddleware } = require("../middleware/uploadMiddleware");
+const { uploadProductImage, uploadDocument } = require("../utils/r2Helper");
 
 const router = express.Router();
 
@@ -33,6 +35,48 @@ function calculatePricing(price = 0, discountPercentage = 0, taxPercentage = 0) 
         finalPrice: Number(finalPrice.toFixed(2))
     };
 }
+
+// Upload product image/media to Cloudflare R2
+router.post("/upload-image", authMiddleware, r2UploadMiddleware, async (req, res) => {
+    try {
+        const file = req.files?.[0] || req.file;
+        if (!file) {
+            return res.status(400).json({ success: false, message: "Product image file is required." });
+        }
+        const customFileName = req.body?.fileName || req.body?.filename || req.query?.fileName || file.originalname;
+        const rawCompress = req.body?.compress !== undefined ? req.body.compress : req.query?.compress;
+        const shouldCompress = rawCompress === undefined ? true : (rawCompress === "true" || rawCompress === true || rawCompress === "1");
+        const result = await uploadProductImage(file, customFileName, shouldCompress);
+        return res.status(201).json({ success: true, ...result });
+    } catch (error) {
+        console.error("R2 product image upload failed:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Product image upload to Cloudflare R2 failed."
+        });
+    }
+});
+
+// Upload product specification/document to Cloudflare R2
+router.post("/upload-document", authMiddleware, r2UploadMiddleware, async (req, res) => {
+    try {
+        const file = req.files?.[0] || req.file;
+        if (!file) {
+            return res.status(400).json({ success: false, message: "Document file is required." });
+        }
+        const customFileName = req.body?.fileName || req.body?.filename || req.query?.fileName || file.originalname;
+        const rawCompress = req.body?.compress !== undefined ? req.body.compress : req.query?.compress;
+        const shouldCompress = rawCompress === undefined ? true : (rawCompress === "true" || rawCompress === true || rawCompress === "1");
+        const result = await uploadDocument(file, customFileName, shouldCompress);
+        return res.status(201).json({ success: true, ...result });
+    } catch (error) {
+        console.error("R2 product document upload failed:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Document upload to Cloudflare R2 failed."
+        });
+    }
+});
 
 // Get All Items
 router.get("/list", authMiddleware, async (req, res) => {

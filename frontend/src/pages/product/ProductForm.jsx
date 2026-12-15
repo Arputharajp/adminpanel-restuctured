@@ -802,7 +802,7 @@ export default function ProductForm() {
                     // Upload to Cloudflare R2 (compression controlled by user checkbox)
                     const fallbackName = mainImage.file?.name || "product-image.jpg";
                     r2ImageUrl = await uploadToR2IfNeeded(mainImage, "Product", fallbackName, compressImage);
-                } else if (typeof mainImage.preview === "string" && /^https?:\/\//i.test(mainImage.preview)) {
+                } else if (typeof mainImage.preview === "string" && (/^https?:\/\//i.test(mainImage.preview) || mainImage.preview.startsWith("/api/"))) {
                     // Existing unchanged Cloudflare R2 link, keep as-is
                     r2ImageUrl = mainImage.preview.split("?")[0];
                 }

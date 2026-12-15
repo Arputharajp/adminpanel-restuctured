@@ -97,7 +97,7 @@ const UploadWebsiteLogo = async (file) => {
         formData.append("file", file);
         formData.append("location", "Logo");
         formData.append("compress", "true");
-        const response = await axios.post(`${API_BASE_URL}upload`, formData, {
+        const response = await axios.post(`${API_BASE_URL}websites/upload-logo`, formData, {
             headers: getAuthHeaders(),
             timeout: 60000,
         });

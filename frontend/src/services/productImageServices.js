@@ -39,6 +39,29 @@ async function asFile(image, fallbackName = "upload.png") {
   throw new Error("File format is not supported.");
 }
 
+function resolveUploadTarget(location = "Product") {
+  const loc = String(location || "Product").toLowerCase().trim();
+  if (loc.includes("voucher")) {
+    return { url: `${API_BASE_URL}vouchers/upload-document`, fieldName: "file" };
+  }
+  if (loc.includes("company") || loc.includes("logo")) {
+    return { url: `${API_BASE_URL}companies/upload-logo`, fieldName: "logo" };
+  }
+  if (loc.includes("website")) {
+    return { url: `${API_BASE_URL}websites/upload-logo`, fieldName: "file" };
+  }
+  if (loc.includes("resume")) {
+    return { url: `${API_BASE_URL}candidates/upload-resume`, fieldName: "resume" };
+  }
+  if (loc === "docs" || loc === "doc" || loc === "pdf" || loc.includes("spec")) {
+    return { url: `${API_BASE_URL}items/upload-document`, fieldName: "file" };
+  }
+  if (loc.includes("product") || loc.includes("gallery") || loc.includes("video")) {
+    return { url: `${API_BASE_URL}items/upload-image`, fieldName: "file" };
+  }
+  return { url: `${API_BASE_URL}upload`, fieldName: "file" };
+}
+
 /**
  * Single unified upload function to Cloudflare R2 for ANY location/folder.
  * Gets target location/folder as a parameter (e.g. "Product", "Company", "Vouchers", etc.)
@@ -65,12 +88,12 @@ export async function uploadToR2IfNeeded(fileOrImage, locationOrOptions = "Produ
     }
   }
 
-  // If passed directly a bare HTTP URL string without any File object, return it as-is
-  if (typeof fileOrImage === "string" && /^https?:\/\//i.test(fileOrImage)) {
+  // If passed directly a bare HTTP or /api/ URL string without any File object, return it as-is
+  if (typeof fileOrImage === "string" && (/^https?:\/\//i.test(fileOrImage) || fileOrImage.startsWith("/api/"))) {
     return fileOrImage;
   }
 
-  // Only bypass upload if it is strictly NOT a new upload and is already an existing HTTP link
+  // Only bypass upload if it is strictly NOT a new upload and is already an existing HTTP or /api/ link
   const isNew =
     Boolean(fileOrImage?.isNewUpload) ||
     fileOrImage instanceof File ||
@@ -78,7 +101,7 @@ export async function uploadToR2IfNeeded(fileOrImage, locationOrOptions = "Produ
     (typeof fileOrImage?.preview === "string" && fileOrImage.preview.startsWith("blob:")) ||
     (typeof fileOrImage?.dataUrl === "string" && fileOrImage.dataUrl.startsWith("data:"));
 
-  if (!isNew && typeof fileOrImage?.preview === "string" && /^https?:\/\//i.test(fileOrImage.preview)) {
+  if (!isNew && typeof fileOrImage?.preview === "string" && (/^https?:\/\//i.test(fileOrImage.preview) || fileOrImage.preview.startsWith("/api/"))) {
     return fileOrImage.preview;
   }
 
@@ -96,15 +119,15 @@ export async function uploadToR2IfNeeded(fileOrImage, locationOrOptions = "Produ
 
   const finalFileName = file.name || uploadedName;
 
+  const target = resolveUploadTarget(location);
   const body = new FormData();
-  body.append("file", file, finalFileName);
+  body.append(target.fieldName, file, finalFileName);
   body.append("location", location);
   body.append("fileName", finalFileName);
   body.append("compress", String(shouldCompress !== false));
 
-  // Calls single unified endpoint /api/upload with location parameter
   const response = await axios.post(
-    `${API_BASE_URL}upload?location=${encodeURIComponent(location)}&compress=${shouldCompress !== false}`,
+    `${target.url}?location=${encodeURIComponent(location)}&compress=${shouldCompress !== false}`,
     body,
     {
       headers: getAuthHeaders(),

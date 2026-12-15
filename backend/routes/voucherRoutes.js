@@ -29,6 +29,8 @@ const authMiddleware = require("../middleware/authMiddleware");
 const { adminOnly } = authMiddleware;
 const { notifyAdmins } = require("../utils/notificationHelper");
 const { validId, uploadNone } = require("../utils/routeHelper");
+const { r2UploadMiddleware } = require("../middleware/uploadMiddleware");
+const { uploadVoucherDocument } = require("../utils/r2Helper");
 const {
     findAmountValues,
     roundMoney,
@@ -421,6 +423,27 @@ async function fetchVoucherById(id) {
     const maps = await loadVoucherRelationMaps();
     return normalizeEntryRecord(enrichVoucherRow(v, maps));
 }
+
+// Upload voucher document to Cloudflare R2
+router.post("/upload-document", authMiddleware, r2UploadMiddleware, async (req, res) => {
+    try {
+        const file = req.files?.[0] || req.file;
+        if (!file) {
+            return res.status(400).json({ success: false, message: "Voucher document file is required." });
+        }
+        const customFileName = req.body?.fileName || req.body?.filename || req.query?.fileName || file.originalname;
+        const rawCompress = req.body?.compress !== undefined ? req.body.compress : req.query?.compress;
+        const shouldCompress = rawCompress === undefined ? true : (rawCompress === "true" || rawCompress === true || rawCompress === "1");
+        const result = await uploadVoucherDocument(file, customFileName, shouldCompress);
+        return res.status(201).json({ success: true, ...result });
+    } catch (error) {
+        console.error("R2 voucher document upload failed:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Voucher document upload to Cloudflare R2 failed."
+        });
+    }
+});
 
 // Dropdown metadata
 router.get("/metadata", authMiddleware, async (req, res) => {
