@@ -23,7 +23,7 @@ function resolveBucketConfig(location = "Product", file = null) {
     String(file?.originalname || "").toLowerCase().endsWith(".pdf");
 
   if (loc === "company" || loc === "logo" || loc === "logos" || loc.includes("logo") || loc.includes("company")) {
-    return {
+  return {
       type: "logo",
       bucket: getConfigVal("R2_BUCKET_LOGOS", getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage")),
       publicUrl: getConfigVal("R2_PUBLIC_URL_LOGOS", getConfigVal("R2_PUBLIC_URL")).replace(/\/$/, ""),
@@ -36,7 +36,7 @@ function resolveBucketConfig(location = "Product", file = null) {
 
   if (loc === "voucher" || loc === "vouchers" || loc.includes("voucher")) {
     const voucherPub = getConfigVal("R2_PUBLIC_URL_VOUCHER");
-    return {
+  return {
       type: "voucher",
       bucket: getConfigVal("R2_BUCKET_VOUCHER", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private")),
       publicUrl: (voucherPub && !voucherPub.includes("r2.dev")) ? voucherPub.replace(/\/$/, "") : "/api/docs/view",
@@ -49,7 +49,7 @@ function resolveBucketConfig(location = "Product", file = null) {
 
   if (loc === "resume" || loc === "resumes" || loc.includes("resume")) {
     const resumePub = getConfigVal("R2_PUBLIC_URL_RESUME");
-    return {
+  return {
       type: "resume",
       bucket: getConfigVal("R2_BUCKET_RESUME", getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private")),
       publicUrl: (resumePub && !resumePub.includes("r2.dev")) ? resumePub.replace(/\/$/, "") : "/api/candidates/resume/view",
@@ -62,7 +62,7 @@ function resolveBucketConfig(location = "Product", file = null) {
 
   if (isPdf || loc === "docs" || loc === "doc" || loc === "pdf" || loc.includes("doc") || loc.includes("pdf") || loc.includes("spec")) {
     const docPub = getConfigVal("R2_PUBLIC_URL_DOCS");
-    return {
+  return {
       type: "docs",
       bucket: getConfigVal("R2_BUCKET_DOCS", "herbsgreen-storage-private"),
       publicUrl: (docPub && !docPub.includes("r2.dev")) ? docPub.replace(/\/$/, "") : "/api/docs/view",
@@ -74,7 +74,7 @@ function resolveBucketConfig(location = "Product", file = null) {
   }
 
   if (loc === "product" || loc === "products" || loc.includes("product") || loc.includes("gallery") || loc.includes("video")) {
-    return {
+  return {
       type: "product",
       bucket: getConfigVal("R2_BUCKET_PRODUCTS", getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage-products")),
       publicUrl: getConfigVal("R2_PUBLIC_URL_PRODUCTS", getConfigVal("R2_PUBLIC_URL")).replace(/\/$/, ""),
@@ -82,6 +82,18 @@ function resolveBucketConfig(location = "Product", file = null) {
       folder: "Product",
       accessKeyId: getConfigVal("R2_ACCESS_KEY_ID_PRODUCTS", getConfigVal("R2_ACCESS_KEY_ID")),
       secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY_PRODUCTS", getConfigVal("R2_SECRET_ACCESS_KEY")),
+    };
+  }
+
+  if (loc === "herbsgreen-storage" || loc === "website" || loc === "website-content" || loc === "content") {
+    return {
+      type: "website",
+      bucket: getConfigVal("R2_BUCKET_NAME", "herbsgreen-storage"),
+      publicUrl: getConfigVal("R2_PUBLIC_URL").replace(/\/$/, ""),
+      isPrivate: false,
+      folder: "Website",
+      accessKeyId: getConfigVal("R2_ACCESS_KEY_ID"),
+      secretAccessKey: getConfigVal("R2_SECRET_ACCESS_KEY"),
     };
   }
 
@@ -245,7 +257,7 @@ async function directGetDocumentStream(cleanKey) {
         responseType: "stream",
         timeout: 30000,
       });
-      return {
+  return {
         stream: response.data,
         contentType: response.headers["content-type"] || "application/pdf",
         contentLength: response.headers["content-length"] ? Number(response.headers["content-length"]) : null,
@@ -513,7 +525,7 @@ async function getResumeStreamFromR2(rawKey) {
       timeout: 30000,
     });
 
-    return {
+  return {
       stream: response.data,
       contentType: response.headers["content-type"] || "application/pdf",
       contentLength: response.headers["content-length"] ? Number(response.headers["content-length"]) : null,

@@ -107,6 +107,22 @@ const UploadWebsiteLogo = async (file) => {
     }
 };
 
+const UploadWebsiteContentImage = async (file) => {
+    try {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("location", "Website");
+        formData.append("compress", "true");
+        const response = await axios.post(`${API_BASE_URL}websites/upload-image`, formData, {
+            headers: getAuthHeaders(),
+            timeout: 60000,
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
 export const websiteService = {
     getWebsites: GetWebsites,
     getWebsite: GetWebsiteById,
@@ -116,6 +132,7 @@ export const websiteService = {
     saveWebsiteSection: SaveWebsiteSection,
     updateContentEntry: UpdateContentEntry,
     uploadLogo: UploadWebsiteLogo,
+    uploadContentImage: UploadWebsiteContentImage,
 };
 
 export {
