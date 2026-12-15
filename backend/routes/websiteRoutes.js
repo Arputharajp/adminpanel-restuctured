@@ -50,28 +50,6 @@ router.post("/upload-logo", authMiddleware, r2UploadMiddleware, async (req, res)
     }
 });
 
-// Upload website content image to Cloudflare R2 (bucket: herbsgreen-storage)
-router.post("/upload-image", authMiddleware, r2UploadMiddleware, async (req, res) => {
-    try {
-        const file = req.files?.[0] || req.file;
-        if (!file) {
-            return res.status(400).json({ success: false, message: "Image file is required." });
-        }
-        const location = req.body?.location || req.query?.location || "Website";
-        const customFileName = req.body?.fileName || req.body?.filename || req.query?.fileName || file.originalname;
-        const rawCompress = req.body?.compress !== undefined ? req.body.compress : req.query?.compress;
-        const shouldCompress = rawCompress === undefined ? true : (rawCompress === "true" || rawCompress === true || rawCompress === "1");
-        const result = await uploadToR2(file, location, customFileName, shouldCompress);
-        return res.status(201).json({ success: true, ...result });
-    } catch (error) {
-        console.error("R2 website content image upload failed:", error);
-        return res.status(500).json({
-            success: false,
-            message: error.message || "Website content image upload to Cloudflare R2 failed."
-        });
-    }
-});
-
 // Get All Websites
 router.get("/list", authMiddleware, async (req, res) => {
     try {
