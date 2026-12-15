@@ -71,6 +71,7 @@ export default function R2Buckets() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [copiedKey, setCopiedKey] = useState("");
+  const [failedThumbKeys, setFailedThumbKeys] = useState({});
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -591,8 +592,13 @@ export default function R2Buckets() {
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
-                            {isImg && !file.isPrivate ? (
-                              <img src={file.url} alt={file.fileName} className="w-full h-full object-cover" />
+                            {isImg && !file.isPrivate && !failedThumbKeys[file.key] ? (
+                              <img
+                                src={r2Service.resolveFullUrl(file)}
+                                alt={file.fileName}
+                                className="w-full h-full object-cover"
+                                onError={() => setFailedThumbKeys((prev) => ({ ...prev, [file.key]: true }))}
+                              />
                             ) : isImg ? (
                               <ImageIcon size={15} className="text-emerald-600" />
                             ) : (

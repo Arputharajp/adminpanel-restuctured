@@ -20,6 +20,7 @@ const {
     listObjectsInR2Bucket,
     uploadFileToBucket,
     deleteFileFromBucket,
+    streamObjectFromBucket,
 } = require("../utils/r2Helper");
 
 const router = express.Router();
@@ -200,6 +201,36 @@ router.delete("/file", authMiddleware, async (req, res) => {
     } catch (error) {
         console.error("R2 delete file error:", error.message);
         return res.status(500).json({ success: false, message: error.message || "Failed to delete file from R2." });
+    }
+});
+
+// Stream a file from a public R2 bucket (used when bucket has no custom public domain configured)
+router.get("/view", async (req, res) => {
+    try {
+        const bucket = String(req.query?.bucket || "").trim();
+        const key = String(req.query?.key || "").trim();
+        if (!bucket || !key) {
+            return res.status(400).json({ success: false, message: "Bucket and key are required." });
+        }
+
+        const publicBuckets = await listAccountPublicBuckets();
+        const isPublicBucket = publicBuckets.some((b) => b.bucket === bucket);
+        if (!isPublicBucket) {
+            return res.status(403).json({ success: false, message: "Only public R2 buckets are accessible here." });
+        }
+
+        const { stream, contentType, contentLength, fileName } = await streamObjectFromBucket(bucket, key);
+        res.setHeader("Content-Type", contentType);
+        res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(fileName)}"`);
+        if (contentLength) res.setHeader("Content-Length", String(contentLength));
+        res.setHeader("Cache-Control", "public, max-age=3600");
+        return stream.pipe(res);
+    } catch (error) {
+        const status = error.response?.status === 404 ? 404 : 500;
+        return res.status(status).json({
+            success: false,
+            message: status === 404 ? "File not found in R2 bucket." : (error.message || "Failed to stream R2 file."),
+        });
     }
 });
 

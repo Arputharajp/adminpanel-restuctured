@@ -639,11 +639,13 @@ async function listAccountPublicBuckets() {
       if (configuredMap.has(name)) {
         merged.set(name, configuredMap.get(name));
       } else {
+        const envSuffix = name.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+        const bucketPublicUrl = getConfigVal(`R2_PUBLIC_URL_${envSuffix}`, "").replace(/\/$/, "");
         merged.set(name, {
           id: name,
           label: name,
           bucket: name,
-          publicUrl: getConfigVal("R2_PUBLIC_URL").replace(/\/$/, ""),
+          publicUrl: bucketPublicUrl,
           isPrivate: false,
           folder: "uploads",
           accessKeyId,
@@ -667,11 +669,13 @@ function resolveBucketMeta(bucketName) {
   const all = getConfiguredBuckets();
   const match = all.find((b) => b.bucket === bucketName);
   if (match) return match;
+  const envSuffix = String(bucketName || "").toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  const bucketPublicUrl = envSuffix ? getConfigVal(`R2_PUBLIC_URL_${envSuffix}`, "").replace(/\/$/, "") : "";
   return {
     id: "custom",
     label: bucketName,
     bucket: bucketName,
-    publicUrl: getConfigVal("R2_PUBLIC_URL").replace(/\/$/, ""),
+    publicUrl: bucketPublicUrl,
     isPrivate: String(bucketName || "").toLowerCase().includes("private"),
     folder: "uploads",
     accessKeyId: getConfigVal("R2_ACCESS_KEY_ID"),
@@ -690,7 +694,44 @@ function buildObjectUrl(meta, key) {
   if (meta.publicUrl) {
     return `${meta.publicUrl}/${encodedKey}`;
   }
-  return `/api/docs/view/${encodedKey}`;
+  return `/api/r2/view?bucket=${encodeURIComponent(meta.bucket)}&key=${encodeURIComponent(key)}`;
+}
+
+async function streamObjectFromBucket(bucketName, rawKey) {
+  const cleanKey = extractDocKey(rawKey);
+  if (!cleanKey) throw new Error("File key is required.");
+  const accountId = getConfigVal("R2_ACCOUNT_ID");
+  const meta = resolveBucketMeta(bucketName);
+  if (!accountId || !meta.accessKeyId || !meta.secretAccessKey) {
+    throw new Error("Cloudflare R2 credentials are not configured.");
+  }
+
+  const encodedKey = cleanKey.split("/").map(encodeURIComponent).join("/");
+  const host = `${accountId}.r2.cloudflarestorage.com`;
+  const reqPath = `/${meta.bucket}/${encodedKey}`;
+  const payloadHash = crypto.createHash("sha256").update("").digest("hex");
+  const authHeaders = signR2Request({
+    method: "GET",
+    host,
+    path: reqPath,
+    payloadHash,
+    contentType: null,
+    accessKeyId: meta.accessKeyId,
+    secretAccessKey: meta.secretAccessKey,
+  });
+
+  const response = await axios.get(`https://${host}${reqPath}`, {
+    headers: authHeaders,
+    responseType: "stream",
+    timeout: 30000,
+  });
+
+  return {
+    stream: response.data,
+    contentType: response.headers["content-type"] || "application/octet-stream",
+    contentLength: response.headers["content-length"] ? Number(response.headers["content-length"]) : null,
+    fileName: cleanKey.split("/").pop() || "file",
+  };
 }
 
 function decodeXmlEntities(str = "") {
@@ -864,5 +905,6 @@ uploadToR2.listAccountPublicBuckets = listAccountPublicBuckets;
 uploadToR2.listObjectsInR2Bucket = listObjectsInR2Bucket;
 uploadToR2.uploadFileToBucket = uploadFileToBucket;
 uploadToR2.deleteFileFromBucket = deleteFileFromBucket;
+uploadToR2.streamObjectFromBucket = streamObjectFromBucket;
 
 module.exports = uploadToR2;
