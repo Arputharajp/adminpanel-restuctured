@@ -16,6 +16,18 @@ const GetBuckets = async () => {
     }
 };
 
+const GetSummary = async () => {
+    try {
+        const response = await axios.get(`${API_BASE_URL}r2/summary`, {
+            headers: getAuthHeaders(),
+            timeout: 30000,
+        });
+        return response.data;
+    } catch (error) {
+        return handleError(error);
+    }
+};
+
 const GetFiles = async (bucket = "all", prefix = "") => {
     try {
         const response = await axios.get(`${API_BASE_URL}r2/files`, {
@@ -115,6 +127,7 @@ const OpenFileLink = async (file) => {
 
 export const r2Service = {
     getBuckets: GetBuckets,
+    getSummary: GetSummary,
     getFiles: GetFiles,
     uploadImages: UploadImages,
     deleteFile: DeleteFile,
@@ -124,6 +137,7 @@ export const r2Service = {
 
 export {
     GetBuckets,
+    GetSummary,
     GetFiles,
     UploadImages,
     DeleteFile,

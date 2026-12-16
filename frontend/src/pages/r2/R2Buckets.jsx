@@ -96,19 +96,30 @@ export default function R2Buckets() {
     setLoadingBuckets(false);
   }, [searchParams]);
 
-  const loadFiles = useCallback(async (bucketName) => {
-    if (!bucketName) return;
-    setLoadingFiles(true);
-    setError("");
+ const loadFiles = useCallback(async (bucketName) => {
+  if (!bucketName) return;
+
+  setLoadingFiles(true);
+  setError("");
+
+  try {
     const res = await r2Service.getFiles(bucketName);
+
     if (res?.success && Array.isArray(res.data)) {
       setFiles(res.data);
+      setPage(1);
     } else {
       setFiles([]);
       setError(res?.message || `Failed to load files from ${bucketName}.`);
     }
+  } catch (err) {
+    console.error("LOAD R2 FILES ERROR:", err);
+    setFiles([]);
+    setError("Failed to load R2 files.");
+  } finally {
     setLoadingFiles(false);
-  }, []);
+  }
+}, []);
 
   useEffect(() => {
     loadBuckets();
@@ -229,17 +240,57 @@ export default function R2Buckets() {
     }
   };
 
-  const handleCopyUrl = async (file) => {
+
+const handleCopyUrl = async (file) => {
+  try {
     const fullUrl = r2Service.resolveFullUrl(file);
-    if (!fullUrl) return;
-    try {
-      await navigator.clipboard.writeText(fullUrl);
-      setCopiedKey(file.key);
-      setTimeout(() => setCopiedKey(""), 2000);
-    } catch {
-      setError("Failed to copy URL to clipboard.");
+
+    if (!fullUrl) {
+      setError("Unable to generate the file URL.");
+      return;
     }
-  };
+
+    // Method 1: Modern Clipboard API
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(fullUrl);
+        setCopiedKey(file.key);
+        setSuccessMsg("File URL copied successfully!");
+        setTimeout(() => setCopiedKey(""), 2000);
+        return;
+      } catch (clipboardError) {
+        console.warn("Clipboard API failed. Trying fallback...", clipboardError);
+      }
+    }
+
+    // Method 2: Fallback for unsupported clipboard environments
+    const textArea = document.createElement("textarea");
+    textArea.value = fullUrl;
+    textArea.style.position = "fixed";
+    textArea.style.left = "-9999px";
+    textArea.style.top = "0";
+
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+
+    const copied = document.execCommand("copy");
+    document.body.removeChild(textArea);
+
+    if (!copied) {
+      throw new Error("Clipboard copy failed.");
+    }
+
+    setCopiedKey(file.key);
+    setSuccessMsg("File URL copied successfully!");
+    setTimeout(() => setCopiedKey(""), 2000);
+
+  } catch (error) {
+    console.error("COPY URL ERROR:", error);
+    setError("Failed to copy URL. Please check browser permissions.");
+  }
+};
+
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -272,6 +323,10 @@ export default function R2Buckets() {
   const totalPages = Math.max(1, Math.ceil(filteredFiles.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const paginatedFiles = filteredFiles.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+
+
+  
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-5">
@@ -624,31 +679,40 @@ export default function R2Buckets() {
                           <button
                             type="button"
                             onClick={() => handleCopyUrl(file)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-medium"
-                            title="Copy URL"
+                            className="relative group inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-400 transition-colors"
+                            aria-label={isCopied ? "Copied" : "Copy URL"}
+                            title={isCopied ? "Copied!" : "Copy URL"}
                           >
-                            {isCopied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-                            {isCopied ? "Copied" : "Copy URL"}
+                            {isCopied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                            <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                              {isCopied ? "Copied!" : "Copy URL"}
+                            </span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => r2Service.openFileLink(file)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-[11px] font-medium"
+                            className="relative group inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 dark:hover:bg-blue-950/50 dark:hover:text-blue-400 transition-colors"
+                            aria-label="Open Link"
                             title="Open Link"
                           >
-                            <ExternalLink size={12} />
-                            Open Link
+                            <ExternalLink size={14} />
+                            <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                              Open Link
+                            </span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(file)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-[11px] font-medium"
+                            className="relative group inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 transition-colors"
+                            aria-label="Delete"
                             title="Delete"
                           >
-                            <Trash2 size={12} />
-                            Delete
+                            <Trash2 size={14} />
+                            <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                              Delete
+                            </span>
                           </button>
                         </div>
                       </td>
@@ -674,6 +738,7 @@ export default function R2Buckets() {
               }}
               itemLabel="files"
             />
+    
           </div>
         )}
       </div>

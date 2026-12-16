@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const axios = require("axios");
 
@@ -275,6 +276,14 @@ async function startServer() {
         app.listen(PORT, "0.0.0.0", () => {
             console.log(`Server running on port ${PORT}`);
             console.log(`- Local:   http://localhost:${PORT}`);
+            const nets = os.networkInterfaces();
+            for (const iface of Object.values(nets)) {
+                for (const net of iface || []) {
+                    if (net.family === "IPv4" && !net.internal) {
+                        console.log(`- Network: http://${net.address}:${PORT}`);
+                    }
+                }
+            }
             console.log(`- Health:  http://localhost:${PORT}/api/health`);
         });
     } catch (err) {

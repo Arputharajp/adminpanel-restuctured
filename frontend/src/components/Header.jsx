@@ -962,7 +962,7 @@ function R2BucketDropdown() {
               type="button"
               onClick={() => {
                 setIsOpen(false);
-                navigate(selectedBucket ? `/r2-buckets?bucket=${encodeURIComponent(selectedBucket)}` : '/r2-buckets');
+                navigate('/r2-management');
               }}
               className="w-full rounded-xl bg-emerald-600 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
             >

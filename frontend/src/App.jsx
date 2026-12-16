@@ -51,6 +51,7 @@ import ContactFormPage from "./pages/contact/ContactFormPage";
 import Investors from "./pages/investor/Investors";
 import InvestorForm from "./pages/investor/InvestorForm";
 import R2Buckets from "./pages/r2/R2Buckets";
+import R2Management from "./pages/r2/R2Management";
 import AdminLayout from "./layouts/AdminLayout";
 import { authService } from "./services/authService";
 
@@ -152,6 +153,7 @@ const App = () => {
                     <Route path="/investors/add" element={<PageRoute pageKey="investors"><InvestorForm /></PageRoute>} />
                     <Route path="/investors/edit/:id" element={<PageRoute pageKey="investors"><InvestorForm /></PageRoute>} />
                     <Route path="/r2-buckets" element={<PageRoute pageKey="r2-buckets"><R2Buckets /></PageRoute>} />
+                    <Route path="/r2-management" element={<PageRoute pageKey="r2-management"><R2Management /></PageRoute>} />
 
                     {/* Administration */}
                     <Route path="/users" element={<AdminRoute><Users /></AdminRoute>} />

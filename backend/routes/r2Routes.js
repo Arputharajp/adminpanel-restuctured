@@ -17,6 +17,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 const { notifyAdmins } = require("../utils/notificationHelper");
 const {
     listAccountPublicBuckets,
+    listAllAccountBuckets,
     listObjectsInR2Bucket,
     uploadFileToBucket,
     deleteFileFromBucket,
@@ -70,6 +71,65 @@ const uploadUpTo10Files = (req, res, next) => {
         next();
     });
 };
+
+// Summary for R2 Management Page (All buckets on R2 account: No of buckets, bucket type, storage size, item count)
+router.get("/summary", authMiddleware, async (_req, res) => {
+    try {
+        const buckets = await listAllAccountBuckets();
+        const data = await Promise.all(
+            buckets.map(async (b) => {
+                try {
+                    const files = await listObjectsInR2Bucket(b.bucket, "", 1000);
+                    const totalSizeBytes = files.reduce((sum, f) => sum + (Number(f.size) || 0), 0);
+                    return {
+                        id: b.id || b.bucket,
+                        bucket: b.bucket,
+                        label: b.label || b.bucket,
+                        bucketType: b.isPrivate ? "Private" : "Public",
+                        isPrivate: Boolean(b.isPrivate),
+                        itemCount: files.length,
+                        totalSizeBytes,
+                    };
+                } catch (err) {
+                    console.error(`R2 summary error for bucket ${b.bucket}:`, err.message);
+                    return {
+                        id: b.id || b.bucket,
+                        bucket: b.bucket,
+                        label: b.label || b.bucket,
+                        bucketType: b.isPrivate ? "Private" : "Public",
+                        isPrivate: Boolean(b.isPrivate),
+                        itemCount: 0,
+                        totalSizeBytes: 0,
+                    };
+                }
+            })
+        );
+
+        const totalItems = data.reduce((sum, b) => sum + b.itemCount, 0);
+        const totalStorageBytes = data.reduce((sum, b) => sum + b.totalSizeBytes, 0);
+        const publicCount = data.filter((b) => !b.isPrivate).length;
+        const privateCount = data.filter((b) => b.isPrivate).length;
+        const bucketTypeSummary = privateCount > 0 && publicCount > 0
+            ? `${publicCount} Public / ${privateCount} Private`
+            : privateCount > 0
+                ? "Private"
+                : "Public";
+
+        return res.json({
+            success: true,
+            summary: {
+                noOfBuckets: data.length,
+                bucketType: bucketTypeSummary,
+                totalItems,
+                totalStorageBytes,
+            },
+            data,
+        });
+    } catch (error) {
+        console.error("R2 summary error:", error.message);
+        return res.status(500).json({ success: false, message: error.message || "Failed to load R2 management summary." });
+    }
+});
 
 // List all public R2 buckets on the account
 router.get("/buckets", authMiddleware, async (_req, res) => {

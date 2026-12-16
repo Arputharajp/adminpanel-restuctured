@@ -587,6 +587,80 @@ function getPrivateBucketSet() {
   );
 }
 
+async function listAllAccountBuckets() {
+  const configured = getConfiguredBuckets();
+  const configuredMap = new Map(configured.map((b) => [b.bucket, b]));
+  const privateSet = getPrivateBucketSet();
+
+  const accountId = getConfigVal("R2_ACCOUNT_ID");
+  const accessKeyId = getConfigVal("R2_ACCESS_KEY_ID");
+  const secretAccessKey = getConfigVal("R2_SECRET_ACCESS_KEY");
+
+  if (!accountId || !accessKeyId || !secretAccessKey) {
+    return configured;
+  }
+
+  try {
+    const host = `${accountId}.r2.cloudflarestorage.com`;
+    const payloadHash = crypto.createHash("sha256").update("").digest("hex");
+    const authHeaders = signR2Request({
+      method: "GET",
+      host,
+      path: "/",
+      queryString: "",
+      payloadHash,
+      contentType: null,
+      accessKeyId,
+      secretAccessKey,
+    });
+
+    const response = await axios.get(`https://${host}/`, {
+      headers: authHeaders,
+      responseType: "text",
+      timeout: 15000,
+    });
+
+    const xml = String(response.data || "");
+    const names = [];
+    const bucketRegex = /<Bucket>[\s\S]*?<Name>([\s\S]*?)<\/Name>[\s\S]*?<\/Bucket>/g;
+    let m;
+    while ((m = bucketRegex.exec(xml)) !== null) {
+      const name = decodeXmlEntities(m[1]).trim();
+      if (name) names.push(name);
+    }
+
+    if (!names.length) return configured;
+
+    const merged = new Map();
+    for (const name of names) {
+      const lower = name.toLowerCase();
+      const isPrivate = lower.includes("private") || privateSet.has(lower);
+      if (configuredMap.has(name) && !isPrivate) {
+        merged.set(name, configuredMap.get(name));
+      } else {
+        const envSuffix = name.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+        const bucketPublicUrl = isPrivate
+          ? ""
+          : getConfigVal(`R2_PUBLIC_URL_${envSuffix}`, "").replace(/\/$/, "");
+        merged.set(name, {
+          id: name,
+          label: name,
+          bucket: name,
+          publicUrl: bucketPublicUrl,
+          isPrivate,
+          folder: isPrivate ? "Docs" : "uploads",
+          accessKeyId,
+          secretAccessKey,
+        });
+      }
+    }
+    return Array.from(merged.values());
+  } catch (err) {
+    console.warn("R2 ListAllBuckets fallback:", err.message);
+    return configured;
+  }
+}
+
 async function listAccountPublicBuckets() {
   const configured = getConfiguredBuckets();
   const configuredMap = new Map(configured.map((b) => [b.bucket, b]));
@@ -745,65 +819,183 @@ function decodeXmlEntities(str = "") {
     .replace(/&apos;/g, "'");
 }
 
-async function listObjectsInR2Bucket(bucketName, prefix = "", maxKeys = 200) {
+
+
+async function listObjectsInR2Bucket(bucketName, prefix = "", maxKeys = 1000) {
   const accountId = getConfigVal("R2_ACCOUNT_ID");
   const meta = resolveBucketMeta(bucketName);
+
   if (!accountId || !meta.accessKeyId || !meta.secretAccessKey) {
     throw new Error("Cloudflare R2 credentials are not configured.");
   }
 
   const host = `${accountId}.r2.cloudflarestorage.com`;
   const reqPath = `/${meta.bucket}`;
-  const queryParts = [`list-type=2`, `max-keys=${Math.min(1000, Math.max(1, Number(maxKeys) || 200))}`];
-  if (prefix) {
-    queryParts.push(`prefix=${encodeURIComponent(prefix)}`);
-  }
-  queryParts.sort();
-  const queryString = queryParts.join("&");
 
-  const payloadHash = crypto.createHash("sha256").update("").digest("hex");
-  const authHeaders = signR2Request({
-    method: "GET",
-    host,
-    path: reqPath,
-    queryString,
-    payloadHash,
-    contentType: null,
-    accessKeyId: meta.accessKeyId,
-    secretAccessKey: meta.secretAccessKey,
-  });
+  // R2 allows a maximum of 1000 objects per request.
+  const pageSize = Math.min(
+    1000,
+    Math.max(1, Number(maxKeys) || 1000)
+  );
 
-  const response = await axios.get(`https://${host}${reqPath}?${queryString}`, {
-    headers: authHeaders,
-    responseType: "text",
-    timeout: 30000,
-  });
+  const allItems = [];
+  let continuationToken = null;
+  const seenTokens = new Set();
 
-  const xml = String(response.data || "");
-  const items = [];
-  const blockRegex = /<Contents>([\s\S]*?)<\/Contents>/g;
-  let match;
-  while ((match = blockRegex.exec(xml)) !== null) {
-    const block = match[1];
-    const keyMatch = block.match(/<Key>([\s\S]*?)<\/Key>/);
-    const sizeMatch = block.match(/<Size>(\d+)<\/Size>/);
-    const dateMatch = block.match(/<LastModified>([\s\S]*?)<\/LastModified>/);
-    const key = keyMatch ? decodeXmlEntities(keyMatch[1]) : "";
-    if (!key || key.endsWith("/")) continue;
-    items.push({
-      bucket: meta.bucket,
-      isPrivate: meta.isPrivate,
-      key,
-      fileName: key.split("/").pop() || key,
-      size: sizeMatch ? Number(sizeMatch[1]) : 0,
-      lastModified: dateMatch ? dateMatch[1] : null,
-      url: buildObjectUrl(meta, key),
+  // Encode query values according to AWS Signature V4 requirements.
+  const encodeRFC3986 = (value) =>
+    encodeURIComponent(value).replace(/[!'()*]/g, (char) =>
+      `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+    );
+
+  do {
+    const queryParams = [
+      ["list-type", "2"],
+      ["max-keys", String(pageSize)],
+    ];
+
+    if (prefix) {
+      queryParams.push(["prefix", prefix]);
+    }
+
+    if (continuationToken) {
+      queryParams.push(["continuation-token", continuationToken]);
+    }
+
+    // Sort encoded query parameters for request signing.
+    const queryString = queryParams
+      .map(([key, value]) => [
+        encodeRFC3986(key),
+        encodeRFC3986(value),
+      ])
+      .sort((a, b) =>
+        a[0] === b[0]
+          ? a[1].localeCompare(b[1])
+          : a[0].localeCompare(b[0])
+      )
+      .map(([key, value]) => `${key}=${value}`)
+      .join("&");
+
+    const payloadHash = crypto
+      .createHash("sha256")
+      .update("")
+      .digest("hex");
+
+    const authHeaders = signR2Request({
+      method: "GET",
+      host,
+      path: reqPath,
+      queryString,
+      payloadHash,
+      contentType: null,
+      accessKeyId: meta.accessKeyId,
+      secretAccessKey: meta.secretAccessKey,
     });
-  }
 
-  items.sort((a, b) => new Date(b.lastModified || 0) - new Date(a.lastModified || 0));
-  return items;
+    const response = await axios.get(
+      `https://${host}${reqPath}?${queryString}`,
+      {
+        headers: authHeaders,
+        responseType: "text",
+        timeout: 60000,
+      }
+    );
+
+    const xml = String(response.data || "");
+
+
+
+
+
+// Continue with your existing file extraction code.
+
+    // Extract all file objects from this page.
+    const blockRegex = /<Contents>([\s\S]*?)<\/Contents>/g;
+    let match;
+
+    while ((match = blockRegex.exec(xml)) !== null) {
+      const block = match[1];
+
+      const keyMatch = block.match(/<Key>([\s\S]*?)<\/Key>/);
+      const sizeMatch = block.match(/<Size>(\d+)<\/Size>/);
+      const dateMatch = block.match(
+        /<LastModified>([\s\S]*?)<\/LastModified>/
+      );
+
+      const key = keyMatch
+        ? decodeXmlEntities(keyMatch[1])
+        : "";
+
+      if (!key || key.endsWith("/")) continue;
+
+      allItems.push({
+        bucket: meta.bucket,
+        isPrivate: meta.isPrivate,
+        key,
+        fileName: key.split("/").pop() || key,
+        size: sizeMatch ? Number(sizeMatch[1]) : 0,
+        lastModified: dateMatch
+          ? decodeXmlEntities(dateMatch[1])
+          : null,
+        url: buildObjectUrl(meta, key),
+      });
+    }
+
+    // Check whether R2 has another page.
+    const truncatedMatch = xml.match(
+      /<IsTruncated>\s*(true|false)\s*<\/IsTruncated>/i
+    );
+
+    const isTruncated =
+      truncatedMatch?.[1]?.toLowerCase() === "true";
+
+    if (!isTruncated) {
+      continuationToken = null;
+      break;
+    }
+
+    // Get the continuation token for the next request.
+    const tokenMatch = xml.match(
+      /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/
+    );
+
+    const nextToken = tokenMatch
+      ? decodeXmlEntities(tokenMatch[1])
+      : "";
+
+    if (!nextToken) {
+      throw new Error(
+        "R2 returned more files but no continuation token."
+      );
+    }
+
+    if (seenTokens.has(nextToken)) {
+      throw new Error(
+        "Repeated R2 continuation token. Stopping pagination."
+      );
+    }
+
+    seenTokens.add(nextToken);
+    continuationToken = nextToken;
+
+  } while (continuationToken);
+
+  // Sort all retrieved files by upload date.
+  allItems.sort(
+    (a, b) =>
+      new Date(b.lastModified || 0) -
+      new Date(a.lastModified || 0)
+  );
+
+
+  return allItems;
+
+  
 }
+
+
+
+
 
 async function uploadFileToBucket(file, bucketName) {
   if (!file || !file.buffer) {
@@ -904,6 +1096,7 @@ uploadToR2.uploadResumeToR2 = uploadResumeToR2;
 uploadToR2.getResumeStreamFromR2 = getResumeStreamFromR2;
 uploadToR2.getConfiguredBuckets = getConfiguredBuckets;
 uploadToR2.listAccountPublicBuckets = listAccountPublicBuckets;
+uploadToR2.listAllAccountBuckets = listAllAccountBuckets;
 uploadToR2.listObjectsInR2Bucket = listObjectsInR2Bucket;
 uploadToR2.uploadFileToBucket = uploadFileToBucket;
 uploadToR2.deleteFileFromBucket = deleteFileFromBucket;
